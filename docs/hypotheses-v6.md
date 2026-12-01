@@ -1497,3 +1497,41 @@ Claude's, reviewed by chud. Cloud, 1.0.1o, code 2ea3d15 + the B1 change below.
 Predictions: B1 (80%, exact except after Hieroglyph or Petroglyph): **missed as worded**: the one exception was
 Chicot, which the prediction didn't name. B2, B3 (95%): **met**. `enc4-blinds` joins `launch.py`'s CHECKS for any run
 on encoding 4. A player holding Chicot knows the boss will be disabled; the bot sees both tokens, as the player does.
+
+## Added 2026-12-01, after chud's 16:49 CST message: phi_build's GROWTH options measured against each other, registered before its code
+
+chud's question ("is B actually the best? then run it"), reviewed by Claude; design and predictions Claude's,
+reviewed by chud. The 11-27 growth results left three fixes, (a) (b) (c). This measures them on held-out games
+before any goes into the next student's inputs.
+
+**Estimators of a scaling joker's per-round growth**, each used as phi_build uses GROWTH (value + 6 x rate, with
+GROWTH's floors), at the first move of a round:
+- **T**: the current GROWTH table (option (c): no fix).
+- **A**: per joker type, the mean observed per-round growth, fit on the fit half of a policy's games (option (a)).
+  A-same is fit on the same policy as the test games, A-other on the other policy.
+- **B**: option (b), per-event change from the game's code (card.lua) times an event rate. The event rate is this
+  run's own per-round rate from counters a player can see (hands played by type, cards discarded, rerolls,
+  planets used, deck size, rounds), shrunk toward A-same's event rate with weight 2 rounds. Events with such a
+  counter: Spare Trousers (Two Pair, Full House, Flush House played, +2), Runner (Straight, Straight Flush, +15),
+  Ice Cream (hands, -5), Green Joker (hands +1; discards -1 at A's rate), Ramen (cards discarded, -0.01),
+  Constellation (planets used, +0.1), Flash Card (rerolls, +2), Castle (cards discarded x 1/4, +3), Hologram (net
+  deck growth, +0.25), Popcorn (-4 a round, exact). Every other type has no counter; for those B = A-same, stated
+  in the report.
+- **Z**: no growth (the value as it stands).
+
+**Samples.** AnteZero's teacher games (Gold, Blue/Green/Yellow, `teach_az_gold_byg`; 1,000 drawn by seed hash from
+the 18,000) and v6g's training games (Red Gold, iterations 640-647 and 700-703, 1,152 games). Each sample split
+fit/test by sha256 of the seed. Teacher games replayed in our harness from their recorded codes, the label step's
+own mapping, without the lockstep compare (labeling already passed it for these games).
+
+**Measure.** Per joker instance held 6 more rounds: |projected 6-round gain - real gain| on the test half. Per
+type with at least 30 test instances: the mean (MAE). Pooled score of an estimator = the mean over those types of
+its MAE / T's MAE. Instances that leave (sold, destroyed) are not counted, as on 11-27.
+
+**Decision rule.** The teacher's test half decides (the next student imitates the teacher). The estimator with the
+lowest pooled score goes into the student's inputs if it is at least 5% below the next one; otherwise the simpler
+of the two (Z, T, A, B in that order).
+
+**Predictions (Claude's).** P1: B beats T pooled on the teacher test half: 90%. P2: B beats A-same pooled by at
+least 5% on the teacher test half: 45%. P3: B's lead over A-other is larger than its lead over A-same, on both
+test halves: 65%. P4: Spare Trousers, B's MAE below A-same's on the teacher test half: 70%.
