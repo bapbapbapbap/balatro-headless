@@ -1612,3 +1612,38 @@ re-fits A on its own games or switches to B is a decision for that stage's regis
 
 Production table (A on all 1,000 teacher games): types with at least 30 measured rounds take A, others keep T
 (Campfire, 14 rounds; Glass Joker, 0). Stated here before the setting is built.
+
+## Added 2026-12-01, after chud's 19:39 CST message: phi_build's predictive validity, results
+
+Claude's, reviewed by chud. chud's laptop (12 workers), code 55a6887, `balatro-work/gold/phi_validity.sh`: 400 teacher
+games of the GROWTH sample's test half, 0 errors, 19,631 states; M2 on 2,082 shop purchases. M1 was computed over the
+round-start states only (a shop state repeats its round's phi and outcome), a choice the registration didn't state.
+
+| Variant | M1 (Spearman, phi vs rounds still reached, within ante) | M2 (teacher's buy = largest Delta phi) |
+|---|---|---|
+| off-T | 0.1750 | 0.3924 |
+| off-A | **0.1963** | **0.4222** |
+| off-B | 0.1891 | 0.4131 |
+| on-T | 0.1769 | 0.3939 |
+| on-A | 0.1972 | 0.4227 |
+| on-B | 0.1898 | 0.4140 |
+
+Paired bootstrap (2,000 draws over games), difference [95%]:
+- on - off: T M1 +0.0019 [-0.00002, +0.0038], M2 +0.0014 [0.0000, +0.0033]; A M1 +0.0008 [-0.0010, +0.0023], M2
+  +0.0005 [-0.0010, +0.0021]; B M1 +0.0007 [-0.0012, +0.0023], M2 +0.0010 [0.0000, +0.0025].
+- off-A - off-T: M1 +0.0213 [+0.0062, +0.0360], M2 +0.0298 [+0.0214, +0.0388].
+- off-B - off-T: M1 +0.0141 [+0.0025, +0.0258], M2 +0.0207 [+0.0132, +0.0286].
+- off-B - off-A: M1 -0.0072 [-0.0176, +0.0032], M2 -0.0091 [-0.0148, -0.0039].
+
+**Decision rule.** The before step: no variant has both intervals above 0 (the closest, T, has lower bounds of
+-0.00002 and 0.0000), so **it stays out of phi_build**. GROWTH: A, the 16:49 winner, is not beaten by any variant on
+both measures; it beats B on M2 with the interval below 0 and is level on M1. No conflict to report: **A stands**.
+
+Predictions: V1 (M1 on - off within +-0.01, 80%): **met** (at most 0.0019). V2 (M2 within +-1 point, 85%): **met** (at
+most 0.14 points). V3 (A highest M1 of T/A/B, 55%): **met**. V4 (B's M2 at least T's, 60%): **met**.
+
+Reading: the before step is a few thousandths either way, as the descriptive run said. Fitting growth to the player
+matters: with A, the offer the teacher bought was phi's top offer 42.2% of the time against 39.2% under the
+planner's table, and phi tracks how far the run goes better (0.196 vs 0.175). Both are modest: phi_build predicts the
+rest of a Gold run weakly (within an ante, 0.2), which is what a hand-built potential can be expected to do, and is
+a reason the value head, not phi, should carry the long-range judgment.
