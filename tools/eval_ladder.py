@@ -8,7 +8,8 @@ the stake sweeps of roadmap step 3, the no-ought floors N0/N1).
 Each game is played exactly as a run's eval plays it (train.play_games, mode "eval": a fixed sampling RNG per
 seed), so at temperature 1, Red deck, White stake the checkpoint's own eval is reproduced seed for seed. The seeds
 are the eval seeds (common.eval_seeds): --games 600 is the registered set, a larger n extends it (its first 600
-are the same). --policy uniform plays a legal move uniformly at random (N0: no preference); untrained plays a
+are the same); --seed-set NAME plays a named set of fresh seeds instead (common.seed_set). --policy uniform
+plays a legal move uniformly at random (N0: no preference); untrained plays a
 randomly initialized network of the checkpoint's architecture (N1; --init-seed). The checkpoint gives the game
 settings (encoding, action mode, offer and play values) in every case.
 
@@ -148,6 +149,8 @@ def main():
     ap.add_argument("--back", default="b_red")
     ap.add_argument("--stake", type=int, default=1, help="1 White ... 8 Gold")
     ap.add_argument("--games", type=int, default=600)
+    ap.add_argument("--seed-set", default=None, help="score on a named set of fresh seeds (common.seed_set), drawn "
+                    "once per registration and shared by its arms; default: the fixed eval seeds")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out")
     ap.add_argument("--summary")
@@ -157,10 +160,12 @@ def main():
         return
     if not (a.src and a.weights and a.out):
         ap.error("--src, --weights and --out are needed to play")
-    from common import eval_seeds
-    seeds = eval_seeds(a.games)
+    from common import seed_set
+    seeds = seed_set(a.seed_set, a.games)
     run = {"weights": os.path.abspath(a.weights), "policy": a.policy, "temp": a.temp, "survive": a.survive, "shun_stickers": a.shun_stickers, "no_skip": a.no_skip, "back": a.back,
            "stake": a.stake, "games": a.games, "init_seed": a.init_seed if a.policy == "untrained" else None}
+    if a.seed_set:                      # only when set, so earlier eval files still resume
+        run["seed_set"] = a.seed_set
     done = set()
     if os.path.exists(a.out):
         lines = [json.loads(l) for l in open(a.out) if l.strip()]

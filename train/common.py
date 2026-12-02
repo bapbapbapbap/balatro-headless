@@ -25,6 +25,16 @@ def eval_seeds(n):
     return [rand_seed(rng) for _ in range(n)]
 
 
+def seed_set(name, n):
+    """A named set of fresh seeds (chud's standard, 2026-11-27: score on fresh seeds, never a fixed set reused across
+    tests): drawn once per registration under its own name, shared by that test's arms so their comparison stays
+    paired, never reused by a later test. None = the fixed eval seeds."""
+    if name is None:
+        return eval_seeds(n)
+    rng = random.Random(f"balatro-seed-set:{name}")
+    return [rand_seed(rng) for _ in range(n)]
+
+
 # ---------------- batching ----------------
 
 def collate(obs, device="cpu"):
