@@ -390,6 +390,8 @@ local function project(spam)
     -- H._growth_override: measurement only (docs/hypotheses-v6.md, 2026-12-01 18:35): a per-round rate per joker
     -- name for this state, used in place of GROWTH's (nil = GROWTH, as defined)
     local ov = H._growth_override and H._growth_override[c.ability.name]
+    -- H.growth_rates: a run's growth table (train/sim.py growth=, harness/growth/<name>.json); nil = GROWTH
+    if ov == nil and H.growth_rates then ov = H.growth_rates[c.ability.name] end
     if g and not (c.debuff) then
       for path, rate in pairs(g) do
         if ov ~= nil then rate = ov end

@@ -1,6 +1,7 @@
 """The sim as the learner sees it: encoded observations and actions, plus progress counters
 for rewards. One Sim = one Lua runtime (create it inside the process that uses it)."""
 import hashlib
+import json
 import os
 import sys
 
@@ -75,12 +76,12 @@ def parse(buf, act_width=9):
 def sim_kwargs(cfg):
     """The Sim options a run's settings (train.py args or a checkpoint's config) call for (model v4)."""
     return {"build_phi": bool(getattr(cfg, "build_shaping", 0)), "offer_values": bool(getattr(cfg, "offer_values", False)),
-            "play_values": bool(getattr(cfg, "play_values", False))}
+            "play_values": bool(getattr(cfg, "play_values", False)), "growth": getattr(cfg, "growth", None) or None}
 
 
 class Sim:
     def __init__(self, src, mods=None, fast=True, mode="subsets", enc=1, save_mode=False, count_progress=False,
-                 build_phi=False, offer_values=False, play_values=False):
+                 build_phi=False, offer_values=False, play_values=False, growth=None):
         """mode: "subsets" (v1), "ordered" (v2: lead card, Death direction, boss reroll), or
         "ordered-capped" (ordered, plus env.lua's cap on consecutive joker drags).
         enc: encoding version, 1 (v1) or 2 (v2: fixed joker slots, hand table, scoring cards).
@@ -88,7 +89,9 @@ class Sim:
         offer_values: each action row gets one more number, phi_build after taking that offer minus now
         (buying or picking a joker or planet, redeeming a voucher; 0 elsewhere), as int x 10000.
         play_values (model v5, docs/hypotheses-v5.md; needs offer_values): two more numbers per action row, what
-        a play scores against what the blind still needs (build_phi.lua H.play_values; 0 0 for other moves)."""
+        a play scores against what the blind still needs (build_phi.lua H.play_values; 0 0 for other moves).
+        growth: name of a growth table in harness/growth/ (e.g. "az-gold-a"), the per-round rates phi_build projects
+        scaling jokers by; None = build_phi.lua's GROWTH (every run before 2026-12-01)."""
         lua_mode = "ordered" if mode == "ordered-capped" else mode
         self.env = BalatroEnv(src, mods=mods, fast=fast, mode=lua_mode, save_mode=save_mode,
                               count_progress=count_progress)
@@ -108,6 +111,11 @@ class Sim:
         self.phi_loaded = self.build_phi or self.offer_values or self.play_values
         if self.phi_loaded:
             lua.execute(open(os.path.join(HARNESS, "build_phi.lua")).read(), self.H)
+        self.growth = growth
+        if growth:
+            assert self.phi_loaded, "a growth table changes phi_build: it needs build_phi, offer or play values"
+            with open(os.path.join(HARNESS, "growth", growth.replace("-", "_") + ".json")) as f:
+                self.H.growth_rates = lua.table_from(json.load(f)["rates"])
         self.compare, self.mismatches = False, []     # tests/outcome_check.py: cross-check the old counters
 
     def reset(self, seed, back, stake, challenge=None):

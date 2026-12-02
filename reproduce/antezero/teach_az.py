@@ -210,11 +210,12 @@ def map_code(code, descs):
 _SIM = None
 
 
-def sim_for(src, enc=2):
+def sim_for(src, enc=2, growth=None):
     global _SIM
     if _SIM is None:
         from sim import Sim
-        _SIM = Sim(src, fast=True, mode="ordered-capped", enc=enc, build_phi=True, offer_values=True, play_values=True)
+        _SIM = Sim(src, fast=True, mode="ordered-capped", enc=enc, build_phi=True, offer_values=True, play_values=True,
+                   growth=growth)
         _SIM.env.lua.execute(open(os.path.join(HERE, "view.lua")).read())
     return _SIM
 
@@ -231,13 +232,14 @@ def kind_of(G, sname):
 def label_one(job):
     src, out_dir, rec = job[:3]
     enc = job[3] if len(job) > 3 else 2
+    growth = job[4] if len(job) > 4 else None
     import antezero_sim as az
     from model import phase_member
     t0 = time.time()
     seed, back, stake = rec["seed"], rec["back"], rec["stake"]
     out = {"seed": seed, "teacher": TEACHER, "back": back, "stake": stake}
     try:
-        sim = sim_for(src, enc)
+        sim = sim_for(src, enc, growth)
         env, H = sim.env, sim.H
         G = env.lua.globals().G
         g = az.Game(seed, back, stake, False)
@@ -338,7 +340,7 @@ def label(a):
     os.makedirs(os.path.join(to, "games"), exist_ok=True)
     log = os.path.join(to, "games_w0.jsonl")
     done = {json.loads(l)["seed"] for l in open(log)} if os.path.exists(log) else set()
-    jobs = [(a.src, to, r, a.enc) for r in recs if r["seed"] not in done]
+    jobs = [(a.src, to, r, a.enc, a.growth) for r in recs if r["seed"] not in done]
     print(f"{len(jobs)} games to label ({len(done)} done)", flush=True)
     with open(log, "a") as f, Pool(a.workers) as pool:
         for n, r in enumerate(pool.imap_unordered(label_one, jobs), 1):
@@ -412,6 +414,7 @@ def main():
     ap.add_argument("--threads", type=int, default=2); ap.add_argument("--leak", type=int, default=0)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--enc", type=int, default=2, help="label: the student's encoding (2 = stage 0's; 4 = blinds as seen)")
+    ap.add_argument("--growth", help="label: phi_build's growth table (harness/growth/), e.g. az-gold-a; default GROWTH")
     ap.add_argument("--to", help="label: write the labels here instead of --dir (a relabel of the same recording)")
     a = ap.parse_args()
     {"record": record, "label": label, "report": report}[a.cmd](a)
