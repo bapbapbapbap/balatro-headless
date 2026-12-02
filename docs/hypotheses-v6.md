@@ -1574,3 +1574,41 @@ excluding 0, that is reported to chud as a conflict for his call, not resolved h
 **Predictions (Claude's).** V1: M1 on minus off within +-0.01 (pooled over GROWTH variants): 80%. V2: M2 on minus off
 within +-1 point: 85%. V3: the 16:49 winner has the highest M1 of T/A/B (before off): 55%. V4: B's M2 at least T's
 (before off): 60%.
+
+## Added 2026-12-01, after chud's 18:38 CST message: phi_build's GROWTH options, results
+
+Claude's, reviewed by chud. Cloud and chud's machine (its Cowork VM), 1.0.1o, code 217629b. Teacher sample: 1,000 of the
+18,000 recorded games, 0 replay errors (478 in the test half, 3,199 instance-rounds). v6g sample: 1,152 training
+games of iterations 640-647 and 700-703; seed retries make 764 distinct seeds, and the collector resumes by seed, so
+850 games were collected (435 in the test half, 854 instance-rounds).
+
+**Pooled score (mean over types of MAE / T's MAE; lower is better):**
+
+| Test half | T | A-same | A-other | B | B, prior from the other policy | Z |
+|---|---|---|---|---|---|---|
+| teacher (decides) | 1.000 | **0.686** | 1.111 | 0.714 | 0.947 | 1.262 |
+| v6g | 1.000 | **0.635** | 0.901 | 0.835 | 0.863 | 1.581 |
+
+Per type (teacher test half, MAE of the 6-round gain): Square Joker T 32.6, A 18.5; Constellation T 0.633, A 0.286,
+B 0.477; Green Joker T 4.86, A 3.86, B 3.61; Ramen T 0.542, A 0.054, B 0.092; Spare Trousers T 7.22, A 5.64, B 5.56;
+Flash Card T 16.4, A 10.0, B 12.1; Runner about equal under all (19.1-19.4). Full tables: `analysis/growth_options.py
+report`.
+
+**Decision rule:** A-same is lowest on the teacher half, 3.9% below B, under the 5% margin, so the simpler of the two
+goes in: **A**, fit on the teacher's games.
+- P1 (B beats T, 90%): **met** (0.714). P2 (B beats A-same by 5%, 45%): **missed**, B is 4% behind A-same.
+  P3 (B's lead over A-other larger than over A-same, both halves, 65%): **met** (teacher: B 0.397 ahead of A-other,
+  0.028 behind A-same; v6g: 0.066 ahead, 0.200 behind). P4 (Spare Trousers, B below A-same, 70%): **met**, barely
+  (5.56 vs 5.64).
+
+**Reading.** Measured rates beat the planner's table for the policy they were measured on, and lose to it for another
+policy: A fit on v6g's games scores 1.111 on the teacher's, worse than T. The rates follow the player: the teacher grows
+Green Joker 2.75 a round (v6g 1.98), Hologram 0.026 (v6g 0.119), Square 6.7. B, built from the game's per-event
+changes and this run's own counters, transfers better across policies (0.947 and 0.863 with the other policy's prior,
+against A-other's 1.111 and 0.901) but is not the best for the policy it is fit on. For a student imitating this
+teacher, A fit on the teacher is the input that matches the games it learns from. Once the student trains on its own
+reward its play drifts from the teacher's, and A fit on the teacher goes stale the way T did; whether the later stage
+re-fits A on its own games or switches to B is a decision for that stage's registration.
+
+Production table (A on all 1,000 teacher games): types with at least 30 measured rounds take A, others keep T
+(Campfire, 14 rounds; Glass Joker, 0). Stated here before the setting is built.
