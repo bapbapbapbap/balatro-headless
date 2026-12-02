@@ -1535,3 +1535,42 @@ of the two (Z, T, A, B in that order).
 **Predictions (Claude's).** P1: B beats T pooled on the teacher test half: 90%. P2: B beats A-same pooled by at
 least 5% on the teacher test half: 45%. P3: B's lead over A-other is larger than its lead over A-same, on both
 test halves: 65%. P4: Spare Trousers, B's MAE below A-same's on the teacher test half: 70%.
+
+## Added 2026-12-01, after chud's 18:35 CST message: phi_build's predictive validity, the before step and GROWTH, registered before its code
+
+chud's question ("how do we understand what phi is supposed to mean?") and go-ahead, reviewed by Claude; design and
+predictions Claude's, reviewed by chud.
+
+**Already measured, not registered (descriptive, stated as such):** `analysis/before_phi.py` on 26 Gold routes
+holding a before-step joker, 3,377 shop and round-start states, phi_build computed both ways from scratch: the before
+step raises phi by +0.007 on average (Green Joker +0.008, Spare Trousers +0.011, Square +0.010; Ride the Bus -0.029,
+down to -0.139); offer values change by -0.0003 on average (4 of 1,314 by more than 0.01); the top offer changes in
+1 of 372 shops. It needs a measurement-only switch in `build_phi.lua` (`H._phi_before`, nil = as defined).
+
+**What phi_build is for decides what it should be.** Registered meaning (v4, 2026-11-09): "how strong the current
+build is against the blinds ahead", so the shop gets "a direct signal for what each purchase did to the build".
+Its uses: the shaping potential (any state function keeps the optimal policy; shaping helps most when phi tracks
+the state's true value), offer values (Delta phi per shop row), and an input the student reads. So a better
+definition is one that better predicts (M1) how far the run goes and (M2) what a strong player buys.
+
+**Variants:** before step off / on, crossed with GROWTH T / A / B as defined in the 16:49 section (A and B fit on
+the teacher sample's fit half). B and A enter phi through a measurement-only override (`H._growth_override`: a rate
+per joker name for this state, nil = GROWTH), set per state from the counters the 16:49 collector reads.
+
+**Data:** the teacher sample's test half from the 16:49 section (AnteZero, Gold, Blue/Green/Yellow; at most 400
+games), replayed in our harness. States: every round's first move and every shop state with at least one valued
+offer.
+- **M1:** Spearman correlation between phi and the rounds the run still reaches (final round - this round; the
+  teacher never skips), within each ante, averaged over antes weighted by states.
+- **M2:** in shop states where the teacher's move buys or picks an offer that has a value and at least two offers
+  have values, the share where the bought offer has the largest Delta phi.
+- Paired bootstrap over games (2,000 draws) for every difference.
+
+**Decision rule.** The before step goes into phi_build only if "on" beats "off" on both M1 and M2 with both 95%
+intervals above 0; otherwise it stays out (the registered meaning, each event counted once with GROWTH). GROWTH
+stays decided by the 16:49 rule; if its winner is worse than another variant on both M1 and M2 with both intervals
+excluding 0, that is reported to chud as a conflict for his call, not resolved here.
+
+**Predictions (Claude's).** V1: M1 on minus off within +-0.01 (pooled over GROWTH variants): 80%. V2: M2 on minus off
+within +-1 point: 85%. V3: the 16:49 winner has the highest M1 of T/A/B (before off): 55%. V4: B's M2 at least T's
+(before off): 60%.
