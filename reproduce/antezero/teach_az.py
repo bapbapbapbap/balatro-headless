@@ -210,11 +210,11 @@ def map_code(code, descs):
 _SIM = None
 
 
-def sim_for(src):
+def sim_for(src, enc=2):
     global _SIM
     if _SIM is None:
         from sim import Sim
-        _SIM = Sim(src, fast=True, mode="ordered-capped", enc=2, build_phi=True, offer_values=True, play_values=True)
+        _SIM = Sim(src, fast=True, mode="ordered-capped", enc=enc, build_phi=True, offer_values=True, play_values=True)
         _SIM.env.lua.execute(open(os.path.join(HERE, "view.lua")).read())
     return _SIM
 
@@ -229,14 +229,15 @@ def kind_of(G, sname):
 
 
 def label_one(job):
-    src, out_dir, rec = job
+    src, out_dir, rec = job[:3]
+    enc = job[3] if len(job) > 3 else 2
     import antezero_sim as az
     from model import phase_member
     t0 = time.time()
     seed, back, stake = rec["seed"], rec["back"], rec["stake"]
     out = {"seed": seed, "teacher": TEACHER, "back": back, "stake": stake}
     try:
-        sim = sim_for(src)
+        sim = sim_for(src, enc)
         env, H = sim.env, sim.H
         G = env.lua.globals().G
         g = az.Game(seed, back, stake, False)
@@ -330,11 +331,14 @@ def label_one(job):
 
 
 def label(a):
+    """Labels into --to (default --dir), on encoding --enc (default 2, stage 0's). A relabel of the same recording
+    on another encoding or harness goes to its own --to folder; the recording is read from --dir unchanged."""
     recs = [json.loads(l) for l in open(os.path.join(a.dir, "teacher_games.jsonl"))]
-    os.makedirs(os.path.join(a.dir, "games"), exist_ok=True)
-    log = os.path.join(a.dir, "games_w0.jsonl")
+    to = a.to or a.dir
+    os.makedirs(os.path.join(to, "games"), exist_ok=True)
+    log = os.path.join(to, "games_w0.jsonl")
     done = {json.loads(l)["seed"] for l in open(log)} if os.path.exists(log) else set()
-    jobs = [(a.src, a.dir, r) for r in recs if r["seed"] not in done]
+    jobs = [(a.src, to, r, a.enc) for r in recs if r["seed"] not in done]
     print(f"{len(jobs)} games to label ({len(done)} done)", flush=True)
     with open(log, "a") as f, Pool(a.workers) as pool:
         for n, r in enumerate(pool.imap_unordered(label_one, jobs), 1):
@@ -355,7 +359,7 @@ def wilson(k, n, z=1.96):
 
 def report(a):
     tg = [json.loads(l) for l in open(os.path.join(a.dir, "teacher_games.jsonl"))]
-    lg_path = os.path.join(a.dir, "games_w0.jsonl")
+    lg_path = os.path.join(a.to or a.dir, "games_w0.jsonl")
     lg = {r["seed"]: r for r in map(json.loads, open(lg_path))} if os.path.exists(lg_path) else {}
     print(f"recorded {len(tg)} games, {len({r['seed'] for r in tg})} distinct seeds; "
           f"selfcheck fails {sum(not r['selfcheck'] for r in tg)}; undecodable actions in {sum(r['no_code'] > 0 for r in tg)}")
@@ -407,6 +411,8 @@ def main():
     ap.add_argument("--backs", default=""); ap.add_argument("--batch", type=int, default=64)
     ap.add_argument("--threads", type=int, default=2); ap.add_argument("--leak", type=int, default=0)
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--enc", type=int, default=2, help="label: the student's encoding (2 = stage 0's; 4 = blinds as seen)")
+    ap.add_argument("--to", help="label: write the labels here instead of --dir (a relabel of the same recording)")
     a = ap.parse_args()
     {"record": record, "label": label, "report": report}[a.cmd](a)
 
