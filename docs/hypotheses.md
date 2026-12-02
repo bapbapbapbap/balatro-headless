@@ -20,6 +20,7 @@ New sections go at the end of the file they concern, dated, with a row added her
 |---|---|
 | [`hypotheses-reproduce.md`](hypotheses-reproduce.md) | Reproducing other bots (Balatro Lab, the teacher; AnteZero) |
 | [`hypotheses-v6.md`](hypotheses-v6.md) | Model v6: taught by Balatro Lab's bot (v6e, v6dt), then our reward at Gold (v6g) |
+| [`hypotheses-v7.md`](hypotheses-v7.md) | Model v7: a student of AnteZero's bot on the corrected harness; size pilot and deck generalization |
 
 ## Every section on main, in the order it was added
 
@@ -95,3 +96,4 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [Added 2026-12-01, after chud's 16:49 CST message: phi_build's GROWTH options measured against each other, registered before its code](hypotheses-v6.md#added-2026-12-01-after-chuds-1649-cst-message-phi_builds-growth-options-measured-against-each-other-registered-before-its-code) | v6 |
 | [Added 2026-12-01, after chud's 18:35 CST message: phi_build's predictive validity, the before step and GROWTH, registered before its code](hypotheses-v6.md#added-2026-12-01-after-chuds-1835-cst-message-phi_builds-predictive-validity-the-before-step-and-growth-registered-before-its-code) | v6 |
 | [Added 2026-12-01, after chud's 18:38 CST message: phi_build's GROWTH options, results](hypotheses-v6.md#added-2026-12-01-after-chuds-1838-cst-message-phi_builds-growth-options-results) | v6 |
+| [Added 2026-12-02, after chud's 09:22 CST message: the v7 size pilot and the deck generalization test, registered before its code](hypotheses-v7.md#added-2026-12-02-after-chuds-0922-cst-message-the-v7-size-pilot-and-the-deck-generalization-test-registered-before-its-code) | v7 |

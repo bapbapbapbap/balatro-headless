@@ -1,0 +1,56 @@
+# Model v7, size pilot, arm m (docs/hypotheses-v7.md, 2026-12-02 09:22 section; run page docs/runs/v7m.md):
+# imitation of AnteZero's bot from random weights on its 18,000 Gold games (Blue, Green, Yellow), relabeled on
+# encoding 4 with growth table az-gold-a; 192 / 4 / 6 per network (3.23M parameters); up to 24 passes, patience 3.
+# The registered eval is tools/eval_ladder.py on seed set v7-size after the run; the run's own short eval below
+# plays the fixed eval seeds and is a smoke play, not a result.
+
+[run]
+start = "scratch"
+hours = 48
+workers = 12
+checks = ["repo", "fixture-replay", "ordered", "diff", "v4-credit", "v4-phase", "v4-phi", "v5-play", "enc4-blinds", "v7-imitate"]
+mirror_dir = "/mnt/f/balatro data/{run}"
+spill_dir = "/mnt/f/balatro data"
+publish_on_stop = false
+
+# train.py's settings (train/options.py); anything not listed keeps its default there.
+[train]
+# the model: v6's form (two networks, ordered actions with the joker-drag cap, offer and play values), encoding 4
+phase_split = true
+d = 192
+layers = 4
+heads = 6
+enc = 4
+actions = "ordered-capped"
+offer_values = true
+play_values = true
+growth = "az-gold-a"
+# the reward the value head learns (v4b's), and its credit settings
+reward = "blinds"
+build_shaping = 1
+gamma_blind = 0.95
+lam_blind = 0.95
+lam_hand = 0.8
+shop_ent = "0.001"
+# imitation only, then the short eval, then stop
+imitate = "{work}/teach_az_gold_byg_e4a"
+imitate_epochs = 24
+imitate_patience = 3
+imitate_lr = 3e-4
+imitate_only = 1
+seed = 3
+lr = 1e-4
+# the game
+back = "b_blue"
+stake = 8
+# the run's own eval (fixed seeds; a smoke play, not a result)
+eval_games = 60
+eval_every = 1
+max_wins = 1000000
+
+# --smoke: runs/v7m-smoke, 40 teacher games, one pass, a 12-game eval, then stop
+[smoke]
+imitate_max_games = 40
+imitate_epochs = 1
+eval_games = 12
+hours = 1
