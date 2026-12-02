@@ -250,7 +250,7 @@ local function score(cards, held, live)
   local hands_played0 = cr.hands_played
   if next(find_joker("DNA")) then cr.hands_played = math.max(1, hands_played0 or 0) end
   -- play values only (live): phi_build's definition leaves the before context out (this file's header)
-  for i = 1, live and #G.jokers.cards or 0 do
+  for i = 1, (live or H._phi_before) and #G.jokers.cards or 0 do   -- H._phi_before: measurement only (before-step question)
     local ef = eval_card(G.jokers.cards[i], { cardarea = G.jokers, full_hand = cards, scoring_hand = scoring_hand,
                          scoring_name = text, poker_hands = poker_hands, before = true })
     if ef.jokers and ef.jokers.level_up then level_up_hand(G.jokers.cards[i], text, true) end
@@ -387,8 +387,12 @@ end
 local function project(spam)
   for _, c in ipairs(G.jokers.cards) do
     local g = GROWTH[c.ability.name]
+    -- H._growth_override: measurement only (docs/hypotheses-v6.md, 2026-12-01 18:35): a per-round rate per joker
+    -- name for this state, used in place of GROWTH's (nil = GROWTH, as defined)
+    local ov = H._growth_override and H._growth_override[c.ability.name]
     if g and not (c.debuff) then
       for path, rate in pairs(g) do
+        if ov ~= nil then rate = ov end
         if path ~= "floor" then
           local v, set = get_path(c.ability, path)
           if type(v) == "number" then
