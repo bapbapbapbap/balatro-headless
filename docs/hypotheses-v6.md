@@ -1497,3 +1497,118 @@ Claude's, reviewed by chud. Cloud, 1.0.1o, code 2ea3d15 + the B1 change below.
 Predictions: B1 (80%, exact except after Hieroglyph or Petroglyph): **missed as worded**: the one exception was
 Chicot, which the prediction didn't name. B2, B3 (95%): **met**. `enc4-blinds` joins `launch.py`'s CHECKS for any run
 on encoding 4. A player holding Chicot knows the boss will be disabled; the bot sees both tokens, as the player does.
+
+## Added 2026-12-01, after chud's 16:49 CST message: phi_build's GROWTH options measured against each other, registered before its code
+
+chud's question ("is B actually the best? then run it"), reviewed by Claude; design and predictions Claude's,
+reviewed by chud. The 11-27 growth results left three fixes, (a) (b) (c). This measures them on held-out games
+before any goes into the next student's inputs.
+
+**Estimators of a scaling joker's per-round growth**, each used as phi_build uses GROWTH (value + 6 x rate, with
+GROWTH's floors), at the first move of a round:
+- **T**: the current GROWTH table (option (c): no fix).
+- **A**: per joker type, the mean observed per-round growth, fit on the fit half of a policy's games (option (a)).
+  A-same is fit on the same policy as the test games, A-other on the other policy.
+- **B**: option (b), per-event change from the game's code (card.lua) times an event rate. The event rate is this
+  run's own per-round rate from counters a player can see (hands played by type, cards discarded, rerolls,
+  planets used, deck size, rounds), shrunk toward A-same's event rate with weight 2 rounds. Events with such a
+  counter: Spare Trousers (Two Pair, Full House, Flush House played, +2), Runner (Straight, Straight Flush, +15),
+  Ice Cream (hands, -5), Green Joker (hands +1; discards -1 at A's rate), Ramen (cards discarded, -0.01),
+  Constellation (planets used, +0.1), Flash Card (rerolls, +2), Castle (cards discarded x 1/4, +3), Hologram (net
+  deck growth, +0.25), Popcorn (-4 a round, exact). Every other type has no counter; for those B = A-same, stated
+  in the report.
+- **Z**: no growth (the value as it stands).
+
+**Samples.** AnteZero's teacher games (Gold, Blue/Green/Yellow, `teach_az_gold_byg`; 1,000 drawn by seed hash from
+the 18,000) and v6g's training games (Red Gold, iterations 640-647 and 700-703, 1,152 games). Each sample split
+fit/test by sha256 of the seed. Teacher games replayed in our harness from their recorded codes, the label step's
+own mapping, without the lockstep compare (labeling already passed it for these games).
+
+**Measure.** Per joker instance held 6 more rounds: |projected 6-round gain - real gain| on the test half. Per
+type with at least 30 test instances: the mean (MAE). Pooled score of an estimator = the mean over those types of
+its MAE / T's MAE. Instances that leave (sold, destroyed) are not counted, as on 11-27.
+
+**Decision rule.** The teacher's test half decides (the next student imitates the teacher). The estimator with the
+lowest pooled score goes into the student's inputs if it is at least 5% below the next one; otherwise the simpler
+of the two (Z, T, A, B in that order).
+
+**Predictions (Claude's).** P1: B beats T pooled on the teacher test half: 90%. P2: B beats A-same pooled by at
+least 5% on the teacher test half: 45%. P3: B's lead over A-other is larger than its lead over A-same, on both
+test halves: 65%. P4: Spare Trousers, B's MAE below A-same's on the teacher test half: 70%.
+
+## Added 2026-12-01, after chud's 18:35 CST message: phi_build's predictive validity, the before step and GROWTH, registered before its code
+
+chud's question ("how do we understand what phi is supposed to mean?") and go-ahead, reviewed by Claude; design and
+predictions Claude's, reviewed by chud.
+
+**Already measured, not registered (descriptive, stated as such):** `analysis/before_phi.py` on 26 Gold routes
+holding a before-step joker, 3,377 shop and round-start states, phi_build computed both ways from scratch: the before
+step raises phi by +0.007 on average (Green Joker +0.008, Spare Trousers +0.011, Square +0.010; Ride the Bus -0.029,
+down to -0.139); offer values change by -0.0003 on average (4 of 1,314 by more than 0.01); the top offer changes in
+1 of 372 shops. It needs a measurement-only switch in `build_phi.lua` (`H._phi_before`, nil = as defined).
+
+**What phi_build is for decides what it should be.** Registered meaning (v4, 2026-11-09): "how strong the current
+build is against the blinds ahead", so the shop gets "a direct signal for what each purchase did to the build".
+Its uses: the shaping potential (any state function keeps the optimal policy; shaping helps most when phi tracks
+the state's true value), offer values (Delta phi per shop row), and an input the student reads. So a better
+definition is one that better predicts (M1) how far the run goes and (M2) what a strong player buys.
+
+**Variants:** before step off / on, crossed with GROWTH T / A / B as defined in the 16:49 section (A and B fit on
+the teacher sample's fit half). B and A enter phi through a measurement-only override (`H._growth_override`: a rate
+per joker name for this state, nil = GROWTH), set per state from the counters the 16:49 collector reads.
+
+**Data:** the teacher sample's test half from the 16:49 section (AnteZero, Gold, Blue/Green/Yellow; at most 400
+games), replayed in our harness. States: every round's first move and every shop state with at least one valued
+offer.
+- **M1:** Spearman correlation between phi and the rounds the run still reaches (final round - this round; the
+  teacher never skips), within each ante, averaged over antes weighted by states.
+- **M2:** in shop states where the teacher's move buys or picks an offer that has a value and at least two offers
+  have values, the share where the bought offer has the largest Delta phi.
+- Paired bootstrap over games (2,000 draws) for every difference.
+
+**Decision rule.** The before step goes into phi_build only if "on" beats "off" on both M1 and M2 with both 95%
+intervals above 0; otherwise it stays out (the registered meaning, each event counted once with GROWTH). GROWTH
+stays decided by the 16:49 rule; if its winner is worse than another variant on both M1 and M2 with both intervals
+excluding 0, that is reported to chud as a conflict for his call, not resolved here.
+
+**Predictions (Claude's).** V1: M1 on minus off within +-0.01 (pooled over GROWTH variants): 80%. V2: M2 on minus off
+within +-1 point: 85%. V3: the 16:49 winner has the highest M1 of T/A/B (before off): 55%. V4: B's M2 at least T's
+(before off): 60%.
+
+## Added 2026-12-01, after chud's 18:38 CST message: phi_build's GROWTH options, results
+
+Claude's, reviewed by chud. Cloud and chud's machine (its Cowork VM), 1.0.1o, code 217629b. Teacher sample: 1,000 of the
+18,000 recorded games, 0 replay errors (478 in the test half, 3,199 instance-rounds). v6g sample: 1,152 training
+games of iterations 640-647 and 700-703; seed retries make 764 distinct seeds, and the collector resumes by seed, so
+850 games were collected (435 in the test half, 854 instance-rounds).
+
+**Pooled score (mean over types of MAE / T's MAE; lower is better):**
+
+| Test half | T | A-same | A-other | B | B, prior from the other policy | Z |
+|---|---|---|---|---|---|---|
+| teacher (decides) | 1.000 | **0.686** | 1.111 | 0.714 | 0.947 | 1.262 |
+| v6g | 1.000 | **0.635** | 0.901 | 0.835 | 0.863 | 1.581 |
+
+Per type (teacher test half, MAE of the 6-round gain): Square Joker T 32.6, A 18.5; Constellation T 0.633, A 0.286,
+B 0.477; Green Joker T 4.86, A 3.86, B 3.61; Ramen T 0.542, A 0.054, B 0.092; Spare Trousers T 7.22, A 5.64, B 5.56;
+Flash Card T 16.4, A 10.0, B 12.1; Runner about equal under all (19.1-19.4). Full tables: `analysis/growth_options.py
+report`.
+
+**Decision rule:** A-same is lowest on the teacher half, 3.9% below B, under the 5% margin, so the simpler of the two
+goes in: **A**, fit on the teacher's games.
+- P1 (B beats T, 90%): **met** (0.714). P2 (B beats A-same by 5%, 45%): **missed**, B is 4% behind A-same.
+  P3 (B's lead over A-other larger than over A-same, both halves, 65%): **met** (teacher: B 0.397 ahead of A-other,
+  0.028 behind A-same; v6g: 0.066 ahead, 0.200 behind). P4 (Spare Trousers, B below A-same, 70%): **met**, barely
+  (5.56 vs 5.64).
+
+**Reading.** Measured rates beat the planner's table for the policy they were measured on, and lose to it for another
+policy: A fit on v6g's games scores 1.111 on the teacher's, worse than T. The rates follow the player: the teacher grows
+Green Joker 2.75 a round (v6g 1.98), Hologram 0.026 (v6g 0.119), Square 6.7. B, built from the game's per-event
+changes and this run's own counters, transfers better across policies (0.947 and 0.863 with the other policy's prior,
+against A-other's 1.111 and 0.901) but is not the best for the policy it is fit on. For a student imitating this
+teacher, A fit on the teacher is the input that matches the games it learns from. Once the student trains on its own
+reward its play drifts from the teacher's, and A fit on the teacher goes stale the way T did; whether the later stage
+re-fits A on its own games or switches to B is a decision for that stage's registration.
+
+Production table (A on all 1,000 teacher games): types with at least 30 measured rounds take A, others keep T
+(Campfire, 14 rounds; Glass Joker, 0). Stated here before the setting is built.
