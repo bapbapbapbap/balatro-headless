@@ -10,8 +10,11 @@ itself stays where it is (`docs/hypotheses-v6.md`, `wins/`), unedited. Every ear
 | [v6dt](v6dt.md) | 2026-11-22 | v6e's imitation continued (DAgger round 1's twin, without the DAgger games) | 273/600 at White, t0 (best student); agreement 75.4% |
 | [v6g](v6g.md) | 2026-11-22 → 11-23 | PPO on our reward alone at Gold Stake, Red Deck, from v6dt; 10 critic-only rounds first; no teacher | best.pt = round 660; Gold wins on all 15 decks zero-shot ([`gold/`](../../gold/README.md)); 174/600 at White |
 | [v6gd](v6gd.md) | 2026-11-26 → 11-27 (766 rounds, stopped by chud) | v6g with one change: every game's deck drawn uniformly from all 15 | at round 660, Gold, 15 decks × 600: 9.73 blinds vs v6g's 10.03 (z -7.45), lower on 14 of 15 decks; wins 4 vs 4 |
+| [v7s](v7s.md) | 2026-12-02 → | v7 size pilot: imitation of AnteZero's bot from random weights, 18,000 Gold games (Blue, Green, Yellow), 1.22M parameters | registered |
+| [v7m](v7m.md) | 2026-12-02 → | the same at v6's size, 3.23M parameters | registered |
+| [v7xs](v7xs.md) | 2026-12-02 → | the same at 0.56M parameters | registered |
 
-All four: unmodded 1.0.1o. Red Deck for training, except v6gd (all 15). Run folders on chud's machine: `balatro-work/runs/<run>/`.
+All: unmodded 1.0.1o. v6: Red Deck for training, except v6gd (all 15); v7: AnteZero's Gold games on Blue, Green, Yellow. Run folders on chud's machine: `balatro-work/runs/<run>/`.
 
 ## Getting one run's routes
 

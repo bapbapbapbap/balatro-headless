@@ -14,7 +14,11 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
   teacher -> v6e -> v6dt by imitation -> v6g by PPO at Gold). Gold wins on all 15 decks zero-shot, verified
   (`gold/README.md`). Weights released (GitHub Release `v6g-r660`, with v6dt); game logs not released; no priority claim.
 - **v6gd** (v6g with all 15 decks mixed) stopped 11-27: at round 660 it is below Red-only v6g on 14 of 15 decks at
-  Gold (`docs/runs/v6gd.md`). Nothing training. Open issue #138 (phi_build cache gap at Gold).
+  Gold (`docs/runs/v6gd.md`).
+- **v7** (registered 12-02, `docs/hypotheses-v7.md`): the new lineage chud uses, on the corrected harness. A student
+  of AnteZero v0.2.0 from random weights on its 18,000 Gold games (Blue/Green/Yellow, encoding 4, growth az-gold-a);
+  size pilot v7s / v7m / v7xs (v7l only if m beats s), then a 15-deck Gold generalization test on the chosen size.
+  v6's policy is not built on (it learned on inputs the 11-27 fixes changed); its verified routes stand.
 - Prior art to cite wherever results are stated: Balatro Lab (the teacher), AnteZero (learned policy, all decks
   and stakes, ~12% Gold), Atol8/balatro-ai (LLM, Black Gold wins). See README "Related work".
 - **Don't push to the branch a run trains from** while it trains: a watcher restart runs `git pull`.

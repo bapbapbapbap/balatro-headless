@@ -9,6 +9,7 @@ Important for anyone reading or using this repository:
 - Results are simulator runs of the game's own code, not real-save achievements.
 - A seed counts as beaten only if its saved route replays move for move to the game's own win (the Ante 8 boss beaten).
 - **Current policy: v6g best.pt (round 660)**, sha256 4462f80e4b41fb9e85ec9f69a48dc3bf1ac35099d3c3a6f3213b8535aa909106. Trained on the Red Deck only: imitation of Balatro Lab's hand-built bot (v6e, v6dt), then PPO on "blinds beaten" at Gold Stake (v6g). Zero-shot, it has won at Gold Stake on all 15 decks; t0 win rates 0.01-0.32% per deck over 9,000 seeds (Black 18,000); 114 routes verified. White Stake, Red Deck: 174/600.
+- **Next: model v7** (registered 2026-12-02, docs/hypotheses-v7.md): a student of AnteZero v0.2.0 trained from random weights on 18,000 of its Gold games on the corrected harness (encoding 4); a size pilot (0.56M, 1.22M, 3.23M parameters, 7.76M if needed), then a 15-deck Gold generalization test. v7 replaces v6 as the policy in use once chosen.
 - v6gd (v6g with all 15 decks mixed, equal games): lower than Red-only v6g on 14 of 15 decks at Gold, round 660 (`docs/runs/v6gd.md`). Nothing training.
 - Wins cluster on a shared band of about 1% of seeds; deck strength sets the rate inside it.
 - Prior art: AnteZero (namecallfilter/antezero) reports about 12% at Gold over all 15 decks with a policy trained on every deck and stake, released before this result. Atol8/balatro-ai (LLM with tools) won Black Deck Gold Stake in the real game. Balatro Lab (KvashaIhor/balatro-lab) is the teacher.

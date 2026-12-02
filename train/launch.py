@@ -53,6 +53,8 @@ CHECKS = {
     "clock": ("blind clock: skips, shaping and returns", ["tests/v3_check.py", "{src}", "--routes", "12"], "",
               "ALL PASS"),
     "repo": ("the repo's indexes, configs and map are consistent", ["tools/check_repo.py"], "", "ALL PASS"),
+    "v7-imitate": ("imitation on v7's data: AnteZero's Gold games, encoding 4, growth az-gold-a (as v6-imitate)",
+                   ["tests/v6_imitate_check.py", "{work}/teach_az_gold_byg_e4a", "--games", "12"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",
                     ["tests/enc4_blind_check.py", "{src}", "--routes", "6"], "", "ALL PASS"),
 }
