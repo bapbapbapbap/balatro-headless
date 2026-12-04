@@ -68,3 +68,25 @@ amount of teacher data for a deck that needs it is a later registration (added i
 **Cost.** At the probe's rates one pass over the training decisions is about 20 min (xs), 26 (s), 43 (m), 118 (l);
 v6e's loop ran about 1.8 times faster than the probe's. The three arms: roughly 1 to 1.5 days of the laptop; l
 alone another day or more. Each eval: 3,000 Gold games, about half an hour on 12 workers.
+
+## Results 2026-12-04 (size pilot), written after chud's 09:14 CST message
+
+Training (`balatro-work/gold/v7_pilot.log`, 12-02 21:03 → 12-03 19:03): every arm ran all 24 passes and kept pass
+23. Held-out move loss / agreement: xs 0.557 / 81.5%, s 0.522 / 82.5%, m 0.524 / 82.0%.
+
+Registered eval (`analysis/v7_size_report.py`, 3,000 paired games per arm, seed set `v7-size`):
+
+| Arm | Gold B/G/Y pooled | Blue | Green | Yellow |
+|---|---|---|---|---|
+| xs | 284/3000 = 9.47% [8.47, 10.57] | 109 | 68 | 107 |
+| s | 272/3000 = 9.07% [8.09, 10.15] | 104 | 61 | 107 |
+| m | 273/3000 = 9.10% [8.12, 10.18] | 101 | 67 | 105 |
+
+Paired: s − xs −0.40 points [−1.43, +0.63]; m − xs −0.37 [−1.40, +0.70]; m − s +0.03 [−1.10, +1.10]. **l is not
+trained; the size rule picks xs.** Predictions: S1 (l trained, 35%) no; S2 (s or m, 70%) miss; S3 (best arm 8-17%,
+70%) hit; S4 (xs ≥ 3 agreement points below the best, 75%) miss (1.0 point).
+
+Descriptive, not registered: the arms win largely different seeds. 499 of the 3,000 (deck, seed) pairs are won by
+at least one arm, 103 by all three; xs and s share 50 Blue wins against ~11 expected if independent.
+
+The deck generalization test runs next on xs: `train/v7_decks.sh`, scored by `analysis/v7_decks_report.py`.
