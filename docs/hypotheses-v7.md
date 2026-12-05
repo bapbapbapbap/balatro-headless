@@ -90,3 +90,39 @@ Descriptive, not registered: the arms win largely different seeds. 499 of the 3,
 at least one arm, 103 by all three; xs and s share 50 Blue wins against ~11 expected if independent.
 
 The deck generalization test runs next on xs: `train/v7_decks.sh`, scored by `analysis/v7_decks_report.py`.
+
+## Results 2026-12-04 (deck generalization test), written after chud's 18:32 CST message
+
+`train/v7_decks.sh` on v7xs (`analysis/v7_decks_report.py`; Gold, t0, seed set `v7-decks`, 1,000 seeds per deck;
+the report re-run from the raw files matches chud's). Teacher rates: AnteZero v0.2.0 README, Gold column.
+r_ref (Blue + Green + Yellow) = 271/2,999 = 9.04% over 19.33% = **0.467**; r_ref / 2 = 0.234.
+
+| Deck | Student wins | Rate [95%] | Teacher | r [95%] | Verdict |
+|---|---|---|---|---|---|
+| Blue | 109/1000 | 10.90% [9.12, 12.98] | 24% | 0.454 [0.380, 0.541] | reference |
+| Yellow | 100/999 | 10.01% [8.30, 12.03] | 21% | 0.477 [0.395, 0.573] | reference |
+| Zodiac | 67/1000 | 6.70% [5.31, 8.42] | 17% | 0.394 [0.312, 0.495] | ok |
+| Green | 62/1000 | 6.20% [4.87, 7.87] | 13% | 0.477 [0.374, 0.605] | reference |
+| Magic | 48/1000 | 4.80% [3.64, 6.31] | 15% | 0.320 [0.243, 0.420] | needs teacher data |
+| Abandoned | 40/1000 | 4.00% [2.95, 5.40] | 11% | 0.364 [0.268, 0.491] | ok |
+| Red | 38/1000 | 3.80% [2.78, 5.17] | 12% | 0.317 [0.232, 0.431] | needs teacher data |
+| Erratic | 37/1000 | 3.70% [2.70, 5.06] | 10% | 0.370 [0.270, 0.506] | ok |
+| Ghost | 36/998 | 3.61% [2.62, 4.95] | 12% | 0.301 [0.218, 0.413] | needs teacher data |
+| Checkered | 32/1000 | 3.20% [2.28, 4.48] | 12% | 0.267 [0.190, 0.374] | needs teacher data |
+| Anaglyph | 28/1000 | 2.80% [1.94, 4.02] | 8% | 0.350 [0.243, 0.502] | ok |
+| Nebula | 27/999 | 2.70% [1.86, 3.90] | 10% | 0.270 [0.186, 0.390] | needs teacher data |
+| Painted | 20/1000 | 2.00% [1.30, 3.07] | 5% | 0.400 [0.260, 0.614] | ok |
+| Plasma | 9/1000 | 0.90% [0.47, 1.70] | 6% | 0.150 [0.079, 0.284] | needs teacher data |
+| Black | 6/1000 | 0.60% [0.28, 1.30] | 3% | 0.200 [0.092, 0.434] | needs teacher data |
+
+**7 of the 12 new decks need teacher data** (Magic, Red, Ghost, Checkered, Nebula, Plasma, Black); 5 are ok
+(Zodiac, Abandoned, Erratic, Anaglyph, Painted); none unresolved. Every new deck's point ratio is below r_ref.
+Predictions: chud's C1 (Black lowest) **hit**; chud's C2 (Blue highest) **hit**; Claude's S5 (at most 4 need data)
+**miss** (7).
+
+**A harness fault, 4 of 15,015 games.** Three seeds raised `ValueError: attempt to get argmax of an empty sequence`
+at `train/rollout.py` (the policy was offered zero legal actions): 2WRUAVF4 and 8QDZMAFQ on Ghost, BVPG9WP6 on both
+Yellow and Nebula. The report drops errored games, so those decks have 998-999. Too few to move a verdict; the
+cause (a state where `harness/env.lua` lists no action) is not yet found. The size eval had none.
+
+The amount of teacher data per deck is a later registration (12-02 section).
