@@ -33,13 +33,14 @@ Z3_SEEDS_FILE = os.path.join(HERE, "results", "2026-11-27", "z3_games.jsonl.gz")
 PACK_STATES = L.PACK_STATES
 
 
-def teach_seeds(n):
-    """Fresh seeds: random.Random("az-teach"), skipping our 600 eval seeds and the 20 Z3 seeds; never repeated."""
+def teach_seeds(n, stream="az-teach"):
+    """Fresh seeds: random.Random(stream), skipping our 600 eval seeds and the 20 Z3 seeds; never repeated within a
+    stream. A new recording takes its own --seed-stream so its seeds are not an earlier recording's (2026-12-05)."""
     from common import eval_seeds
     held = set(eval_seeds(600))
     if os.path.exists(Z3_SEEDS_FILE):
         held |= {json.loads(l)["seed"] for l in gzip.open(Z3_SEEDS_FILE, "rt")}
-    rng, out, seen = random.Random("az-teach"), [], set()
+    rng, out, seen = random.Random(stream), [], set()
     while len(out) < n:
         s = "".join(rng.choice(L.SEED_CHARS) for _ in range(8))
         if s not in held and s not in seen:
@@ -47,9 +48,9 @@ def teach_seeds(n):
     return out
 
 
-def jobs_for(per_cell, backs, stakes):
+def jobs_for(per_cell, backs, stakes, stream="az-teach"):
     cells = [(b, s) for b in backs for s in stakes]
-    seeds = teach_seeds(per_cell * len(cells))
+    seeds = teach_seeds(per_cell * len(cells), stream)
     return [(seeds[k * len(cells) + c],) + cells[c] for k in range(per_cell) for c in range(len(cells))]
 
 
@@ -66,7 +67,7 @@ def record(a):
     model, cfg, _ = load_model(a.ckpt, "cpu")
     pc = cfg.env.play_candidates
     backs = a.backs.split(",") if a.backs else L.BACKS
-    jobs = jobs_for(a.per_cell, backs, [int(s) for s in a.stakes.split(",")])
+    jobs = jobs_for(a.per_cell, backs, [int(s) for s in a.stakes.split(",")], a.seed_stream)
     os.makedirs(a.out, exist_ok=True)
     path = os.path.join(a.out, "teacher_games.jsonl")
     done = {json.loads(l)["seed"] for l in open(path)} if os.path.exists(path) else set()
@@ -374,6 +375,18 @@ def report(a):
         kw = sum(bool(x["won"]) for x in ok)
         print(f"stake {s}: sim wins {k}/{len(rows)} = {100 * k / len(rows):.1f}% [{100 * lo:.1f}, {100 * hi:.1f}]; "
               f"labeled in lockstep {len(ok)}/{len(lab)}; wins on the game's code {kw}/{len(ok)}")
+    for b in sorted({r["back"] for r in tg}):
+        for s in sorted({r["stake"] for r in tg}):
+            rows = [r for r in tg if r["back"] == b and r["stake"] == s]
+            if not rows:
+                continue
+            k = sum(bool(r["won"]) for r in rows)
+            lo, hi = wilson(k, len(rows))
+            lab = [lg[r["seed"]] for r in rows if r["seed"] in lg]
+            okb = [x for x in lab if not x.get("error")]
+            print(f"   {b} stake {s}: sim wins {k}/{len(rows)} = {100 * k / len(rows):.1f}% [{100 * lo:.1f}, "
+                  f"{100 * hi:.1f}]; labeled {len(okb)}/{len(lab)}; wins on the game's code "
+                  f"{sum(bool(x['won']) for x in okb)}/{len(okb)}")
     ok = [x for x in lg.values() if not x.get("error")]
     if lg:
         dec = sum(x["decisions"] for x in ok); labd = sum(x["labeled"] for x in ok)
@@ -415,6 +428,8 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--enc", type=int, default=2, help="label: the student's encoding (2 = stage 0's; 4 = blinds as seen)")
     ap.add_argument("--growth", help="label: phi_build's growth table (harness/growth/), e.g. az-gold-a; default GROWTH")
+    ap.add_argument("--seed-stream", default="az-teach",
+                    help="record: the seed stream's name (default az-teach, the 11-28 B/G/Y recording's)")
     ap.add_argument("--to", help="label: write the labels here instead of --dir (a relabel of the same recording)")
     a = ap.parse_args()
     {"record": record, "label": label, "report": report}[a.cmd](a)
