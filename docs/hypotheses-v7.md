@@ -157,3 +157,38 @@ and per-deck lines in `report`.
 - P4 (the fault owed from 12-04): label replays the teacher's moves through `harness/env.lua`'s legal actions.
   Any game where the teacher acts in a state our harness offers no action shows up as a label error. No
   prediction on the count. Any such seed is a reproduction case for the zero-legal-actions fault.
+
+## Added 2026-12-06, after chud's 10:37 CST message: the 7-deck teacher data, with a control for extra passes, registered before its code
+
+The deck test flagged 7 decks as needing teacher data (12-04), and that data was recorded on 12-05/06. This
+registration trains on it. The design is Claude's; chud asked for the data to be used (10:37). The confound: every
+v7 arm was still improving when it hit the 24-pass cap (held-out move loss down about 0.005 a pass over passes
+19-23, train and held-out within 0.01-0.03). Training on new data means training longer, so a control arm
+trains equally long without it.
+
+**Arms.** Both warm-start from `runs/v7xs/best.pt` (pass 23) with v7xs's settings, a fresh optimizer, lr 3e-4, 12
+passes, no early stop (patience 12), keeping the pass with the lowest held-out move loss on the arm's own data:
+- **v7xs-ctl:** `teach_az_gold_byg_e4a` only (as v7xs).
+- **v7xs-add7:** `teach_az_gold_byg_e4a` + `teach_az_gold_7d_e4a`, all of it (6,000 games per deck, the same per
+  deck as B/G/Y; 10 decks in all).
+The held-out split is the same rule as v7 (sha256 of the seed), so none of either arm's held-out games is trained
+on. The held-out sets differ between arms (ctl: B/G/Y only; add7: all 10 decks), so pass selection is stated as a
+difference, not a confound of the eval.
+
+**Eval.** Gold, temperature 0, new seed set `v7-add7`, the same 1,000 seeds on each of the 15 decks, for three
+policies: v7xs-ctl, v7xs-add7, and v7xs itself (the base, so the passes have a comparison). Order: ctl, add7, base.
+Report (`analysis/v7_add7_report.py`): per deck wins and Wilson 95%. Paired differences pooled over deck groups
+use the same seeds and decks, mean of per-game differences ± 1.96 SE. Groups:
+- F, the 7 flagged decks (Magic, Red, Ghost, Checkered, Nebula, Plasma, Black);
+- T, the 3 training decks (Blue, Green, Yellow);
+- U, the 5 decks no arm trains on (Zodiac, Abandoned, Erratic, Anaglyph, Painted).
+Games with errors are dropped from every arm's pair.
+
+**Predictions (Claude's).**
+- D1, the data on F: add7 − ctl pooled over F is above 0, its 95% interval above 0.
+- D2, the cost on T: add7 − ctl pooled over T has an interval that includes 0.
+- D3, transfer to U: add7 − ctl pooled over U has an interval that includes 0.
+- D4, the passes: ctl − base pooled over all 15 decks is above 0 and under 1 point.
+chud gave no predictions before the run.
+
+Descriptive alongside: r per flagged deck against the teacher's rates measured 12-06 (not the README's).
