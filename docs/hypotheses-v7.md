@@ -157,3 +157,36 @@ and per-deck lines in `report`.
 - P4 (the fault owed from 12-04): label replays the teacher's moves through `harness/env.lua`'s legal actions.
   Any game where the teacher acts in a state our harness offers no action shows up as a label error. No
   prediction on the count. Any such seed is a reproduction case for the zero-legal-actions fault.
+
+## Results 2026-12-06 (teacher recordings, 7 decks), written after chud's 08:59 CST message
+
+`train/v7_teach7.sh` on 972556a, 12-05 20:17 → 12-06 08:44, every step finished (6,000 per deck). Report:
+`balatro-work/teach_az_gold_7d_e4a/report_6000.txt`. 42,000 games, 42,000 distinct seeds; selfcheck fails 0;
+undecodable actions 0.
+
+| Deck | Teacher, its sim [95%] | README Gold | Difference |
+|---|---|---|---|
+| Magic | 898/6000 = 15.0% [14.1, 15.9] | 15 | 0.0 |
+| Ghost | 703/6000 = 11.7% [10.9, 12.6] | 12 | −0.3 |
+| Checkered | 691/6000 = 11.5% [10.7, 12.3] | 12 | −0.5 |
+| Red | 613/6000 = 10.2% [9.5, 11.0] | 12 | −1.8 |
+| Nebula | 545/6000 = 9.1% [8.4, 9.8] | 10 | −0.9 |
+| Plasma | 466/6000 = 7.8% [7.1, 8.5] | 6 | +1.8 |
+| Black | 193/6000 = 3.2% [2.8, 3.7] | 3 | +0.2 |
+
+- **P1 hit:** every deck is within 3 points of the README's figure (largest gaps: Red −1.8, Plasma +1.8).
+- **P2 hit:** Black is lowest and Magic highest.
+- **P3 hit:** 41,991/42,000 labeled to the end (99.98%); 5,663,940/5,664,598 decisions labeled (99.99%; 658
+  move_joker unmapped). In all 41,991 labeled games, the win on the game's code equals the win in its sim.
+  The 9 errors: 5 lockstep divergences on `discard[i].debuff` (the AnteZero-sim divergence class seen in B/G/Y)
+  and 4 where the codes ran out.
+- **P4:** no label error came from a missing legal action, so there are no reproduction seeds. In 42,000 games the
+  teacher never reached the state where `env.lua` offers nothing. The fault is still open.
+
+Descriptive, not a verdict: the deck test's verdicts stand as registered (README denominators). If the student's
+deck-test rates are divided by these measured rates instead, r becomes Magic 0.32, Red 0.37, Ghost 0.31,
+Checkered 0.28, Nebula 0.30, Plasma 0.12, Black 0.19. Red moves the most, to the level of the decks rated ok, but
+those decks' teacher rates were never measured in our harness.
+
+The data: `balatro-work/teach_az_gold_7d_e4a`, 41,991 labeled games, encoding 4, growth az-gold-a; recording
+`teach_az_gold_7d`. Any training on it is a later registration (chud's).
