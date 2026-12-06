@@ -126,3 +126,34 @@ Yellow and Nebula. The report drops errored games, so those decks have 998-999. 
 cause (a state where `harness/env.lua` lists no action) is not yet found. The size eval had none.
 
 The amount of teacher data per deck is a later registration (12-02 section).
+
+## Added 2026-12-05, after chud's 19:46 CST message: teacher recordings for the 7 flagged decks (data only), registered before its code
+
+chud asked (19:46) for an overnight run Claude would vouch for, saying he was not in a place to decide anything.
+This is Claude's, not yet reviewed by chud. It records data and trains nothing. The amount of teacher data per
+deck, and whether any is trained on, stay with the later registration (12-02 section), which is chud's call.
+
+**Why this run.** Any form of the next step needs it: the deck test flagged 7 decks (Magic, Red, Ghost, Checkered,
+Nebula, Plasma, Black), and every way of adding their teacher data needs their recorded games. It also measures the
+teacher on those decks in our harness. The deck test's r values divide by the README's Gold column; for B/G/Y our
+harness agreed with the README within about 1.5 points, and this checks the other 7.
+
+**Run.** `train/v7_teach7.sh`: AnteZero v0.2.0 greedy, Gold, the 7 decks, interleaved by deck. Steps of 500, 1,000,
+2,000, 4,000 and 6,000 games per deck (6,000 = what each of B/G/Y got). Each step is recorded (`teach_az.py
+record`), labeled on encoding 4 with growth az-gold-a (as `teach_az_gold_byg_e4a`), and reported before the next
+step starts, so a stop at any point leaves a labeled prefix with the decks balanced. Seeds come from their own
+stream, `random.Random("az-teach-7d")`. The B/G/Y recording's stream (`az-teach`) would have handed these decks
+the same seed strings B/G/Y played. Overlap with the first 18,000 of `az-teach`, checked: 0. Recording:
+`balatro-work/teach_az_gold_7d`; labels: `balatro-work/teach_az_gold_7d_e4a`; report per step `report_<n>.txt`.
+Code change: `teach_az.py` gets `--seed-stream` (default `az-teach`, so the 11-28 recording resumes unchanged)
+and per-deck lines in `report`.
+
+**Predictions (Claude's), scored at the largest step completed:**
+- P1: each deck's teacher rate in its sim is within 3 points of the README's Gold column (Magic 15, Red 12, Ghost
+  12, Checkered 12, Nebula 10, Plasma 6, Black 3).
+- P2: Black is the lowest of the 7 and Magic the highest.
+- P3: at least 99.9% of recorded games label to the end (B/G/Y: 17,994/18,000), and wins on the game's code match
+  wins in its sim except for errored games.
+- P4 (the fault owed from 12-04): label replays the teacher's moves through `harness/env.lua`'s legal actions.
+  Any game where the teacher acts in a state our harness offers no action shows up as a label error. No
+  prediction on the count. Any such seed is a reproduction case for the zero-legal-actions fault.
