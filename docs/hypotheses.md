@@ -100,3 +100,4 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [Results 2026-12-04 (size pilot), written after chud's 09:14 CST message](hypotheses-v7.md#results-2026-12-04-size-pilot-written-after-chuds-0914-cst-message) | v7 |
 | [Results 2026-12-04 (deck generalization test), written after chud's 18:32 CST message](hypotheses-v7.md#results-2026-12-04-deck-generalization-test-written-after-chuds-1832-cst-message) | v7 |
 | [Added 2026-12-05, after chud's 19:46 CST message: teacher recordings for the 7 flagged decks (data only), registered before its code](hypotheses-v7.md#added-2026-12-05-after-chuds-1946-cst-message-teacher-recordings-for-the-7-flagged-decks-data-only-registered-before-its-code) | v7 |
+| [Results 2026-12-06 (teacher recordings, 7 decks), written after chud's 08:59 CST message](hypotheses-v7.md#results-2026-12-06-teacher-recordings-7-decks-written-after-chuds-0859-cst-message) | v7 |
