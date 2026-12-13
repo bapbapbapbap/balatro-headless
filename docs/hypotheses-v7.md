@@ -225,3 +225,45 @@ Games with errors are dropped from every arm's pair.
 chud gave no predictions before the run.
 
 Descriptive alongside: r per flagged deck against the teacher's rates measured 12-06 (not the README's).
+
+## Results 2026-12-13 (the 7-deck data test), written after chud's 13:02 CST message
+
+`train/v7_add7.sh` on 4d56b13, 12-06 19:23 → 12-07 12:52 CST, every step finished (exit 0 for both arms). Report:
+`balatro-work/v7_add7/report.txt`; log `balatro-work/gold/v7_add7.log`. Nobody read it until 12-13.
+
+**Training.** Both arms kept pass 12 of 12.
+- v7xs-ctl: held-out move loss 0.532, agreement 82.2% (911 held-out games; passes 1-12 between 0.532 and 0.575,
+  not monotone).
+- v7xs-add7: held-out move loss 0.487, agreement 84.2% (2,966 held-out games), down on every pass from 0.553.
+  Still improving at the cap. The two held-out sets differ (as registered), so the losses don't compare across arms.
+
+**Eval** (Gold, temperature 0, seed set `v7-add7`, 1,000 seeds × 15 decks). One ctl game (Ghost) hit the
+zero-legal-actions fault and is dropped from every arm's pair.
+
+| | base (v7xs) | ctl | add7 |
+|---|---|---|---|
+| All 15 decks | 918/15,000 = 6.12% | 938/14,999 = 6.25% | 1,016/15,000 = 6.77% |
+
+Per deck (base / ctl / add7, %): Magic 5.5 / 6.4 / 8.4; Red 5.6 / 6.4 / 5.5; Ghost 5.7 / 4.5 / 6.3; Checkered
+4.9 / 5.2 / 6.3; Nebula 6.9 / 6.0 / 5.8; Plasma 2.1 / 1.6 / 4.5; Black 1.2 / 1.6 / 2.4; Blue 13.4 / 12.5 / 14.2;
+Green 8.9 / 9.1 / 8.2; Yellow 12.9 / 13.4 / 13.8; Zodiac 9.4 / 9.6 / 8.9; Abandoned 4.1 / 5.3 / 5.3; Erratic
+4.8 / 4.7 / 5.5; Anaglyph 4.5 / 4.9 / 4.3; Painted 1.9 / 2.6 / 2.2.
+
+Paired differences, points [95%]:
+- add7 − ctl: F +1.07 [+0.52, +1.62]; T +0.40 [−0.74, +1.54]; U −0.18 [−0.82, +0.46]; all +0.52 [+0.11, +0.93].
+- ctl − base: F −0.03 [−0.53, +0.47]; T −0.07 [−1.22, +1.09]; U +0.48 [−0.13, +1.09]; all +0.13 [−0.25, +0.52].
+- add7 − base: F +1.04 [+0.51, +1.58]; T +0.33 [−0.81, +1.48]; U +0.30 [−0.32, +0.92]; all +0.65 [+0.26, +1.05].
+
+**Verdicts.**
+- **D1 hit:** add7 − ctl on F, interval above 0.
+- **D2 hit:** on T the interval includes 0.
+- **D3 hit:** on U the interval includes 0.
+- **D4 hit as worded, weakly:** the registration asked for the pooled difference to be above 0 and under 1 point,
+  and gave no interval condition; the point estimate is +0.13, but its interval [−0.25, +0.52] includes 0. Read
+  plainly: 12 more passes on the same data did about nothing for wins, so add7's gain is the 7 decks' data.
+
+Descriptive: r on the flagged decks against the teacher's rates measured 12-06 (base / ctl / add7): Magic
+0.37 / 0.43 / 0.56, Red 0.55 / 0.63 / 0.54, Ghost 0.49 / 0.39 / 0.54, Checkered 0.43 / 0.45 / 0.55, Nebula
+0.76 / 0.66 / 0.64, Plasma 0.27 / 0.21 / 0.58, Black 0.37 / 0.50 / 0.75.
+
+**v7xs-add7 is the best v7 policy** (`balatro-work/runs/v7xs-add7/best.pt`).
