@@ -267,3 +267,43 @@ Descriptive: r on the flagged decks against the teacher's rates measured 12-06 (
 0.76 / 0.66 / 0.64, Plasma 0.27 / 0.21 / 0.58, Black 0.37 / 0.50 / 0.75.
 
 **v7xs-add7 is the best v7 policy** (`balatro-work/runs/v7xs-add7/best.pt`).
+
+## Added 2026-12-13, after chud's 13:21 CST message: Completionist++ on one new save, registered before its code
+
+**What.** One save played from a new profile by v7xs-add7, every run on a random seed, every run kept (wins,
+losses and runs cut short, in order), until the game's own record shows a Gold Stake win on every deck
+(Completionist+) and then a Gold Stake win holding every joker (Completionist++). The deck and stake unlocks are
+the game's own (save mode, `harness/env.py`): a deck is played only once the game has unlocked it, and a stake only
+once the game would let a player pick it on that deck (one above the highest won there). The number of runs in the
+file is the result: how many games it takes. Challenges are not part of this (they are not in Completionist++).
+
+**Design** (the two phases and the reward are chud's, reviewed by Claude; the schedule and the run mechanics are
+Claude's, reviewed by chud):
+- **Seeds:** random, as the game deals them (chud: "random seeds are what the game is"). A fixed stream from the
+  save's name and the run's number; no seed is chosen, scouted or skipped by its outcome.
+- **Phase 1, Completionist+:** the policy is frozen (v7xs-add7, temperature 0). Next run: the unlocked deck with the
+  lowest highest-stake-won, at the next stake (ties by deck key). Phase 1 ends when all 15 decks have a Gold win.
+  It stops early, for chud to decide, if every unlocked deck has a Gold win and a deck is still locked (its unlock
+  condition isn't being met by play), or if a run doesn't replay.
+- **Runs cut short:** a run that reaches the step cap, or the harness's zero-legal-actions state (the open fault,
+  5 games in ~33,000 so far), is kept as an abandoned run with its moves up to that point: a player may always start
+  a new run, and the moves already made changed the profile. It is never replayed with another seed in its place.
+- **Phase 2, the jokers (chud's design):** starts only after phase 1. Blue Deck at Gold Stake (chud: the easiest
+  deck to win; Blue was highest in every v7 eval and chud's C2 hit). The policy keeps learning between runs: a reward
+  for the first Gold win holding a joker the game hasn't yet given a Gold sticker, on top of winning. No joker is
+  forced to be bought or held. The policy needs to see which jokers already have the sticker (a player sees it on the
+  card): an input the encoding lacks today. The reward's size, the update schedule and the new input are registered
+  in an addendum before phase 2's code. The routes are moves, so a policy that changes during the save doesn't change
+  what the check replays.
+- **Check:** `python3 train/verify_games.py --src <game source> --save <file>` replays every run in order on a new
+  profile, checks each was selectable when played, and reads the game's record; it reports Completionist+ and
+  Completionist++ by the game's record.
+
+**Predictions (Claude's), phase 1:**
+- K1: phase 1 ends with Gold wins on all 15 decks, with no deck left locked.
+- K2: runs at Gold Stake in phase 1: 200 to 500. (From add7's Gold rates on `v7-add7`, the expected sum of 1/rate
+  over the 15 decks is about 306.)
+- K3: all runs in phase 1 (every stake, losses and abandoned runs): 500 to 2,000.
+- K4: jokers with a Gold sticker at the end of phase 1: 30 to 80.
+- K5: the save replays: `verify_games.py --save` prints no mismatch and no unselectable run.
+chud gave no numeric predictions; his, before the run: Blue is the easiest deck to win.
