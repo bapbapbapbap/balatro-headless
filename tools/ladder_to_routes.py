@@ -39,14 +39,14 @@ full = Sim(a.src, fast=False, mode=a.actions, enc=a.enc)
 out, bad = [], 0
 for r in wins:
     p1, n1, f1, e1 = fast.replay(r["seed"], back, stake, r["acts"])
-    desc = list(fast.desc)
+    desc, held = list(fast.desc), fast.env.jokers_held()   # read before the full replay; the game's own state
     p2, n2, f2, e2 = full.replay(r["seed"], back, stake, r["acts"], desc)
     ok = p1["won"] and p2["won"] and not e1 and not e2 and f1 == f2 and n1 == n2 == len(r["acts"])
     print(f"{r['seed']}: {'ok' if ok else 'MISMATCH'}  fast {p1['won']} {f1}, full {p2['won']} {f2}, {n1} moves {(e1 or e2)[:1]}")
     if not ok:
         bad += 1
         continue
-    out.append({"win_check": 2, "verified": True, "seed": r["seed"], "back": back, "stake": stake,
+    out.append({"win_check": 2, "verified": True, "seed": r["seed"], "back": back, "stake": stake, "jokers_held": held,
                 "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "actions": a.actions, "enc": a.enc,
                 "acts": list(r["acts"]), "desc": desc, "final": f1, "n": n1, "progress": p1, "mode": "eval",
                 "iteration": None, "commit": commit,
