@@ -13,6 +13,8 @@ itself stays where it is (`docs/hypotheses-v6.md`, `wins/`), unedited. Every ear
 | [v7s](v7s.md) | 2026-12-02 → | v7 size pilot: imitation of AnteZero's bot from random weights, 18,000 Gold games (Blue, Green, Yellow), 1.22M parameters | registered |
 | [v7m](v7m.md) | 2026-12-02 → | the same at v6's size, 3.23M parameters | registered |
 | [v7xs](v7xs.md) | 2026-12-02 → | the same at 0.56M parameters | registered |
+| [v7xs-ctl](v7xs-ctl.md) | 2026-12-06 → | v7xs + 12 passes on the same B/G/Y data: the control for extra passes | registered |
+| [v7xs-add7](v7xs-add7.md) | 2026-12-06 → | v7xs + 12 passes on B/G/Y plus the 7 flagged decks' teacher data | registered |
 
 All: unmodded 1.0.1o. v6: Red Deck for training, except v6gd (all 15); v7: AnteZero's Gold games on Blue, Green, Yellow. Run folders on chud's machine: `balatro-work/runs/<run>/`.
 
