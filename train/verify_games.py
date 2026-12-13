@@ -7,7 +7,8 @@ at every step (index and text), the same number of steps, the same final state a
 against. --fresh-each boots a new runtime for every game (default: one per file, reset between).
 --save checks a whole save (tools/play_save.py): one new profile, every run in file order, each
 one selectable on the profile as it stood then, and at the end the game's own record against 100%
-(a Gold Stake win with every joker, Gold Stake on every deck, every challenge).
+(a Gold Stake win with every joker, Gold Stake on every deck, every challenge), with Completionist+ (Gold on
+every deck) and Completionist++ (Gold with every joker) reported on their own.
 Exit code 0 only if every game checked replays exactly.
 """
 import argparse
@@ -121,6 +122,9 @@ def check_save(args):
     print(f"game's record: Gold Stake on {len(gd)}/{len(decks)} decks, with {len(gj)}/{len(jokers)} jokers; "
           f"{len(dc)}/{len(chs)} challenges: {done}/{total} ({100 * done / max(total, 1):.2f}%)")
     ok = not bad and not locked
+    if ok:      # chud's milestones (docs/hypotheses-v7.md 2026-12-13): Gold on every deck, then with every joker
+        print(f"Completionist+ (Gold Stake win on every deck): {'PROVEN' if len(gd) == len(decks) else 'not yet'}")
+        print(f"Completionist++ (Gold Stake win with every joker): {'PROVEN' if len(gj) == len(jokers) else 'not yet'}")
     print(("SAVE 100% PROVEN" if ok and done == total else "PASS (save replays; not 100% yet)") if ok else "FAIL")
     raise SystemExit(0 if ok else 1)
 

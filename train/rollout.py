@@ -119,6 +119,7 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
             if pst is not None:
                 apply_pin(o, pin_id, pin_rate, prng, pst)
             steps, done, tail, reached, disc, members = [], False, [], False, [], []
+            stuck = False
             t_model = t_sim = 0.0
             while not done and sim.steps < args.max_steps:
                 tm = time.time()
@@ -131,6 +132,12 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                     a_now = sim.progress["ante"]
                     if mode == "train" and st_now == "SHOP" and a_now in CURRICULUM_ANTES and a_now not in shop_at:
                         shop_at[a_now] = sim.steps
+                if getattr(args, "stuck_ends", False) and len(o["act"]) == 0:
+                    # the harness's open fault: env.lua offers no move (docs/hypotheses-v7.md 2026-12-04). With
+                    # stuck_ends (tools/play_save.py) the run ends here, kept with its moves so far; otherwise it
+                    # fails below, as before.
+                    stuck = True
+                    break
                 with torch.no_grad():
                     logits, v = model(*collate([o]))
                 t_model += time.time() - tm
@@ -239,7 +246,7 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
             ep = {"seed": seed, "back": back, "stake": stake, "challenge": challenge,
                   "steps": steps if mode == "train" else None, "n": sim.steps,
                   "disc": disc if mode == "train" else None,
-                  "progress": sim.progress, "capped": not done, "tail": tail if not done else None,
+                  "progress": sim.progress, "capped": not done, "stuck": stuck, "tail": tail if not done else None,
                   "return": sum(s[5] for s in steps),
                   # the exact game: seed + every action (index into the legal list, and as text)
                   "acts": list(sim.route), "desc": list(sim.desc), "final": sim.final_hash(), "verified": None,

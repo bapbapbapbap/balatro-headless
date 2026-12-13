@@ -4,7 +4,7 @@
 the one with the lowest held-out move loss. Registered in [docs/hypotheses-v7.md](../hypotheses-v7.md) (2026-12-06,
 after chud's 10:37 CST message), with the predictions.
 
-**Status:** registered; not started.
+**Status:** finished 12-06 22:14 CST (kept pass 12 of 12). Gold, all 15 decks: 938/14,999 = 6.25% (results in [docs/hypotheses-v7.md](../hypotheses-v7.md), 2026-12-13).
 
 **Eval (registered):** Gold, temperature 0, seed set v7-add7, 1,000 seeds on each of the 15 decks, by
 `tools/eval_ladder.py`; scored by `analysis/v7_add7_report.py` against the other arm and v7xs on the same seeds.

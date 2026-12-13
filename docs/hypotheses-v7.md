@@ -225,3 +225,114 @@ Games with errors are dropped from every arm's pair.
 chud gave no predictions before the run.
 
 Descriptive alongside: r per flagged deck against the teacher's rates measured 12-06 (not the README's).
+
+## Results 2026-12-13 (the 7-deck data test), written after chud's 13:02 CST message
+
+`train/v7_add7.sh` on 4d56b13, 12-06 19:23 → 12-07 12:52 CST, every step finished (exit 0 for both arms). Report:
+`balatro-work/v7_add7/report.txt`; log `balatro-work/gold/v7_add7.log`. Nobody read it until 12-13.
+
+**Training.** Both arms kept pass 12 of 12.
+- v7xs-ctl: held-out move loss 0.532, agreement 82.2% (911 held-out games; passes 1-12 between 0.532 and 0.575,
+  not monotone).
+- v7xs-add7: held-out move loss 0.487, agreement 84.2% (2,966 held-out games), down on every pass from 0.553.
+  Still improving at the cap. The two held-out sets differ (as registered), so the losses don't compare across arms.
+
+**Eval** (Gold, temperature 0, seed set `v7-add7`, 1,000 seeds × 15 decks). One ctl game (Ghost) hit the
+zero-legal-actions fault and is dropped from every arm's pair.
+
+| | base (v7xs) | ctl | add7 |
+|---|---|---|---|
+| All 15 decks | 918/15,000 = 6.12% | 938/14,999 = 6.25% | 1,016/15,000 = 6.77% |
+
+Per deck (base / ctl / add7, %): Magic 5.5 / 6.4 / 8.4; Red 5.6 / 6.4 / 5.5; Ghost 5.7 / 4.5 / 6.3; Checkered
+4.9 / 5.2 / 6.3; Nebula 6.9 / 6.0 / 5.8; Plasma 2.1 / 1.6 / 4.5; Black 1.2 / 1.6 / 2.4; Blue 13.4 / 12.5 / 14.2;
+Green 8.9 / 9.1 / 8.2; Yellow 12.9 / 13.4 / 13.8; Zodiac 9.4 / 9.6 / 8.9; Abandoned 4.1 / 5.3 / 5.3; Erratic
+4.8 / 4.7 / 5.5; Anaglyph 4.5 / 4.9 / 4.3; Painted 1.9 / 2.6 / 2.2.
+
+Paired differences, points [95%]:
+- add7 − ctl: F +1.07 [+0.52, +1.62]; T +0.40 [−0.74, +1.54]; U −0.18 [−0.82, +0.46]; all +0.52 [+0.11, +0.93].
+- ctl − base: F −0.03 [−0.53, +0.47]; T −0.07 [−1.22, +1.09]; U +0.48 [−0.13, +1.09]; all +0.13 [−0.25, +0.52].
+- add7 − base: F +1.04 [+0.51, +1.58]; T +0.33 [−0.81, +1.48]; U +0.30 [−0.32, +0.92]; all +0.65 [+0.26, +1.05].
+
+**Verdicts.**
+- **D1 hit:** add7 − ctl on F, interval above 0.
+- **D2 hit:** on T the interval includes 0.
+- **D3 hit:** on U the interval includes 0.
+- **D4 hit as worded, weakly:** the registration asked for the pooled difference to be above 0 and under 1 point,
+  and gave no interval condition; the point estimate is +0.13, but its interval [−0.25, +0.52] includes 0. Read
+  plainly: 12 more passes on the same data did about nothing for wins, so add7's gain is the 7 decks' data.
+
+Descriptive: r on the flagged decks against the teacher's rates measured 12-06 (base / ctl / add7): Magic
+0.37 / 0.43 / 0.56, Red 0.55 / 0.63 / 0.54, Ghost 0.49 / 0.39 / 0.54, Checkered 0.43 / 0.45 / 0.55, Nebula
+0.76 / 0.66 / 0.64, Plasma 0.27 / 0.21 / 0.58, Black 0.37 / 0.50 / 0.75.
+
+**v7xs-add7 is the best v7 policy** (`balatro-work/runs/v7xs-add7/best.pt`).
+
+## Added 2026-12-13, after chud's 13:21 CST message: Completionist++ on one new save, registered before its code
+
+**What.** One save played from a new profile by v7xs-add7, every run on a random seed, every run kept (wins,
+losses and runs cut short, in order), until the game's own record shows a Gold Stake win on every deck
+(Completionist+) and then a Gold Stake win holding every joker (Completionist++). The deck and stake unlocks are
+the game's own (save mode, `harness/env.py`): a deck is played only once the game has unlocked it, and a stake only
+once the game would let a player pick it on that deck (one above the highest won there). The number of runs in the
+file is the result: how many games it takes. Challenges are not part of this (they are not in Completionist++).
+
+**Design** (the two phases and the reward are chud's, reviewed by Claude; the schedule and the run mechanics are
+Claude's, reviewed by chud):
+- **Seeds:** random, as the game deals them (chud: "random seeds are what the game is"). A fixed stream from the
+  save's name and the run's number; no seed is chosen, scouted or skipped by its outcome.
+- **Phase 1, Completionist+:** the policy is frozen (v7xs-add7, temperature 0). Next run: the unlocked deck with the
+  lowest highest-stake-won, at the next stake (ties by deck key). Phase 1 ends when all 15 decks have a Gold win.
+  It stops early, for chud to decide, if every unlocked deck has a Gold win and a deck is still locked (its unlock
+  condition isn't being met by play), or if a run doesn't replay.
+- **Runs cut short:** a run that reaches the step cap, or the harness's zero-legal-actions state (the open fault,
+  5 games in ~33,000 so far), is kept as an abandoned run with its moves up to that point: a player may always start
+  a new run, and the moves already made changed the profile. It is never replayed with another seed in its place.
+- **Phase 2, the jokers (chud's design):** starts only after phase 1. Blue Deck at Gold Stake (chud: the easiest
+  deck to win; Blue was highest in every v7 eval and chud's C2 hit). The policy keeps learning between runs: a reward
+  for the first Gold win holding a joker the game hasn't yet given a Gold sticker, on top of winning. No joker is
+  forced to be bought or held. The policy needs to see which jokers already have the sticker (a player sees it on the
+  card): an input the encoding lacks today. The reward's size, the update schedule and the new input are registered
+  in an addendum before phase 2's code. The routes are moves, so a policy that changes during the save doesn't change
+  what the check replays.
+- **Check:** `python3 train/verify_games.py --src <game source> --save <file>` replays every run in order on a new
+  profile, checks each was selectable when played, and reads the game's record; it reports Completionist+ and
+  Completionist++ by the game's record.
+
+**Predictions (Claude's), phase 1:**
+- K1: phase 1 ends with Gold wins on all 15 decks, with no deck left locked.
+- K2: runs at Gold Stake in phase 1: 200 to 500. (From add7's Gold rates on `v7-add7`, the expected sum of 1/rate
+  over the 15 decks is about 306.)
+- K3: all runs in phase 1 (every stake, losses and abandoned runs): 500 to 2,000.
+- K4: jokers with a Gold sticker at the end of phase 1: 30 to 80.
+- K5: the save replays: `verify_games.py --save` prints no mismatch and no unselectable run.
+chud gave no numeric predictions; his, before the run: Blue is the easiest deck to win.
+
+## Added 2026-12-13, after chud's 13:29 CST message: phase 1's predictions from data, before the save is played
+
+chud pointed out that K3 and K4 above weren't derived from data. That's right: K2 was, roughly, and K3 and K4 were guesses.
+These replace them. The 13:21 section stays as committed, and the save hasn't been played. Derivation:
+`analysis/v7_save_predict.py` (20,000 trials each).
+
+- **Runs.** A deck must be won once at each stake, White to Gold, so its runs at each stake are geometric in the
+  student's win rate there. Gold rates are add7's on `v7-add7`. Below Gold, v7 was never measured. The shape comes
+  from AnteZero v0.2.0's README table (every deck and stake), anchored per deck at add7's Gold rate by the student's
+  odds ("odds") or rate ("linear") as a fixed multiple of the teacher's.
+  - Odds model: expected 647 runs; 5/50/95% 509 / 638 / 815.
+  - Linear model: expected 717; 575 / 710 / 886.
+  - Gold runs: expected 286, not "about 306" as the 13:21 section said (an arithmetic slip). 5/50/95% 170 / 277 / 438.
+- **Jokers.** Phase 1 ends at each deck's first Gold win, so its Gold stickers come from 15 Gold wins, one per deck.
+  The estimate bootstraps one lineup per deck from v7's 1,488 verified Gold wins with jokers held
+  (`balatro-work/v7_routes`; 5.3 jokers per win): 5/50/95% 27 / 32 / 37.
+
+**Predictions (Claude's), replacing K2-K4:**
+- K2': runs at Gold Stake in phase 1 between 170 and 440.
+- K3': all runs in phase 1 between 510 and 890, before any runs a locked deck's unlock adds. Neither model accounts
+  for those. If the save needs runs just to unlock decks, they're counted and reported apart.
+- K4': jokers with a Gold sticker at the end of phase 1 between 27 and 37.
+- K1 and K5 stand. K1 (no deck left locked) is a judgment, not from data: the decks' unlock conditions are in the
+  game's code, not read yet.
+
+Known weak points: the stake curve below Gold is the teacher's, not the student's. A student trained only on Gold
+games could fall off at low stakes more or less than its teacher does. A fresh profile also holds some jokers locked
+for part of the save, which can only lower K4'.
