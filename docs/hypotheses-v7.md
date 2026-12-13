@@ -307,3 +307,32 @@ Claude's, reviewed by chud):
 - K4: jokers with a Gold sticker at the end of phase 1: 30 to 80.
 - K5: the save replays: `verify_games.py --save` prints no mismatch and no unselectable run.
 chud gave no numeric predictions; his, before the run: Blue is the easiest deck to win.
+
+## Added 2026-12-13, after chud's 13:29 CST message: phase 1's predictions from data, before the save is played
+
+chud pointed out that K3 and K4 above weren't derived from data. That's right: K2 was, roughly, and K3 and K4 were guesses.
+These replace them. The 13:21 section stays as committed, and the save hasn't been played. Derivation:
+`analysis/v7_save_predict.py` (20,000 trials each).
+
+- **Runs.** A deck must be won once at each stake, White to Gold, so its runs at each stake are geometric in the
+  student's win rate there. Gold rates are add7's on `v7-add7`. Below Gold, v7 was never measured. The shape comes
+  from AnteZero v0.2.0's README table (every deck and stake), anchored per deck at add7's Gold rate by the student's
+  odds ("odds") or rate ("linear") as a fixed multiple of the teacher's.
+  - Odds model: expected 647 runs; 5/50/95% 509 / 638 / 815.
+  - Linear model: expected 717; 575 / 710 / 886.
+  - Gold runs: expected 286, not "about 306" as the 13:21 section said (an arithmetic slip). 5/50/95% 170 / 277 / 438.
+- **Jokers.** Phase 1 ends at each deck's first Gold win, so its Gold stickers come from 15 Gold wins, one per deck.
+  The estimate bootstraps one lineup per deck from v7's 1,488 verified Gold wins with jokers held
+  (`balatro-work/v7_routes`; 5.3 jokers per win): 5/50/95% 27 / 32 / 37.
+
+**Predictions (Claude's), replacing K2-K4:**
+- K2': runs at Gold Stake in phase 1 between 170 and 440.
+- K3': all runs in phase 1 between 510 and 890, before any runs a locked deck's unlock adds. Neither model accounts
+  for those. If the save needs runs just to unlock decks, they're counted and reported apart.
+- K4': jokers with a Gold sticker at the end of phase 1 between 27 and 37.
+- K1 and K5 stand. K1 (no deck left locked) is a judgment, not from data: the decks' unlock conditions are in the
+  game's code, not read yet.
+
+Known weak points: the stake curve below Gold is the teacher's, not the student's. A student trained only on Gold
+games could fall off at low stakes more or less than its teacher does. A fresh profile also holds some jokers locked
+for part of the save, which can only lower K4'.
