@@ -370,3 +370,25 @@ seeds.
 
 **Phase 2 starts from 31/150.** Before its addendum, the save's profile is read for which jokers are still locked:
 a locked joker can't be offered, so no reward reaches it.
+
+## Added 2026-12-13, after chud's 23:35 CST message: the save's profile, read and tested before phase 2, registered before its code
+
+Phase 1 needed 466 Gold runs where add7's eval rates predicted 170-440 (P = 0.03), most of the excess on Black and
+Plasma. A new profile holds jokers and vouchers locked, and every eval so far ran fully unlocked: that is the first
+suspect, and phase 2 can't be designed without knowing what is still locked (a locked joker is never offered).
+
+**The read.** Rebuild `saves/cplus1.jsonl`'s profile by replaying it in save mode, then list every center the game
+still marks locked, by set (`tools/save_profile.py` -> `saves/cplus1_profile.json`).
+
+**The test** (Claude's design, reviewed by chud). v7xs-add7 at Gold, temperature 0, seed set `v7-add7`, 1,000 seeds
+on each of the 15 decks, with the unlock state of the save's end profile (`eval_ladder.py --profile`: every center
+the read lists stays locked, everything else unlocked, re-applied before every game so no game's unlocks reach the
+next). Paired seed for seed with add7's fully unlocked eval of 12-06 (`balatro-work/v7_add7/add7_b_*.jsonl`, same
+weights, seeds, stake, temperature). Paired difference profile − unlocked, per deck and pooled, as in the 12-06 report.
+This measures the end profile, the one phase 2 starts from. The early save, with more locked, isn't tested.
+
+**Predictions (Claude's; judgments, not derived from data):**
+- L1: at least 10 jokers are still locked on the end profile.
+- L2: pooled over 15 decks, profile − unlocked has its 95% interval entirely below 0.
+- L3: Black's and Plasma's point differences are each below the pooled one.
+chud gave no predictions.
