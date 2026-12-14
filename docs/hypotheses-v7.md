@@ -480,3 +480,37 @@ to Completionist+), with a menu visit after every run.
   fewer things stay locked this time. This is a judgment: the new jokers also widen the pool.
 - M4: fewer than 15 jokers still locked at the end of phase 1 (`cplus1` had 18). The 5 career jokers unlock; the
   feats mostly don't.
+
+## Results 2026-12-14 (save attempt 2, with the main menu), written after chud's 14:54 CST message
+
+`bash train/v7_save.sh <work> cplus2` (#161 merged), finished 12-14 12:59 CST. The main-menu pre-flight and the
+2-run pre-flight passed. Save `balatro-work/saves/cplus2.jsonl`, log `gold/v7_save_cplus2.log`, end profile
+`saves/cplus2_profile.json`. Play took 0.77 h.
+
+**Completionist+ proven again, on a save that visits the main menu after every run.** 626 runs, 120 won, 0
+abandoned, a menu visit after every run. `verify_games.py --save` replayed all 626 on a new profile with 0
+mismatches and 0 runs not selectable. Game's record: Gold on 15/15 decks, 30/150 jokers, 45/185 (24.32%).
+
+**Verdicts.**
+- **M1 hit:** Acrobat, Burnt Joker, Mr. Bones, Sock and Buskin and Swashbuckler are all unlocked.
+- **M2 hit:** the save replays exactly.
+- **M3 hit:** 215 runs at Gold, against attempt 1's 466.
+- **M4 miss:** 15 jokers still locked at the end, against "fewer than 15".
+  - The Duo (a feat) unlocked.
+  - Arrowhead, Bloodstone and Satellite, unlocked by feats on attempt 1's path, stayed locked on this one.
+
+**Runs by stake** (runs / wins): White 16/15, Red 28/15, Green 30/15, Black 31/15, Blue 37/15, Purple 84/15,
+Orange 185/15, Gold 215/15.
+
+**Gold runs per deck:** Anaglyph 46, Erratic 42, Zodiac 41, Nebula 22, Red 19, Green 10, Yellow 10, Checkered 6,
+Magic 5, Painted 4, Blue 3, Black 3, Abandoned 2, Ghost 1, Plasma 1. Black and Plasma, 199 and 85 in attempt 1,
+took 3 and 1. That is consistent with the profile test's read (the locks cost Black and Plasma), but one save per
+condition can't separate it from luck.
+
+**Still locked at the end:**
+- **15 jokers:** Arrowhead, Astronomer, Bloodstone, Brainstorm, Glass Joker, Hit the Road, Merry Andy, Onyx
+  Agate, Rough Gem, Satellite, Seeing Double, Stuntman, Throwback, Golden Ticket, Wee Joker. All are feats, plus
+  Throwback (save and continue).
+- **4 vouchers:** Antimatter (redeem Blank 10 times), Illusion (buy 20 playing cards; the policy has bought 0),
+  Liquidation (10 vouchers in one run), Petroglyph (Ante 12, endless mode).
+- **105 jokers** are unlocked without a Gold sticker. Those are the ones phase 2's sticker reward can reach now.
