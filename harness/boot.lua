@@ -216,6 +216,77 @@ function H.joker_keys()
   return out
 end
 
+-- Progress toward each still-locked joker's unlock, 0..1, read from the same fields the game's own check reads
+-- (common_events.lua check_for_unlock; docs/hypotheses-v7.md 2026-12-14 16:18 section). Everything here is on
+-- screen for a player (the deck view, the hand, money, the run info, the collection). A key with no reader is left
+-- out. Proxies, where the game's test is an event, say so.
+local function count_cards(pred)
+  local n = 0
+  for _, v in pairs(G.playing_cards or {}) do if pred(v) then n = n + 1 end end
+  return n
+end
+local function hand_count(pred)
+  local n = 0
+  for _, v in ipairs((G.hand and G.hand.cards) or {}) do if pred(v) then n = n + 1 end end
+  return n
+end
+local function clamp(x) return math.max(0, math.min(1, x)) end
+
+function H.unlock_progress()
+  local out = {}
+  if not (G.GAME and G.playing_cards) then return out end
+  for _, c in ipairs(G.P_LOCKED or {}) do
+    local u = c.unlock_condition
+    if c.set == 'Joker' and not c.unlocked and u then
+      local p = nil
+      local x = u.extra
+      if u.type == 'modify_deck' and type(x) == 'table' and x.suit then        -- v.base.suit, as the game counts
+        p = count_cards(function(v) return v.base.suit == x.suit end) / x.count
+      elseif u.type == 'modify_deck' and type(x) == 'table' and x.enhancement then
+        p = count_cards(function(v) return v.ability.name == x.enhancement end) / x.count
+      elseif u.type == 'hand_contents' and c.name == 'Seeing Double' then      -- proxy: 7 of Clubs in the deck
+        p = count_cards(function(v) return v:get_id() == 7 and v:is_suit('Clubs') end) / 4
+      elseif u.type == 'hand_contents' and c.name == 'Golden Ticket' then      -- proxy: Gold Cards in the deck
+        p = count_cards(function(v) return v.ability.name == 'Gold Card' end) / 5
+      elseif u.type == 'discard_custom' and c.name == 'Hit the Road' then      -- Jacks in the deck, then in hand
+        local jack = function(v) return v:get_id() == 11 end
+        p = 0.5 * clamp(count_cards(jack) / 5) + 0.5 * hand_count(jack) / 5
+      elseif u.type == 'discard_custom' and c.name == 'Brainstorm' then        -- 10-A of one suit held at once
+        local best = 0
+        for _, suit in ipairs({'Spades', 'Hearts', 'Clubs', 'Diamonds'}) do
+          local seen = {}
+          for _, v in ipairs((G.hand and G.hand.cards) or {}) do
+            local id = v:get_id()
+            if id >= 10 and id <= 14 and v:is_suit(suit) then seen[id] = true end
+          end
+          local n = 0
+          for _ in pairs(seen) do n = n + 1 end
+          best = math.max(best, n)
+        end
+        p = best / 5
+      elseif u.type == 'chip_score' then                                       -- best hand this run, log scale
+        local best = (G.GAME.round_scores and G.GAME.round_scores.hand and G.GAME.round_scores.hand.amt) or 0
+        p = math.log10(math.max(1, best)) / math.log10(u.chips)
+      elseif u.type == 'money' then
+        p = (G.GAME.dollars or 0) / x
+      elseif u.type == 'win' and u.n_rounds then                               -- blinds skipped vs what it needs
+        local need = math.max(1, 24 - u.n_rounds)
+        p = (G.GAME.skips or 0) / need
+      elseif u.type == 'win_no_hand' and G.GAME.hands and G.GAME.hands[x] then -- not played yet, how far along
+        p = (G.GAME.hands[x].played == 0 and 1 or 0) * (G.GAME.round_resets.ante or 1) / 8
+      elseif u.type == 'discover_amount' and u.planet_count then
+        local n = 0
+        for _, v in pairs(G.P_CENTER_POOLS.Planet or {}) do if v.discovered then n = n + 1 end end
+        p = n / u.planet_count
+      elseif u.type == 'continue_game' then
+        p = 0
+      end
+      if p then out[c.key] = clamp(p) end
+    end
+  end
+  return out
+end
+
 -- Save and continue (docs/hypotheses-v7.md, 2026-12-14 16:02 section). The game autosaves with save_run(),
 -- which leaves the run's table in G.ARGS.save_run; quitting to the main menu and pressing Continue reads that file
 -- back (STR_UNPACK) and calls Game:start_run{savetext = ...}, which fires the continue_game unlock (Throwback).
