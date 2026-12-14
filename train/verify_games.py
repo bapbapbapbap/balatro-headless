@@ -102,6 +102,8 @@ def check_save(args):
             print(f"LOCKED run {n + 1} seed {r['seed']}: {r.get('challenge') or r['back']} stake {r['stake']} "
                   f"wasn't selectable on the profile at that point")
         prog, steps, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
+        if r.get("menu_after"):         # the player went to the main menu after this run (career unlocks)
+            sim.env.main_menu()
         if not problems and (steps != r["n"] or final != r["final"] or {k: prog.get(k) for k in r["progress"] if k not in NOT_REPLAYED}
                                != {k: v for k, v in r["progress"].items() if k not in NOT_REPLAYED}):
             problems.append("steps, final state or outcome differs")

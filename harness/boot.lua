@@ -204,6 +204,18 @@ function H.joker_keys()
   return out
 end
 
+-- What going to the main menu does to a profile: the same calls Game:main_menu makes (game.lua), the only place
+-- the game checks the career-stat unlocks (Mr. Bones, Acrobat, the career vouchers ...) and blind discoveries.
+-- The menu itself draws nothing that changes the profile, so it isn't built. docs/hypotheses-v7.md 2026-12-14.
+function H.main_menu_checks()
+  for k, _ in pairs(G.PROFILES[G.SETTINGS.profile].career_stats) do
+    check_for_unlock({ type = 'career_stat', statname = k })
+  end
+  check_for_unlock({ type = 'blind_discoveries' })
+  set_discover_tallies()
+  set_profile_progress()
+end
+
 -- Keys of every center the profile still marks locked, by set (a save's profile: tools/save_profile.py).
 function H.locked_keys()
   local out = {}

@@ -12,6 +12,9 @@ Seeds are random as the game deals them: a fixed stream from the save's file nam
 is chosen, skipped or replayed by its outcome. A run that hits the step cap or the harness's zero-legal-actions
 state is kept as an abandoned run, with its moves so far (a player can always start a new run).
 
+After each run the player goes to the main menu (unless --no-menu), where the game checks its career unlocks
+(Game:main_menu); the run's record says so (menu_after), and every replay makes the same visit.
+
 Stops when every deck has a Gold win (Completionist+), when every unlocked deck has one and a deck is still
 locked, after --runs runs this launch, or when a run doesn't replay. A relaunch replays the file first, so the
 profile is rebuilt exactly, then continues.
@@ -87,6 +90,8 @@ def main():
     ap.add_argument("--save", required=True, help="the save's run list (created, or continued if it exists)")
     ap.add_argument("--runs", type=int, default=5000, help="most runs to play this launch")
     ap.add_argument("--temp", type=float, default=0.0, help="eval temperature; 0 = the most likely move")
+    ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
+                    "way); by default the player goes there after every run, where the game checks career unlocks")
     a = ap.parse_args()
 
     import torch
@@ -104,6 +109,8 @@ def main():
             prog, n, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
             if problems or n != r["n"] or final != r["final"]:
                 raise SystemExit(f"run {i + 1} of {a.save} doesn't replay ({problems[:1]}); not continuing")
+            if r.get("menu_after"):
+                sim.env.main_menu()
         print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
     name = os.path.basename(a.save)
@@ -122,10 +129,13 @@ def main():
              "n": ep["n"], "progress": ep["progress"], "mode": "save", "run": len(played) + 1,
              "abandoned": ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-             "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1)}
+             "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
+             "menu_after": not a.no_menu}
         with open(a.save, "a") as f:
             f.write(json.dumps(r) + "\n")
         played.append(r)
+        if r["menu_after"]:
+            sim.env.main_menu()
         out = "WON" if r["progress"]["won"] else (f"abandoned ({r['abandoned']})" if r["abandoned"] else "lost")
         print(f"run {r['run']}: {r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
               f"({r['seconds']} s)", flush=True)
