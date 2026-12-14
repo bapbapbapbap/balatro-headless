@@ -392,3 +392,50 @@ This measures the end profile, the one phase 2 starts from. The early save, with
 - L2: pooled over 15 decks, profile − unlocked has its 95% interval entirely below 0.
 - L3: Black's and Plasma's point differences are each below the pooled one.
 chud gave no predictions.
+
+## Results 2026-12-14 (the save's profile, read and tested), written after chud's 10:46 CST message
+
+`train/v7_profile_test.sh`, 12-13 23:38 → 12-14 02:14 CST. The read finished, and the 20-game smoke on Black had
+0 errors. The read is in `balatro-work/saves/cplus1_profile.json`, the report in `balatro-work/v7_profile/report.txt`.
+
+**The read.** The end profile has 18 jokers and 13 vouchers still locked:
+- **Jokers:** Acrobat, Astronomer, Brainstorm, Burnt Joker, The Duo, Glass Joker, Hit the Road, Merry Andy,
+  Mr. Bones, Onyx Agate, Rough Gem, Seeing Double, Sock and Buskin, Stuntman, Swashbuckler, Throwback, Golden Ticket,
+  Wee Joker.
+- **Vouchers:** the second-tier upgrades Antimatter, Illusion, Liquidation, Nacho Tong, Observatory, Omen Globe,
+  Overstock Plus, Petroglyph, Planet Tycoon, Recyclomancy, Reroll Glut, Retcon, Tarot Tycoon.
+- **Joker stickers:** 31 jokers have a Gold sticker and 101 are unlocked without one. Ceremonial Dagger and
+  Troubadour are among the 101, so they can be offered.
+
+**The test** (add7 at Gold, `v7-add7`, 1,000 seeds per deck; the end profile's locks vs fully unlocked, same
+seeds), wins unlocked → profile, difference in points [95%]:
+- Magic 84 → 92, +0.80 [−0.79, +2.39]
+- Red 55 → 50, −0.50 [−1.87, +0.87]
+- Ghost 63 → 62, −0.10 [−1.66, +1.46]
+- Checkered 63 → 74, +1.10 [−0.38, +2.58]
+- Nebula 58 → 49, −0.90 [−2.24, +0.44]
+- **Plasma 45 → 30, −1.50 [−2.59, −0.41]**
+- **Black 24 → 12, −1.20 [−2.03, −0.37]**
+- Blue 142 → 141, −0.10 [−2.09, +1.89]
+- Green 82 → 77, −0.50 [−2.01, +1.01]
+- Yellow 138 → 120, −1.80 [−3.62, +0.02]
+- Zodiac 89 → 99, +1.00 [−0.80, +2.80]
+- Abandoned 53 → 46, −0.70 [−2.01, +0.61]
+- Erratic 55 → 48, −0.70 [−1.95, +0.55]
+- Anaglyph 43 → 42, −0.10 [−1.29, +1.09]
+- Painted 22 → 23, +0.10 [−0.84, +1.04]
+
+All 15 decks pooled: −0.34 [−0.71, +0.03], 15,000 paired games.
+
+**Verdicts.**
+- **L1 hit:** 18 jokers are locked.
+- **L2 miss:** the pooled interval reaches +0.03.
+- **L3 hit:** Black −1.20 and Plasma −1.50 are each below the pooled −0.34. Not registered, and only descriptive:
+  they are the only two decks whose own intervals sit entirely below 0, and the locks halve Black's wins and cut
+  Plasma's by a third.
+
+**Read** (Claude's). On the end profile, the locks cost little overall, but Black and Plasma lose a large share.
+That fits where phase 1's overrun was (Black 199 Gold runs, Plasma 85). It is untested which locked cards matter,
+and so is the earlier save, which had more locked. Blue is unaffected (−0.10), so its eval rate holds for phase 2.
+Phase 2 can't reach the 18 locked jokers through a sticker reward until the game unlocks them, so their unlock
+conditions are the next thing to read.
