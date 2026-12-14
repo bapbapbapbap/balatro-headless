@@ -96,6 +96,10 @@ class BalatroEnv:
         r = to_py(self.H.save_options()) or {}
         return {"decks": dict(r.get("decks") or {}), "challenges": list(r.get("challenges") or [])}
 
+    def unlock_progress(self):
+        """{joker key: 0..1} toward each still-locked joker's unlock (boot.lua H.unlock_progress)."""
+        return {k: float(v) for k, v in (to_py(self.H.unlock_progress()) or {}).items()}
+
     @property
     def continued(self):
         """This run made its save-and-continue."""
