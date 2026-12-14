@@ -439,3 +439,44 @@ That fits where phase 1's overrun was (Black 199 Gold runs, Plasma 85). It is un
 and so is the earlier save, which had more locked. Blue is unaffected (−0.10), so its eval rate holds for phase 2.
 Phase 2 can't reach the 18 locked jokers through a sticker reward until the game unlocks them, so their unlock
 conditions are the next thing to read.
+
+## Added 2026-12-14, after chud's 11:21 CST message: the main menu, a save's missing step; attempt 2 registered before its code
+
+**Finding.** In the game's code, `Game:main_menu` is the only place that checks the career-stat unlocks. It loops
+over the profile's `career_stats` calling `check_for_unlock{type = 'career_stat'}`, then runs
+`check_for_unlock{type = 'blind_discoveries'}`, then `set_discover_tallies()` and `set_profile_progress()`.
+
+So in the real game, Mr. Bones, Acrobat, Burnt Joker, Sock and Buskin, Swashbuckler, the 11 career vouchers and
+Retcon unlock only when the player goes to the main menu: on launch, or with the Main Menu button.
+
+The harness never went there. The career stats themselves counted: the first 50 runs of `cplus1` show 21 losses,
+1,758 hands and 435 cards sold, with Mr. Bones still locked.
+
+**Correction to the 12-14 roadmap's claim that `cplus1` isn't a real save.** `cplus1` is the save of a player who
+launched the game once and then always pressed New Run, never the main menu. That is a legal way to play, so it
+isn't invalid. It is just a save that never collects its career unlocks. Whether the rest of save mode matches the
+untouched game is still to check (roadmap stage 0.5).
+
+**Design** (Claude's, reviewed by chud).
+- Visiting the main menu becomes a recorded step in a save: `menu_after` on a run means the player went to the main
+  menu after it.
+- At that step the harness calls `H.main_menu_checks()`, the same four calls `Game:main_menu` makes, in that order.
+  It doesn't build the menu, because the menu draws nothing that changes the profile.
+- `play_save.py` visits the menu after every run by default (`--no-menu` turns it off).
+- `verify_games.py --save`, the profile rebuild in `play_save.py`, and `save_profile.py` all make the visit wherever
+  a run carries `menu_after`. Saves without the field (`cplus1`) replay as before.
+- Before the save starts, a check on a fresh profile sets `c_losses` to 5, visits the menu, and requires Mr. Bones
+  unlocked (`tools/check_main_menu.py`). This is also the start of the roadmap's per-type unlock checks.
+
+**Attempt 2 (`saves/cplus2.jsonl`).** The same as attempt 1 (v7xs-add7 frozen, temperature 0, random seeds, phase 1
+to Completionist+), with a menu visit after every run.
+
+**Predictions (Claude's):**
+- M1: Mr. Bones, Acrobat, Burnt Joker, Sock and Buskin and Swashbuckler are all unlocked by the end of phase 1.
+  `cplus1` passed all five thresholds within its first 50 runs (21 losses, 1,758 hands, 435 cards sold, 1,636 face
+  cards, 343 jokers sold).
+- M2: `verify_games.py --save` passes on `cplus2`: 0 mismatches, 0 runs not selectable.
+- M3: fewer runs at Gold than attempt 1's 466. The 12-14 profile test put the locks' cost on Black and Plasma, and
+  fewer things stay locked this time. This is a judgment: the new jokers also widen the pool.
+- M4: fewer than 15 jokers still locked at the end of phase 1 (`cplus1` had 18). The 5 career jokers unlock; the
+  feats mostly don't.
