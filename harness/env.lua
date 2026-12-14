@@ -181,7 +181,8 @@ end
 local HAND_SHOWN = { [S.SELECTING_HAND] = true, [S.TAROT_PACK] = true, [S.SPECTRAL_PACK] = true }
 
 function H.is_terminal()
-  return G.STATE == S.GAME_OVER or (G.GAME.won and true or false)
+  -- In endless mode (H.endless_entered: the win screen was closed with Endless Mode) a won run goes on to a loss.
+  return G.STATE == S.GAME_OVER or ((G.GAME.won and not H.endless_entered) and true or false)
 end
 
 local function add(acts, a) acts[#acts + 1] = a end
@@ -396,6 +397,7 @@ end
 -- event, the same pause a player sits through before the Play button lights up.
 function H.step(a)
   H._drags = a.type == "move_joker" and (H._drags or 0) + 1 or 0
+  H.fresh_save = false                 -- a move leaves the last autosave behind (boot.lua H.save_continue)
   H.apply(a)
   local n = H.settle()
   if n < 0 then return n end
@@ -403,7 +405,9 @@ function H.step(a)
   while G.STATE == S.SELECTING_HAND and G.GAME.blind and G.GAME.blind.block_play and extra < 600 do
     HEADLESS_ADVANCE_CLOCK(1 / 30); G:update(1 / 30); extra = extra + 1
   end
-  return n + extra
+  local c = H.maybe_continue()
+  if c < 0 then return c end
+  return n + extra + c
 end
 
 -- ---------- observation ----------

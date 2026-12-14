@@ -514,3 +514,35 @@ condition can't separate it from luck.
 - **4 vouchers:** Antimatter (redeem Blank 10 times), Illusion (buy 20 playing cards; the policy has bought 0),
   Liquidation (10 vouchers in one run), Petroglyph (Ante 12, endless mode).
 - **105 jokers** are unlocked without a Gold sticker. Those are the ones phase 2's sticker reward can reach now.
+
+## Added 2026-12-14, after chud's 16:02 CST message: two player moves for a save, registered before their code
+
+These are roadmap stage 1 (`claude/ROADMAP.md`, Claude's map, which chud asked Claude to make). Both copy the
+game's own flow, read from its code on 12-14.
+
+**Endless Mode.** The win screen's Endless Mode button is `G.FUNCS.exit_overlay_menu`: it closes the win screen and
+play goes on.
+- With `--endless`, once `win_game()` has run and the win screen has settled, the harness presses that button, and
+  the run continues until it is lost. A run in endless is not terminal.
+- The game's own `update_game_over` counts a loss only when the ante is within `win_ante`, so an endless loss isn't a
+  career loss.
+- The win, its stickers and the deck win are credited by `win_game()` before the button.
+
+**Save and continue.**
+- **When the game saves:** it autosaves with `save_run()`, which puts the run's table in `G.ARGS.save_run`.
+- **What Continue does:** a player who quits to the main menu and presses Continue gets that table back from the
+  save file, which is a `STR_PACK` → `STR_UNPACK` round trip, through `Game:start_run{savetext = ...}`. That call
+  fires `check_for_unlock{type = 'continue_game'}`, which unlocks Throwback.
+- **What the harness does:**
+  - It marks each autosave fresh until the next move.
+  - A run asked to continue does so at its first fresh autosave: the same round trip, the main-menu step, then
+    `start_run{savetext}`.
+  - Because the autosave is fresh, the resumed state is the one the player was looking at.
+- **In the record:** the run carries `continue`, and every replay makes the same continue at the same point.
+
+**Check before any save uses them** (`tools/check_moves.py`, added to `train/v7_save.sh`'s pre-flight):
+- the first published win (Y45RM46C), replayed with endless on, is the game's win and goes on with moves offered;
+- a run asked to continue on a new save-mode profile continues, and Throwback goes from locked to unlocked.
+
+**Prediction (Claude's):** both checks pass on their first run on chud's machine. If one fails, the failure is
+reported before any fix.

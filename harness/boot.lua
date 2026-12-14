@@ -158,7 +158,14 @@ function H.settle(max_steps)
     G:update(dt)
     if G.STATE == G.STATES.GAME_OVER or (G.GAME.won and G.OVERLAY_MENU) then
       quiet = quiet + 1                  -- game over, or the win screen: its UI events never drain
-      if quiet >= 5 then return i end
+      if quiet >= 5 then
+        if H.endless and H.game_won and G.OVERLAY_MENU and G.STATE ~= G.STATES.GAME_OVER and not H.endless_entered then
+          G.FUNCS.exit_overlay_menu()    -- the win screen's Endless Mode button: play goes on from cash-out
+          H.endless_entered, quiet = true, 0
+        else
+          return i
+        end
+      end
     elseif DECISION[G.STATE] and G.STATE_COMPLETE and not queue_busy() and pack_ready() then
       quiet = quiet + 1
       if quiet >= 2 then return i end
@@ -181,6 +188,7 @@ function H.start_run(back_name, stake, seed, challenge)
     back_name, stake = "b_challenge", 1
   end
   G.GAME.viewed_back = G.P_CENTERS[back_name] and { name = G.P_CENTERS[back_name].name } or { name = back_name }
+  H.endless_entered, H.continued, H.fresh_save = false, false, false
   G:start_run({ stake = stake, seed = seed, challenge = ch })
   if H.save_mode then
     -- A save counts progress (unlocks, stickers, deck and challenge wins) only for unseeded runs.
@@ -188,7 +196,11 @@ function H.start_run(back_name, stake, seed, challenge)
     -- progress is cleared, so a run from a random seed counts as an ordinary run would.
     G.GAME.seeded = false
   end
-  return H.settle()
+  local n = H.settle()
+  if n < 0 then return n end
+  local c = H.maybe_continue()
+  if c < 0 then return c end
+  return n + c
 end
 
 function H.challenge_ids()
@@ -202,6 +214,36 @@ function H.joker_keys()
   for k, v in pairs(G.P_CENTERS) do if v.set == "Joker" then out[#out + 1] = k end end
   table.sort(out)
   return out
+end
+
+-- Save and continue (docs/hypotheses-v7.md, 2026-12-14 16:02 section). The game autosaves with save_run(),
+-- which leaves the run's table in G.ARGS.save_run; quitting to the main menu and pressing Continue reads that file
+-- back (STR_UNPACK) and calls Game:start_run{savetext = ...}, which fires the continue_game unlock (Throwback).
+-- H.fresh_save: true from the game's own save_run() until the next move, so a continue resumes exactly the state
+-- the player is looking at. H.continue_pending: make one save-and-continue at the first such point of this run.
+if not H.save_hooked then
+  H.save_hooked = true
+  local game_save_run = save_run
+  save_run = function(...)
+    local r = game_save_run(...)
+    H.fresh_save = (G.ARGS and G.ARGS.save_run) and true or false
+    return r
+  end
+end
+
+function H.save_continue()
+  assert(H.fresh_save and G.ARGS and G.ARGS.save_run, "no fresh autosave to continue from")
+  local text = STR_UNPACK(STR_PACK(G.ARGS.save_run))   -- the file round trip, without the compression
+  G:delete_run()
+  H.main_menu_checks()                                  -- the player passes through the main menu
+  G:start_run({ savetext = text })
+  H.fresh_save, H.continue_pending, H.continued = false, false, true
+  return H.settle()
+end
+
+function H.maybe_continue()
+  if H.continue_pending and H.fresh_save then return H.save_continue() end
+  return 0
 end
 
 -- What going to the main menu does to a profile: the same calls Game:main_menu makes (game.lua), the only place
