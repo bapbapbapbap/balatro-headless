@@ -546,3 +546,29 @@ play goes on.
 
 **Prediction (Claude's):** both checks pass on their first run on chud's machine. If one fails, the failure is
 reported before any fix.
+
+## Added 2026-12-14, after chud's 16:18 CST message: reading progress toward each locked joker (stage 2's first part), registered before its code
+
+Roadmap stage 2 unlocks the jokers whose conditions are feats. It needs a number for "how close", per locked joker,
+read from the game's state. That number is for the policy's input, for the shaping, and for this section's
+measurement.
+
+**The reader** (`H.unlock_progress()`, Claude's design). It gives 0 to 1 for each joker still in `G.P_LOCKED`, using
+the same fields the game's own `check_for_unlock` tests (read from the game's code on 12-14). Proxies are marked.
+- **30 cards of a suit** (Arrowhead, Bloodstone, Onyx Agate, Rough Gem): cards with that `base.suit` / 30.
+- **Glass Joker:** Glass Cards / 5.
+- **Seeing Double (proxy):** 7 of Clubs in the deck / 4. The game's test is a played hand with four.
+- **Golden Ticket (proxy):** Gold Cards in the deck / 5. The game's test is a 5-card hand of only Gold Cards.
+- **Hit the Road:** half for Jacks in the deck / 5, half for Jacks in hand / 5.
+- **Brainstorm (proxy):** the most of 10-A of one suit held at once / 5. The game's test is discarding a Royal
+  Flush.
+- **Stuntman:** log of the run's best hand / log of 100,000,000.
+- **Satellite:** money / $400.
+- **Merry Andy and Wee Joker:** blinds skipped / the skips a win needs (24 − 12 and 24 − 18 rounds).
+- **A win without a hand type** (The Duo, if locked): not yet played × ante / 8.
+- **Astronomer:** Planets discovered / 12.
+- **Throwback:** 0 (the save-and-continue move unlocks it).
+
+**The measurement** (`tools/unlock_reach.py`). Replay `cplus2` in order and record each locked joker's best progress
+and the run it unlocked in. It is descriptive: no prediction rides on it. It is the data stage 2's predictions will
+come from.
