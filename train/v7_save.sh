@@ -22,6 +22,7 @@ echo "== v7 save start $(date '+%F %T')  $(git -C "$R" log -1 --format='%h %s')"
 if [ ! -f "$SAVE" ]; then
   echo "== pre-flight $(date '+%T')"
   python3 "$R/tools/check_main_menu.py" --src "$SRC" || { echo "== main-menu check FAILED: stopping"; exit 1; }
+  python3 "$R/tools/check_moves.py" --src "$SRC" || { echo "== moves check FAILED: stopping"; exit 1; }
   rm -f "$WK/saves/preflight.jsonl"
   python3 "$R/tools/play_save.py" --src "$SRC" --weights "$W" --save "$WK/saves/preflight.jsonl" --runs 2 \
     || { echo "== pre-flight play FAILED: stopping"; exit 1; }
@@ -29,7 +30,7 @@ if [ ! -f "$SAVE" ]; then
     || { echo "== pre-flight check FAILED: stopping"; exit 1; }
 fi
 echo "== save $(date '+%T')"
-python3 "$R/tools/play_save.py" --src "$SRC" --weights "$W" --save "$SAVE" --runs 5000
+python3 "$R/tools/play_save.py" --src "$SRC" --weights "$W" --save "$SAVE" --runs 5000 ${PLAY_ARGS:-}
 echo "== check $(date '+%T')"
 python3 "$R/train/verify_games.py" --src "$SRC" --save "$SAVE" | tail -6
 echo "== profile $(date '+%T')"

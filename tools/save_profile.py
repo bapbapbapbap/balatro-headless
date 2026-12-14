@@ -34,6 +34,7 @@ def main():
             sim = Sim(a.src, mode=key[0], enc=key[1], save_mode=True)
             sims[key] = sim
         assert key in sims, f"run {i}: another action mode/encoding than run 1's; one profile needs one runtime"
+        sim.env.endless, sim.env.continue_next = bool(r.get("endless")), bool(r.get("continue"))
         prog, n, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
         if problems or n != r["n"] or final != r["final"]:
             raise SystemExit(f"run {i} doesn't replay ({problems[:1]})")

@@ -90,6 +90,10 @@ def main():
     ap.add_argument("--save", required=True, help="the save's run list (created, or continued if it exists)")
     ap.add_argument("--runs", type=int, default=5000, help="most runs to play this launch")
     ap.add_argument("--temp", type=float, default=0.0, help="eval temperature; 0 = the most likely move")
+    ap.add_argument("--endless", action="store_true", help="after a win keep playing (the win screen's Endless "
+                    "Mode) until the run is lost; the win and its stickers are credited first")
+    ap.add_argument("--continue-run", type=int, default=0, help="run number (1-based, in the whole save) that makes "
+                    "one save-and-continue at its first autosave (unlocks Throwback); 0 = never")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
                     "way); by default the player goes there after every run, where the game checks career unlocks")
     a = ap.parse_args()
@@ -106,6 +110,7 @@ def main():
     if os.path.exists(a.save):
         played = [json.loads(l) for l in open(a.save) if l.strip()]
         for i, r in enumerate(played):                       # rebuild the profile exactly
+            sim.env.endless, sim.env.continue_next = bool(r.get("endless")), bool(r.get("continue"))
             prog, n, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
             if problems or n != r["n"] or final != r["final"]:
                 raise SystemExit(f"run {i + 1} of {a.save} doesn't replay ({problems[:1]}); not continuing")
@@ -121,6 +126,8 @@ def main():
             break
         args.back, args.stake = nxt
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
+        sim.env.endless = a.endless
+        sim.env.continue_next = a.continue_run == len(played) + 1
         t0 = time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
         assert (ep["back"], ep["stake"]) == nxt, f"played {ep['back']} stake {ep['stake']}, scheduled {nxt}"
@@ -130,7 +137,8 @@ def main():
              "abandoned": ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
-             "menu_after": not a.no_menu}
+             "menu_after": not a.no_menu, "endless": a.endless, "continue": sim.env.continue_next,
+             "continued": sim.env.continued}
         with open(a.save, "a") as f:
             f.write(json.dumps(r) + "\n")
         played.append(r)

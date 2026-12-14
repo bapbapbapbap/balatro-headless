@@ -101,6 +101,7 @@ def check_save(args):
             locked += 1
             print(f"LOCKED run {n + 1} seed {r['seed']}: {r.get('challenge') or r['back']} stake {r['stake']} "
                   f"wasn't selectable on the profile at that point")
+        sim.env.endless, sim.env.continue_next = bool(r.get("endless")), bool(r.get("continue"))
         prog, steps, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
         if r.get("menu_after"):         # the player went to the main menu after this run (career unlocks)
             sim.env.main_menu()

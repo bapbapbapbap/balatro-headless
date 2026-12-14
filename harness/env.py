@@ -57,6 +57,8 @@ class BalatroEnv:
         self.frames = 0
         self.steps = 0
         self.locked = None      # set_locked(): a save profile's locked centers, re-applied before every run
+        self.endless = False    # keep playing after a win (the win screen's Endless Mode), from the next reset
+        self.continue_next = False  # the next run makes one save-and-continue (boot.lua H.save_continue)
 
     def reset(self, seed, back="b_red", stake=1, challenge=None):
         """challenge: a challenge id (see challenge_ids()); the run then uses the challenge's own deck,
@@ -67,6 +69,8 @@ class BalatroEnv:
         self.H._drags = 0
         if self.locked is not None:
             self.H.apply_locked(self.lua.table_from(self.locked))
+        self.H.endless = bool(self.endless)
+        self.H.continue_pending = bool(self.continue_next)
         n = self.H.start_run(back, stake, seed, challenge)
         if n < 0:
             raise RuntimeError("run never settled at start")
@@ -91,6 +95,11 @@ class BalatroEnv:
     def save_options(self):
         r = to_py(self.H.save_options()) or {}
         return {"decks": dict(r.get("decks") or {}), "challenges": list(r.get("challenges") or [])}
+
+    @property
+    def continued(self):
+        """This run made its save-and-continue."""
+        return bool(self.H.continued)
 
     def main_menu(self):
         """The player goes to the main menu (boot.lua H.main_menu_checks): career unlocks are checked. The finished
