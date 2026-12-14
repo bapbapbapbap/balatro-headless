@@ -46,6 +46,8 @@ def build(a):
     sim = Sim(args.src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
     if list(sim.vocab) != list(ck["vocab"]):
         raise SystemExit(f"{a.weights}: checkpoint vocabulary differs from this game's")
+    if a.profile:                       # a save's unlock state (tools/save_profile.py), re-applied every game
+        sim.env.set_locked(k for keys in json.load(open(a.profile))["locked"].values() for k in keys)
     if a.policy == "uniform":
         model = Uniform()
     else:
@@ -146,6 +148,8 @@ def main():
                     "Perishable or Rental sticker (eval only)")
     ap.add_argument("--no-skip", type=int, default=0, help="skip test: never skip a blind (every skip_blind move "
                     "removed; counts filtered decisions and changed moves)")
+    ap.add_argument("--profile", default=None, help="a save's profile (tools/save_profile.py JSON): play with its "
+                    "locked centers locked, re-applied before every game. Default: everything unlocked")
     ap.add_argument("--back", default="b_red")
     ap.add_argument("--stake", type=int, default=1, help="1 White ... 8 Gold")
     ap.add_argument("--games", type=int, default=600)
@@ -166,6 +170,8 @@ def main():
            "stake": a.stake, "games": a.games, "init_seed": a.init_seed if a.policy == "untrained" else None}
     if a.seed_set:                      # only when set, so earlier eval files still resume
         run["seed_set"] = a.seed_set
+    if a.profile:                       # likewise
+        run["profile"] = os.path.abspath(a.profile)
     done = set()
     if os.path.exists(a.out):
         lines = [json.loads(l) for l in open(a.out) if l.strip()]

@@ -204,6 +204,30 @@ function H.joker_keys()
   return out
 end
 
+-- Keys of every center the profile still marks locked, by set (a save's profile: tools/save_profile.py).
+function H.locked_keys()
+  local out = {}
+  for k, v in pairs(G.P_CENTERS) do
+    if v.unlocked == false then
+      out[v.set] = out[v.set] or {}
+      out[v.set][#out[v.set] + 1] = k
+    end
+  end
+  for _, t in pairs(out) do table.sort(t) end
+  return out
+end
+
+-- Put a profile's unlock state on this runtime (eval_ladder.py --profile): the given keys locked, every other
+-- center unlocked. Applied before every run, so a run's own unlocks never reach the next.
+function H.apply_locked(keys)
+  local lock = {}
+  for _, k in ipairs(keys) do lock[k] = true end
+  for k, v in pairs(G.P_CENTERS) do
+    if lock[k] then v.unlocked = false elseif v.unlocked == false then v.unlocked = true end
+  end
+  G.PROFILES[G.SETTINGS.profile].all_unlocked = false
+end
+
 -- Keys of the jokers held right now, in slot order (what earns a joker its win sticker).
 function H.jokers_held()
   local out = {}

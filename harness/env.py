@@ -56,6 +56,7 @@ class BalatroEnv:
         self._acts = None
         self.frames = 0
         self.steps = 0
+        self.locked = None      # set_locked(): a save profile's locked centers, re-applied before every run
 
     def reset(self, seed, back="b_red", stake=1, challenge=None):
         """challenge: a challenge id (see challenge_ids()); the run then uses the challenge's own deck,
@@ -64,6 +65,8 @@ class BalatroEnv:
         if G.STAGE == G.STAGES.RUN:
             G.delete_run(G)
         self.H._drags = 0
+        if self.locked is not None:
+            self.H.apply_locked(self.lua.table_from(self.locked))
         n = self.H.start_run(back, stake, seed, challenge)
         if n < 0:
             raise RuntimeError("run never settled at start")
@@ -88,6 +91,14 @@ class BalatroEnv:
     def save_options(self):
         r = to_py(self.H.save_options()) or {}
         return {"decks": dict(r.get("decks") or {}), "challenges": list(r.get("challenges") or [])}
+
+    def locked_keys(self):
+        """{set: [keys]} of every center the profile still marks locked (boot.lua H.locked_keys)."""
+        return {k: list(v) for k, v in (to_py(self.H.locked_keys()) or {}).items()}
+
+    def set_locked(self, keys):
+        """Play as a save's profile would: these centers locked, every other unlocked, from the next reset on."""
+        self.locked = list(keys)
 
     def jokers_held(self):
         return list(to_py(self.H.jokers_held()) or [])
