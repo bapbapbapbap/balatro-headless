@@ -572,3 +572,47 @@ the same fields the game's own `check_for_unlock` tests (read from the game's co
 **The measurement** (`tools/unlock_reach.py`). Replay `cplus2` in order and record each locked joker's best progress
 and the run it unlocked in. It is descriptive: no prediction rides on it. It is the data stage 2's predictions will
 come from.
+
+## Results 2026-12-14 (save mode on the untouched game; the reach of `cplus2`), written after chud's 16:49 CST message
+
+**Stage 0: `cplus2` on the untouched game.** `verify_games.py --save saves/cplus2.jsonl --full`, with nothing
+stripped, replayed all 626 runs in order on a new profile. Result: 0 mismatches, 0 runs not selectable, the same
+record (Gold on 15/15 decks, 30/150 jokers, 45/185), PASS (log `gold/cplus2_full_check.log`). Save mode reproduces
+the untouched game, run by run, apart from the main-menu step, which is the harness's copy of the four calls
+`Game:main_menu` makes.
+
+**Reach of `cplus2`** (`tools/unlock_reach.py`, `saves/cplus2_reach.json`). Best progress toward each joker still
+locked at the end, and the run it was reached in:
+
+**One move short.** Progress reached 1.0, but the game's test is an event that never happened:
+- Hit the Road: 5 Jacks in hand at once (run 264), never discarded together.
+- Seeing Double: four 7 of Clubs in the deck (run 232), never in one played hand.
+- Golden Ticket: 5 Gold Cards in the deck (run 18), never one 5-card hand of them.
+- Brainstorm: 10 through Ace of one suit in hand (run 54), never discarded.
+- Bloodstone: 30 Hearts in the deck (run 468), still locked. The game checks suit counts only when a card is
+  modified (`card.lua`, `check_for_unlock{type = 'modify_deck'}` in two card-change functions), so reaching 30 by
+  adding cards needs a later change to some card while the count holds.
+
+**Close:**
+- Arrowhead 0.90 (27 Spades)
+- Satellite 0.85 ($339)
+- Astronomer 0.83 (10 of 12 Planets; the last are the secret ones)
+- Stuntman 0.81 (best hand about 3 million on the log scale)
+- Glass Joker 0.80 (4 Glass Cards)
+- Rough Gem 0.77 (23 Diamonds)
+- Onyx Agate 0.70 (21 Clubs)
+
+**Never started:** Merry Andy and Wee Joker at 0.00 (the policy skipped no blind in 626 runs), and Throwback (the
+save-and-continue move, not yet used in a save).
+
+**Unlocked by play** in `cplus2`, with the run: Family 1, Oops 1, Matador 1, Flower Pot 1, Blueprint 1, Ring Master 1,
+Troubadour 1, Tribe 2, Bootstraps 2, Hanging Chad 2, Trio 3, Shoot the Moon 4, Swashbuckler 4, Burnt Joker 5,
+Acrobat 6, Driver's License 7, Sock and Buskin 9, Mr. Bones 17, Cartomancer 35, Invisible Joker 37, Idol 49,
+The Order 112, Smeared Joker 166, Certificate 186, The Duo 310.
+
+**Read** (Claude's), for stage 2's design:
+- Five of the fifteen are one move from unlocking in states the policy already reaches. A bonus on the unlock event
+  itself has something to find there.
+- The seven close ones need the deck pushed further, which is what the shaping is for.
+- Merry Andy and Wee Joker need blinds skipped, which the policy never does. That is the largest change stage 2 asks
+  of it.
