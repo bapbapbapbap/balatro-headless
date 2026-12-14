@@ -37,6 +37,8 @@ def main():
         prog, n, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
         if problems or n != r["n"] or final != r["final"]:
             raise SystemExit(f"run {i} doesn't replay ({problems[:1]})")
+        if r.get("menu_after"):
+            sim.env.main_menu()
         if i % 100 == 0:
             print(f"{i} of {len(runs)} replayed", flush=True)
     G = sim.env.lua.globals().G

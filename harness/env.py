@@ -92,6 +92,11 @@ class BalatroEnv:
         r = to_py(self.H.save_options()) or {}
         return {"decks": dict(r.get("decks") or {}), "challenges": list(r.get("challenges") or [])}
 
+    def main_menu(self):
+        """The player goes to the main menu (boot.lua H.main_menu_checks): career unlocks are checked. The finished
+        run is left for reset() to delete, as before; nothing the checks read depends on it."""
+        self.H.main_menu_checks()
+
     def locked_keys(self):
         """{set: [keys]} of every center the profile still marks locked (boot.lua H.locked_keys)."""
         return {k: list(v) for k, v in (to_py(self.H.locked_keys()) or {}).items()}
