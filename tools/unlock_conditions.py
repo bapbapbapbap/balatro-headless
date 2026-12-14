@@ -41,7 +41,10 @@ def main():
         for k in locked[st]:
             c = G.P_CENTERS[k]
             cond = to_py(c.unlock_condition) or {}
-            desc = to_py(G.localization.descriptions[c.set][k]) if G.localization.descriptions[c.set] else {}
+            try:
+                desc = to_py(G.localization.descriptions[c.set][k]) or {}
+            except Exception:  # noqa: BLE001  (localization not loaded: the raw condition still prints)
+                desc = {}
             name = (desc or {}).get("name", k)
             unlock = text((desc or {}).get("unlock"), cond)
             rows.append({"set": st, "key": k, "name": name, "condition": cond, "unlock_text": unlock,
