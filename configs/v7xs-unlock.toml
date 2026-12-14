@@ -1,0 +1,62 @@
+# Model v7, stage 2 practice (docs/hypotheses-v7.md, 2026-12-14 16:53 section; run page docs/runs/v7xs-unlock.md):
+# PPO from v7xs-add7's best.pt (fresh optimizer, round 0) to unlock the 15 jokers still locked on save cplus2's
+# profile. Every game starts from that profile's unlock state, in save mode, at White on five decks. Reward: win, plus
+# +1 per joker unlocked, plus the unlock potential's shaping. The registered test is tools/unlock_test.py after the
+# run; the run's own eval counts wins only (a smoke play, not a result).
+#
+#   bash train/launch.sh v7xs-unlock --work /mnt/c/Users/Jacobi/balatro-work [--smoke]
+
+[run]
+start = "warm:{work}/runs/v7xs-add7/best.pt"
+hours = 10
+workers = 12
+checks = ["repo", "fixture-replay", "ordered", "v4-phase", "v5-play", "enc4-blinds", "save-moves", "unlock-profile"]
+mirror_dir = "/mnt/f/balatro data/{run}"
+spill_dir = "/mnt/f/balatro data"
+publish_on_stop = false
+
+# train.py's settings (train/options.py); anything not listed keeps its default there.
+[train]
+# the model: v7xs's (two networks, encoding 4, ordered actions with the joker-drag cap, offer and play values)
+phase_split = true
+d = 96
+layers = 2
+heads = 4
+enc = 4
+actions = "ordered-capped"
+offer_values = true
+play_values = true
+growth = "az-gold-a"
+# what it wants: winning, and each locked joker unlocked; how credit reaches its moves (v6g's)
+reward = "win"
+unlock_profile = "{work}/saves/cplus2_profile.json"
+unlock_bonus = 1.0
+unlock_shaping = 1.0
+shaping = 1.0
+build_shaping = 0
+gamma_blind = 0.95
+lam_blind = 0.95
+lam_hand = 0.8
+shop_ent = "0.001"
+# training: v6g's PPO settings, with the critic warm-up (the reward changed)
+seed = 3
+lr = 5e-5
+critic_rounds = 10
+# the game: White, five decks by the seed's hash
+back = "b_checkered"
+backs = ["b_checkered", "b_red", "b_blue", "b_erratic", "b_yellow"]
+stake = 1
+# evals (wins only) and stops: no stall stop, the run's eval doesn't count unlocks
+eval_games = 120
+eval_every = 20
+stall_evals = 1000000
+max_wins = 100000000
+
+# --smoke: runs/v7xs-unlock-smoke, 3 rounds (2 of them critic rounds), a 12-game eval, then stop
+[smoke]
+iterations = 3
+critic_rounds = 2
+eval_games = 12
+eval_every = 2
+games_per_worker = 2
+hours = 1

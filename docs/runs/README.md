@@ -15,6 +15,7 @@ itself stays where it is (`docs/hypotheses-v6.md`, `wins/`), unedited. Every ear
 | [v7xs](v7xs.md) | 2026-12-02 → | the same at 0.56M parameters | registered |
 | [v7xs-ctl](v7xs-ctl.md) | 2026-12-06 → 12-06 | v7xs + 12 passes on the same B/G/Y data: the control for extra passes | done: Gold 6.25% (15 decks) |
 | [v7xs-add7](v7xs-add7.md) | 2026-12-06 → 12-07 | v7xs + 12 passes on B/G/Y plus the 7 flagged decks' teacher data | done: Gold 6.77% (15 decks), best v7 |
+| [v7xs-unlock](v7xs-unlock.md) | 2026-12-14 → | stage 2 practice: PPO from add7 to unlock the 15 jokers still locked on save cplus2 | registered |
 
 All: unmodded 1.0.1o. v6: Red Deck for training, except v6gd (all 15); v7: AnteZero's Gold games on Blue, Green, Yellow. Run folders on chud's machine: `balatro-work/runs/<run>/`.
 

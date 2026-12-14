@@ -38,6 +38,16 @@ def build_shaping(prev, cur, gamma):
     return gamma * cur.get("phi_build", 0.0) - prev.get("phi_build", 0.0)
 
 
+def unlock_terms(prev, cur, gamma, args):
+    """Stage 2 (docs/hypotheses-v7.md 2026-12-14 16:53): --unlock-bonus per joker of the profile's locked set unlocked
+    on this step, plus --unlock-shaping times gamma*phi_unlock(s') - phi_unlock(s), potential-based (Ng et al. 1999;
+    phi_unlock is 0 at the end of a game). 0 without an unlock profile."""
+    if "unlocked" not in cur:
+        return 0.0
+    return (getattr(args, "unlock_bonus", 0.0) * (cur["unlocked"] - prev.get("unlocked", 0))
+            + getattr(args, "unlock_shaping", 0.0) * (gamma * cur["phi_unlock"] - prev.get("phi_unlock", 0.0)))
+
+
 def step_discount(prev, cur, args):
     """(gamma, lambda) for the step from prev to cur. Per action (--gamma, --lam) by default, as every
     run before v3. With --gamma-blind set (model v3, docs/hypotheses.md 2026-11-05 ~21:19 CST), the
