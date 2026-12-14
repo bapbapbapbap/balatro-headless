@@ -616,3 +616,46 @@ The Order 112, Smeared Joker 166, Certificate 186, The Duo 310.
 - The seven close ones need the deck pushed further, which is what the shaping is for.
 - Merry Andy and Wee Joker need blinds skipped, which the policy never does. That is the largest change stage 2 asks
   of it.
+
+## Added 2026-12-14, after chud's 16:53 CST message: stage 2 practice (v7xs-unlock), registered before its code
+
+**What.** v7xs-add7 learns by PPO to unlock the 15 jokers still locked on `cplus2`'s profile. It practises on random
+seeds outside the save, as v7 learned from teacher games outside it. The save itself is played afterwards by the
+trained policy (a later section).
+
+**Practice games** (Claude's design, reviewed by chud):
+- **The profile:** every game starts from `cplus2`'s unlock state (`saves/cplus2_profile.json`: those 15 jokers and
+  4 vouchers locked, everything else unlocked). The runtime runs in save mode, so the game's own unlock checks fire
+  as they would on a save.
+- **The reset:** before every game, the locked set is put back and `G.P_LOCKED` rebuilt the way `Game:init_item_
+  prototypes` builds it (locked `j_`, `b_` and `v_` centers, sorted by `order`). Unlocking in one game never carries
+  to the next. `--profile` evals get the same fix: before it, a card unlocked during one game left `G.P_LOCKED` and
+  could not unlock again in that worker.
+- **Stake:** White.
+- **Decks:** Checkered, Red, Blue, Erratic and Yellow, one per game by the seed's hash. Checkered starts with 26
+  Spades and 26 Hearts, Erratic with random suits; the other three are the strong ones.
+
+**Reward:**
+- **Base:** `win` (+1 for winning the run). Not `blinds`: that pays +1 per blind beaten, so every skip would cost the
+  +1 its blind pays, and Merry Andy (≤12 rounds) and Wee Joker (≤18) need 12 and 6 skips.
+- **Unlock bonus:** +1 per joker unlocked in the game (`--unlock-bonus 1`), so an unlock is worth a win.
+- **Shaping:** potential-based (Ng, Harada and Russell, 1999), `--unlock-shaping 1`.
+  - Φ = Σ over the profile's locked jokers of 1 if unlocked this game, else `H.unlock_progress()`; 0 at the end of
+    the game.
+  - Over a game it telescopes to a constant, so the best policy for win + unlocks is unchanged.
+  - The blind-chips shaping is kept as in v6g (`--shaping 1`). The build shaping is off.
+
+**Run:**
+- **Warm start:** v7xs-add7 `best.pt`, with a fresh optimizer.
+- **Settings:** 12 workers, lr 5e-5, critic rounds 10, the v6g PPO settings otherwise.
+- **Length:** 10 hours. No stall stop: the trainer's eval counts wins, not unlocks.
+
+**The test after the run** (`tools/unlock_test.py`). The run's `last.pt` and add7, each at temperature 0, on the same
+200 seeds per deck (Checkered, Red, Blue, Erratic, Yellow) at White, on `cplus2`'s profile, counting the games in
+which each joker unlocks.
+
+**Predictions (Claude's):**
+- U1: the trained policy unlocks at least 4 of the 15 in at least one game; add7 unlocks at most 1.
+- U2: Merry Andy and Wee Joker unlock in no game; skipping 6 or more blinds and still winning is too far for 10
+  hours.
+- U3: the trained policy wins at White at no less than 90% of add7's rate on the same seeds.
