@@ -336,3 +336,37 @@ These replace them. The 13:21 section stays as committed, and the save hasn't be
 Known weak points: the stake curve below Gold is the teacher's, not the student's. A student trained only on Gold
 games could fall off at low stakes more or less than its teacher does. A fresh profile also holds some jokers locked
 for part of the save, which can only lower K4'.
+
+## Results 2026-12-13 (Completionist++ save, phase 1), written after chud's 23:20 CST message
+
+`train/v7_save.sh` on 5bd46cf (#155 merged), 12-13 18:59 → 20:24 CST. The 2-run pre-flight and its check passed.
+Save `balatro-work/saves/cplus1.jsonl`, log `balatro-work/gold/v7_save.log`. Play took 0.97 h (~4-13 s a run).
+
+**Completionist+ proven on one new profile.** 894 runs, 120 won, 0 abandoned, every seed random. `verify_games.py
+--save` replayed all 894 in order on a new profile: 0 mismatches, 0 runs not selectable when played. The game's
+record: Gold Stake win on 15/15 decks, 31/150 jokers with a Gold sticker, 0/20 challenges, 46/185 (24.86%).
+
+**Verdicts** (the data-derived predictions of the 13:29 section; K1 and K5 from 13:21):
+- **K1 hit:** all 15 decks unlocked by play and won at Gold. Erratic, the last to unlock, first played on run 289.
+- **K2' miss:** 466 runs at Gold, against 170-440. Under add7's eval rates, 466 or more has probability 0.03.
+- **K3' miss, by 4:** 894 runs in all, against 510-890. No run was played only to unlock a deck: the schedule plays
+  unlocked decks, and each run advanced one.
+- **K4' hit:** 31 jokers, against 27-37.
+- **K5 hit:** the save replays exactly.
+
+**Runs per deck at Gold** (expected from add7's `v7-add7` rate; probability of needing that many or more):
+Black 199 (42; 0.008), Plasma 85 (22; 0.021), Checkered 41 (16; 0.07), Nebula 28 (17), Red 25 (18), Ghost 22 (16),
+Blue 20 (7; 0.05), Abandoned 15 (19), Erratic 14 (18), Anaglyph 9 (23), Magic 2, Zodiac 2, Painted 2, Green 1,
+Yellow 1. Below Gold: 428 runs (the odds model's 95th percentile was 438). The win rate by stake, every deck
+together: White 15/25 (60%), Red 15/24, Green 15/34, Black 15/44, Blue 15/38, Purple 15/116 (13%), Orange 15/147
+(10%), Gold 15/466 (3.2%). The teacher wins about 94% at White.
+
+**Read** (Claude's, not tested). The overrun is in Black and Plasma at Gold, and in low stakes being harder for the
+student than the teacher's curve says (60% at White). One difference between the save and every eval so far is that
+a new profile has jokers and vouchers locked, and the evals run fully unlocked. That would lower the win rate on a
+real save, most on decks that lean on particular cards. It is the first thing to test before reading v7's eval rates
+as save rates. A test: add7 at Gold on Black and Plasma on this save's profile at its end vs fully unlocked, same
+seeds.
+
+**Phase 2 starts from 31/150.** Before its addendum, the save's profile is read for which jokers are still locked:
+a locked joker can't be offered, so no reward reaches it.
