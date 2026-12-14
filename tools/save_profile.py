@@ -12,6 +12,7 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
+sys.path.insert(0, os.path.join(ROOT, "harness"))
 
 
 def main():
@@ -19,9 +20,12 @@ def main():
     ap.add_argument("--src", required=True)
     ap.add_argument("--save", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--first", type=int, default=0, help="replay only the first N runs (0 = all)")
     a = ap.parse_args()
     from sim import Sim
     runs = [json.loads(l) for l in open(a.save) if l.strip()]
+    if a.first:
+        runs = runs[:a.first]
     sims = {}
     sim = None
     for i, r in enumerate(runs, 1):
@@ -41,7 +45,13 @@ def main():
     locked = sim.env.locked_keys()
     rec = sim.env.progress_record()
     jokers = sim.env.joker_keys()
+    from env import to_py
+    prof = G.PROFILES[G.SETTINGS.profile]
+    career = dict(to_py(prof.career_stats) or {})
+    p_locked = list(G.P_LOCKED.values()) if G.P_LOCKED else None
     out = {"save": os.path.abspath(a.save), "runs": len(runs), "locked": locked,
+           "career_stats": career, "p_locked_count": None if p_locked is None else len(p_locked),
+           "losses_in_save": sum(1 for r in runs if not r["progress"]["won"]),
            "locked_counts": {k: len(v) for k, v in sorted(locked.items())},
            "jokers_gold": sorted(j for j in jokers if rec["jokers"].get(j, 0) >= 8),
            "jokers_no_gold_unlocked": sorted(j for j in jokers if rec["jokers"].get(j, 0) < 8
@@ -54,6 +64,8 @@ def main():
     print(f"jokers: {len(out['jokers_gold'])} with a Gold sticker; {len(locked.get('Joker', []))} locked; "
           f"{len(out['jokers_no_gold_unlocked'])} unlocked without a Gold sticker")
     print("locked jokers: " + ", ".join(locked.get("Joker", [])))
+    print(f"career stats on the profile: {json.dumps(career, sort_keys=True)}")
+    print(f"losses in these runs: {out['losses_in_save']}; G.P_LOCKED holds {out['p_locked_count']}")
 
 
 if __name__ == "__main__":
