@@ -138,6 +138,11 @@ def build_parser():
     ap.add_argument("--play-values", action="store_true",
                     help="v5: each move row gets two more numbers, a play's score against what the blind still needs "
                          "(log ratio) and whether it reaches it (harness/build_phi.lua H.play_values); needs --offer-values")
+    ap.add_argument("--unlock-profile", default=None,
+                    help="stage 2: a save's profile JSON (tools/save_profile.py); every game starts from its unlock state "
+                    "in save mode (docs/hypotheses-v7.md 2026-12-14 16:53)")
+    ap.add_argument("--unlock-bonus", type=float, default=0.0, help="reward per joker of the profile's locked set unlocked")
+    ap.add_argument("--unlock-shaping", type=float, default=0.0, help="weight of the unlock potential's shaping")
     ap.add_argument("--growth", default=None,
                     help="phi_build's per-round growth table for scaling jokers, a name in harness/growth/ (e.g. "
                          "az-gold-a, docs/hypotheses-v6.md 2026-12-01 18:38); default: build_phi.lua's GROWTH")

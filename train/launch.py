@@ -55,6 +55,10 @@ CHECKS = {
     "repo": ("the repo's indexes, configs and map are consistent", ["tools/check_repo.py"], "", "ALL PASS"),
     "v7-imitate": ("imitation on v7's data: AnteZero's Gold games, encoding 4, growth az-gold-a (as v6-imitate)",
                    ["tests/v6_imitate_check.py", "{work}/teach_az_gold_byg_e4a", "--games", "12"], "", "ALL PASS"),
+    "save-moves": ("save mode: Endless Mode and save-and-continue as the game does them (tools/check_moves.py)",
+                   ["tools/check_moves.py", "--src", "{src}"], "", "PASS"),
+    "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",
+                       ["tests/unlock_profile_check.py", "{src}", "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",
                     ["tests/enc4_blind_check.py", "{src}", "--routes", "6"], "", "ALL PASS"),
 }

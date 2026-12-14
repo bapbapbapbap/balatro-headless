@@ -351,6 +351,16 @@ function H.apply_locked(keys)
     if lock[k] then v.unlocked = false elseif v.unlocked == false then v.unlocked = true end
   end
   G.PROFILES[G.SETTINGS.profile].all_unlocked = false
+  -- G.P_LOCKED is the list the game's unlock check walks (and removes a card from when it unlocks), built once at
+  -- start-up (game.lua, init_item_prototypes): rebuilt here the same way, so a card unlocked in one run can
+  -- unlock again in the next.
+  G.P_LOCKED = {}
+  for k, v in pairs(G.P_CENTERS) do
+    if not v.unlocked and (string.find(k, '^j_') or string.find(k, '^b_') or string.find(k, '^v_')) then
+      G.P_LOCKED[#G.P_LOCKED + 1] = v
+    end
+  end
+  table.sort(G.P_LOCKED, function(a, b) return not a.order or not b.order or a.order < b.order end)
 end
 
 -- Keys of the jokers held right now, in slot order (what earns a joker its win sticker).

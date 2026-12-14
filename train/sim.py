@@ -76,12 +76,13 @@ def parse(buf, act_width=9):
 def sim_kwargs(cfg):
     """The Sim options a run's settings (train.py args or a checkpoint's config) call for (model v4)."""
     return {"build_phi": bool(getattr(cfg, "build_shaping", 0)), "offer_values": bool(getattr(cfg, "offer_values", False)),
-            "play_values": bool(getattr(cfg, "play_values", False)), "growth": getattr(cfg, "growth", None) or None}
+            "play_values": bool(getattr(cfg, "play_values", False)), "growth": getattr(cfg, "growth", None) or None,
+            "unlock_profile": getattr(cfg, "unlock_profile", None) or None}
 
 
 class Sim:
     def __init__(self, src, mods=None, fast=True, mode="subsets", enc=1, save_mode=False, count_progress=False,
-                 build_phi=False, offer_values=False, play_values=False, growth=None):
+                 build_phi=False, offer_values=False, play_values=False, growth=None, unlock_profile=None):
         """mode: "subsets" (v1), "ordered" (v2: lead card, Death direction, boss reroll), or
         "ordered-capped" (ordered, plus env.lua's cap on consecutive joker drags).
         enc: encoding version, 1 (v1) or 2 (v2: fixed joker slots, hand table, scoring cards).
@@ -91,8 +92,12 @@ class Sim:
         play_values (model v5, docs/hypotheses-v5.md; needs offer_values): two more numbers per action row, what
         a play scores against what the blind still needs (build_phi.lua H.play_values; 0 0 for other moves).
         growth: name of a growth table in harness/growth/ (e.g. "az-gold-a"), the per-round rates phi_build projects
-        scaling jokers by; None = build_phi.lua's GROWTH (every run before 2026-12-01)."""
+        scaling jokers by; None = build_phi.lua's GROWTH (every run before 2026-12-01).
+        unlock_profile: a save's profile (tools/save_profile.py JSON). Every game starts from its unlock state, in save
+        mode so the game's unlock checks fire, and progress carries `unlocked` (jokers of that profile's locked set
+        unlocked this game) and `phi_unlock`, the stage 2 potential (docs/hypotheses-v7.md 2026-12-14 16:53)."""
         lua_mode = "ordered" if mode == "ordered-capped" else mode
+        save_mode = save_mode or bool(unlock_profile)
         self.env = BalatroEnv(src, mods=mods, fast=fast, mode=lua_mode, save_mode=save_mode,
                               count_progress=count_progress)
         self.H = self.env.H
@@ -117,6 +122,12 @@ class Sim:
             with open(os.path.join(HARNESS, "growth", growth.replace("-", "_") + ".json")) as f:
                 self.H.growth_rates = lua.table_from(json.load(f)["rates"])
         self.compare, self.mismatches = False, []     # tests/outcome_check.py: cross-check the old counters
+        self.unlock_profile, self.unlock_set = unlock_profile, None
+        if unlock_profile:
+            with open(unlock_profile) as f:
+                locked = json.load(f)["locked"]
+            self.env.set_locked(k for keys in locked.values() for k in keys)
+            self.unlock_set = sorted(locked.get("Joker", []))
 
     def reset(self, seed, back, stake, challenge=None):
         self.env.reset(seed, back, stake, challenge)
@@ -133,7 +144,20 @@ class Sim:
         self._legacy = {"blinds_beaten": 0, "bosses_beaten": 0, "won": False}
         self._last_state = self.H.state_name()
         self.route, self.desc = [], []      # every action taken, as encoded index and as text
+        if self.unlock_set is not None:
+            self._prog.update(self._unlock_terms(False))
         return self.observe()
+
+    def _unlock_terms(self, done):
+        """Stage 2 (docs/hypotheses-v7.md 2026-12-14 16:53): which of the profile's locked jokers are unlocked now,
+        and the potential: per joker 1 if unlocked, else its progress (boot.lua H.unlock_progress); 0 at the end."""
+        G = self.env.lua.globals().G
+        now = [k for k in self.unlock_set if G.P_CENTERS[k].unlocked]
+        if done:
+            return {"unlocked": len(now), "unlocked_keys": now, "phi_unlock": 0.0}
+        prog = self.env.unlock_progress()
+        phi = len(now) + sum(prog.get(k, 0.0) for k in self.unlock_set if k not in now)
+        return {"unlocked": len(now), "unlocked_keys": now, "phi_unlock": float(phi)}
 
     def fast_forward(self, acts, desc, ante=None):
         """Model v4's curriculum start (docs/hypotheses.md, 2026-11-09 amendment, change 1): replays a saved
@@ -225,6 +249,8 @@ class Sim:
         if self.build_phi:
             # model v4's build potential: how strong the build is (harness/build_phi.lua); 0 at the end
             p["phi_build"] = 0.0 if done else float(self.H.build_power()[0])
+        if self.unlock_set is not None:
+            p.update(self._unlock_terms(bool(done)))
         self._last_state = state
         prev, self._prog = self._prog, p
         return prev, p, bool(done)
