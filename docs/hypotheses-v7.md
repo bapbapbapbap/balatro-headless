@@ -659,3 +659,40 @@ which each joker unlocks.
 - U2: Merry Andy and Wee Joker unlock in no game; skipping 6 or more blinds and still winning is too far for 10
   hours.
 - U3: the trained policy wins at White at no less than 90% of add7's rate on the same seeds.
+
+## Added 2026-12-15, after chud's 08:52 CST message: why v7xs-unlock's updates were cut short, and two fixes; registered before the test and the code
+
+chud asked to fix the bugs and find what went wrong. Claude's, reviewed by chud.
+
+**Already seen, so not predictions** (metrics.jsonl and train.log of every PPO run in `balatro-work/runs`). The share
+of an update's planned minibatches that ran before the KL stop (`--target-kl` 0.04, stop past 1.5x):
+- v7xs-unlock: 0.75 in the first sixth of the run, then 0.05 to 0.10. Right after the workers restarted at round 140
+  it was 1.00 for six rounds, 0.5 by the ninth and 0.06 by the seventeenth.
+- The same jump to about 1.00 follows resumes in moe2, v2, v2b, v4 and v4b, and most rejected updates (after which
+  the learning rate is also halved). Every run used `--overlap 1`.
+
+What those events share: the round after them is played by the weights being trained. In every other overlapped round
+the games were played by weights one update old.
+
+**Hypothesis.** The stale round is the cause: each update starts from weights its data did not come from, the gap
+between successive policies compounds, and after about ten rounds every update hits the KL stop almost at once. The
+learning rate sets how fast. Rivals: the learning rate alone; worker age (a restart also makes new sims); the seed
+stream starting over (it also restarts, see below).
+
+**Test without the game** (`analysis/overlap_toy.py`). The repo's own `Net` and `ppo_update` on a synthetic game with
+a noisy win at the end, from a pretrained policy. It has no sims that age and no seed stream, so the rivals other
+than the learning rate are absent. Arms: overlap 1 and 0 at lr 5e-5, overlap 1 at 1.25e-5, 40 rounds each, three
+seeds; the overlap arms play one fresh round at round 30. Predictions:
+- O1: overlap 1 at 5e-5 runs under 0.5 of its planned minibatches over rounds 20-29; overlap 0 runs at least 0.9.
+- O2: after the fresh round, overlap 1 runs at least 0.9 over rounds 30-32.
+- O3: overlap 1 at 1.25e-5 runs at least 0.9 over rounds 20-29.
+The toy can show that the mechanism exists in this trainer. Only a run on the game can show it is the cause there.
+
+**Fix 1, the seed stream.** `worker_main` seeds its game generator with `<seed>-<worker>`, so a restarted or resumed
+worker deals the same games again (v7xs-unlock rounds 140-169 replayed the seeds of rounds 0-29). Each round's seeds
+will come from the run's seed, the worker and the round, with a restart count for a round played again.
+
+**Fix 2, a game with no legal move.** It ends a whole round and the route is lost. Training will drop that game from
+the round, keep its seed, route and the game's state in `stuck.jsonl`, and go on. Evals will carry the same record in
+their error. `tools/stuck_probe.py` replays the known cases (2WRUAVF4 and 8QDZMAFQ on Ghost, BVPG9WP6 on Yellow and
+Nebula, 97PV2WH7 on Ghost with v7xs-ctl) to find the cause: these are temperature-0 evals, so they reproduce.
