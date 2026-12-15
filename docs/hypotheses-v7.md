@@ -696,3 +696,21 @@ will come from the run's seed, the worker and the round, with a restart count fo
 the round, keep its seed, route and the game's state in `stuck.jsonl`, and go on. Evals will carry the same record in
 their error. `tools/stuck_probe.py` replays the known cases (2WRUAVF4 and 8QDZMAFQ on Ghost, BVPG9WP6 on Yellow and
 Nebula, 97PV2WH7 on Ghost with v7xs-ctl) to find the cause: these are temperature-0 evals, so they reproduce.
+
+## Added 2026-12-15, after chud's 08:52 CST message: the stale-data test on the game (v7xs-fresh), registered before its config
+
+The toy can only show the mechanism exists. This is the same question on the game. Claude's, reviewed by chud.
+
+**Run.** v7xs-fresh resumes v7xs-unlock from `ckpt_00020.pt` (its weights, optimizer and trained critic, before its
+updates shrank) with every setting the same but `--overlap 0`: each round is played by the weights being trained. It
+runs 2 hours, about 30 rounds. A round waits for its update, about 41 s on top of 173 s of play.
+
+**Comparison.** v7xs-unlock itself, from the same checkpoint: it ran 25% of its planned minibatches over rounds 21-30
+and 7% over rounds 31-50. New workers alone don't explain a difference past about ten rounds: after its own restart
+at round 140 v7xs-unlock was back to 20% by the tenth round.
+
+**Predictions.**
+- G1: over rounds 35-50 v7xs-fresh runs at least 80% of its planned minibatches.
+- G2: no update is rejected.
+If G1 misses, stale data isn't the main cause on the game, and the learning rate is tested next. Wins and unlocks are
+reported but decide nothing: 30 rounds are too few to see either move.
