@@ -11,7 +11,9 @@
 Registered in [docs/hypotheses-v7.md](../hypotheses-v7.md) (2026-12-14, after chud's 16:53 CST message), with
 predictions U1-U3.
 
-**Status:** registered; not started.
+**Status:** stopped at its 10-hour limit, 2026-12-15 03:11 (170 rounds, 16,320 games). It did not learn to unlock:
+U1 miss, U2 hit, U3 hit, and it wins 5.7 points less often than add7. Results and the cause in
+[docs/hypotheses-v7.md](../hypotheses-v7.md) (2026-12-15). add7 stays in use.
 
 **Test (registered):** `tools/unlock_test.py`, the run's `latest.pt` and add7 at temperature 0 on the same 200 seeds per
 deck at White on `cplus2`'s profile. It counts the games each joker unlocks in, and wins.
