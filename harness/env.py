@@ -100,6 +100,10 @@ class BalatroEnv:
         """{joker key: 0..1} toward each still-locked joker's unlock (boot.lua H.unlock_progress)."""
         return {k: float(v) for k, v in (to_py(self.H.unlock_progress()) or {}).items()}
 
+    def stuck_report(self):
+        """What the game looks like when no move is offered (env.lua H.stuck_report). Reads only."""
+        return to_py(self.H.stuck_report())
+
     @property
     def continued(self):
         """This run made its save-and-continue."""

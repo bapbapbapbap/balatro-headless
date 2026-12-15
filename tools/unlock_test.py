@@ -58,8 +58,9 @@ def one(task):
         p = ep["progress"]
         return {"weights": w, "deck": deck, "seed": seed, "won": bool(p["won"]), "ante": p["ante"],
                 "unlocked": list(p.get("unlocked_keys", []))}
-    except Exception:
-        return {"weights": w, "deck": deck, "seed": seed, "error": traceback.format_exc()[-2000:]}
+    except Exception as e:
+        return {"weights": w, "deck": deck, "seed": seed, "error": traceback.format_exc()[-2000:],
+                **({"stuck": e.record} if hasattr(e, "record") else {})}
 
 
 def main():
