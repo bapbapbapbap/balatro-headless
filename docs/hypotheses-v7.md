@@ -714,3 +714,41 @@ at round 140 v7xs-unlock was back to 20% by the tenth round.
 - G2: no update is rejected.
 If G1 misses, stale data isn't the main cause on the game, and the learning rate is tested next. Wins and unlocks are
 reported but decide nothing: 30 rounds are too few to see either move.
+
+## Results 2026-12-15: v7xs-unlock (U1-U3), and the stale-data toy (O1-O3), written after chud's 08:52 CST message
+
+**v7xs-unlock** (170 rounds, 16,320 games, stopped at 10 h; test 1,000 paired seeds at White, temperature 0):
+
+| | v7xs-unlock | add7 |
+|---|---|---|
+| Won | 765 (76.5%) | 822 (82.2%) |
+| Jokers of the 15 unlocked in some game | 3 | 4 |
+| Arrowhead / Bloodstone / Satellite / Glass (games) | 5 / 1 / 12 / 0 | 4 / 2 / 5 / 1 |
+
+- **U1 miss**, on both halves (3, not at least 4; add7 4, not at most 1). **U2 hit.** **U3 hit** as registered (93% of
+  add7's rate), but the loss is real: -5.7 points [-8.5, -2.9], paired.
+- In training the unlock rate never rose: 17, 18, 22, 16, 15 per 1,000 games by fifths of the run. Wins fell from 76%
+  to 67%.
+- U2 holds for a plain reason: the policy skipped no blind in 16,320 games, so those two gave it nothing to learn from.
+- Unlocks in training games: Satellite 99 (44 of them in 3,260 Yellow games), Bloodstone 83 and Arrowhead 80 (all in
+  3,288 Checkered games), Glass 16, Golden Ticket 10, Brainstorm 1. The other nine never.
+- Rounds 140-169 replayed the game seeds of rounds 0-29 (fix 1). The test's seeds are separate and unaffected.
+  v6gd's two worker restarts (rounds 251 and 503) and every resumed run dealt old seeds again the same way.
+
+**The toy** (`analysis/overlap_toy.py`, `analysis/results/overlap_toy/rounds.jsonl`), share of planned minibatches:
+
+| Arm | Seed | Rounds 0-9 | 20-29 | 30-32 (after one fresh round) |
+|---|---|---|---|---|
+| overlap 1, lr 5e-5 | 0 / 1 / 2 | 0.75 / 0.54 / 0.77 | 0.17 / 0.09 / 0.11 | 1.00 / 1.00 / 1.00 |
+| overlap 0, lr 5e-5 | 0 / 1 / 2 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 | 1.00 / 1.00 / 1.00 |
+| overlap 1, lr 1.25e-5 | 0 / 1 / 2 | 1.00 / 1.00 / 1.00 | 1.00 / 0.81 / 0.63 | 1.00 / 1.00 / 1.00 |
+
+- **O1 hit, O2 hit** in every seed. With fresh data each update moved the policy about 0.009 (KL) from first round to
+  last; with stale data the move grew from about 0.016 to 0.07.
+- **O3 miss** in two of three seeds: a four times lower learning rate slows the build-up, it doesn't stop it.
+- The toy has no sims and no seed stream, so worker age and repeated seeds aren't needed to produce the pattern.
+- It does not show that fresh data learns more: the picked cards' average score rose by 0.06 with it and 0.03 without
+  (lr 5e-5), with one seed of three falling in both.
+
+**Read** (Claude's): `--overlap 1` is the likely cause of v7xs-unlock's cut-short updates, and it was on in every PPO
+run so far. v7xs-fresh decides it for the game. The default stays 1 until then, so old configs mean what they meant.
