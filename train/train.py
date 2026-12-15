@@ -515,6 +515,23 @@ def main():
                     f.write(json.dumps(r | {"commit": prov["commit"][:12], "win_check": 2}) + "\n")
                 saved["near_wins"] = saved.get("near_wins", 0) + 1
 
+    def keep_stuck(it, mode, eps):
+        """Games the harness offered no move in (rollout.py): each is written to stuck.jsonl with its route and the
+        game's state. A training game is dropped, since its ending isn't the game's; an eval game stays, as not won.
+        Returns the games to go on with. Stops the run if a quarter of a round is stuck: that isn't the rare fault."""
+        bad = [e for e in eps if e.get("stuck")]
+        if not bad:
+            return eps
+        with open(os.path.join(out, "stuck.jsonl"), "a") as f:
+            for e in bad:
+                f.write(json.dumps(e["stuck"] | {"commit": prov["commit"][:12], "actions": args.actions, "enc": args.enc,
+                                                 "unlock_profile": args.unlock_profile}) + "\n")
+        alert(f"{len(bad)} {mode} game(s) in round {it} had no legal move (kept in stuck.jsonl): "
+              + ", ".join(f"{e['seed']} {e['back']} in {e['stuck']['state'].get('state')}" for e in bad[:5]))
+        if len(bad) * 4 >= len(eps):
+            raise Stop(f"{len(bad)} of {len(eps)} {mode} games in round {it} had no legal move")
+        return [e for e in eps if not e.get("stuck")] if mode == "train" else eps
+
     def add_to_buffer(it, eps):
         """Keeps the highest-return training games (return under the reward of record), as routes."""
         if args.sil_buffer <= 0:
@@ -702,7 +719,7 @@ def main():
             if it % args.eval_every == 0 or force_eval:
                 te = time.time()
                 split = [esd[w::args.workers] for w in range(args.workers)]
-                eval_eps = run_round(split, "eval", it)
+                eval_eps = keep_stuck(it, "eval", run_round(split, "eval", it))
                 ev = summarize(eval_eps)
                 record(it, "eval", eval_eps)
                 beaten.update(e["seed"] for e in eval_eps if e["progress"]["won"])
@@ -766,6 +783,7 @@ def main():
                     except WorkerFailure as e2:
                         raise Stop(f"workers could not restart: {e2}")
                     eps = run_round(seeds, "train", it)
+            eps = keep_stuck(it, "train", eps)
             t1 = time.time()
             for e in eps:
                 e["retry"] = not e.get("curriculum") and e["seed"] in source

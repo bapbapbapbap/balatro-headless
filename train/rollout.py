@@ -25,6 +25,26 @@ from rewards import REWARDS, build_shaping, shaping, step_discount, unlock_terms
 
 # ---------------- workers ----------------
 
+class NoLegalMove(RuntimeError):
+    """The harness offered no move in a game that isn't over. record: the seed, the route to that point and the
+    game's state there (H.stuck_report), enough to replay it (tools/stuck_probe.py)."""
+
+    def __init__(self, record):
+        super().__init__(f"no legal move: {record['seed']} {record['back']} stake {record['stake']} after "
+                         f"{len(record['acts'])} moves, state {record['state']}")
+        self.record = record
+
+    def __reduce__(self):
+        return NoLegalMove, (self.record,)
+
+
+def round_rng(args, wid, it, gen):
+    """The generator a worker draws a round's fresh game seeds from. By round, not by worker lifetime: one stream per
+    worker started over whenever the workers did (a resume, a crash), and the run was dealt its first games again
+    (docs/hypotheses-v7.md 2026-12-15). gen counts restarts, so a round played again gets new games."""
+    return random.Random(f"games-{args.seed}-{wid}-{it}-{gen}")
+
+
 SURVIVE = {"filtered": 0, "changed": 0}   # test G counts (eval with --survive), per process
 STICKERS = {"filtered": 0, "changed": 0}  # test X counts (eval with --shun-stickers), per process
 NOSKIP = {"filtered": 0, "changed": 0}    # skip test counts (eval with --no-skip), per process
@@ -50,7 +70,7 @@ def worker_main(wid, args, in_q, out_q):
     model = make_model(args, len(sim.vocab))
     model.eval()
     reward_fn = REWARDS[args.reward]
-    rng = random.Random(f"{args.seed}-{wid}")
+    args.stuck_ends = True          # the trainer drops and logs a game with no legal move (train.py, keep_stuck)
     out_q.put(("ready", wid, sim.vocab))
     crash_at = inject_at(args, "crash")
     while True:
@@ -58,6 +78,7 @@ def worker_main(wid, args, in_q, out_q):
         if msg is None:
             return
         ticket = msg[5]
+        rng = round_rng(args, wid, msg[3], msg[4])
         try:
             out_q.put(("done", wid, play_games(sim, model, reward_fn, rng, args, wid, msg[:5], crash_at), ticket))
         except Exception:
@@ -119,7 +140,7 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
             if pst is not None:
                 apply_pin(o, pin_id, pin_rate, prng, pst)
             steps, done, tail, reached, disc, members = [], False, [], False, [], []
-            stuck = False
+            stuck = None
             t_model = t_sim = 0.0
             while not done and sim.steps < args.max_steps:
                 tm = time.time()
@@ -132,11 +153,15 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                     a_now = sim.progress["ante"]
                     if mode == "train" and st_now == "SHOP" and a_now in CURRICULUM_ANTES and a_now not in shop_at:
                         shop_at[a_now] = sim.steps
-                if getattr(args, "stuck_ends", False) and len(o["act"]) == 0:
+                if len(o["act"]) == 0:
                     # the harness's open fault: env.lua offers no move (docs/hypotheses-v7.md 2026-12-04). With
-                    # stuck_ends (tools/play_save.py) the run ends here, kept with its moves so far; otherwise it
-                    # fails below, as before.
-                    stuck = True
+                    # stuck_ends (training, tools/play_save.py) the run ends here, kept with its moves so far and
+                    # the game's state; otherwise the same record goes up with the error.
+                    stuck = {"seed": seed, "back": back, "stake": stake, "challenge": challenge, "mode": mode,
+                             "iteration": it, "state": sim.env.stuck_report(), "acts": list(sim.route),
+                             "desc": list(sim.desc)}
+                    if not getattr(args, "stuck_ends", False):
+                        raise NoLegalMove(stuck)
                     break
                 with torch.no_grad():
                     logits, v = model(*collate([o]))

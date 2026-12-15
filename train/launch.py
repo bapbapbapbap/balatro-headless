@@ -57,6 +57,8 @@ CHECKS = {
                    ["tests/v6_imitate_check.py", "{work}/teach_az_gold_byg_e4a", "--games", "12"], "", "ALL PASS"),
     "save-moves": ("save mode: Endless Mode and save-and-continue as the game does them (tools/check_moves.py)",
                    ["tools/check_moves.py", "--src", "{src}"], "", "PASS"),
+    "seed-stuck": ("a restart never deals old games again; a game with no legal move is kept, not fatal",
+                   ["tests/seed_stuck_check.py"], "", "ALL PASS"),
     "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",
                        ["tests/unlock_profile_check.py", "{src}", "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",

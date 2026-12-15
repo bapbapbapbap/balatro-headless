@@ -96,8 +96,9 @@ def one_seed(seed):
                 **({"survive": dict(rollout.SURVIVE)} if m["args"].survive else {}),
                 **({"stickers": dict(rollout.STICKERS)} if getattr(m["args"], "shun_stickers", 0) else {}),
                 **({"no_skip": dict(rollout.NOSKIP)} if getattr(m["args"], "no_skip", 0) else {})}
-    except Exception:
-        return {"seed": seed, "error": traceback.format_exc()[-3000:]}
+    except Exception as e:
+        return {"seed": seed, "error": traceback.format_exc()[-3000:],
+                **({"stuck": e.record} if hasattr(e, "record") else {})}
 
 
 def summarize(path):

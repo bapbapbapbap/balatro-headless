@@ -1,0 +1,59 @@
+# The stale-data test on the game (docs/hypotheses-v7.md, 2026-12-15; run page docs/runs/v7xs-fresh.md): v7xs-unlock
+# resumed from its round 20, every setting the same but overlap = 0 (a round is played by the weights being trained).
+#
+#   bash train/v7_fresh.sh /mnt/c/Users/Jacobi/balatro-work
+
+[run]
+start = "resume:{work}/runs/v7xs-unlock/ckpt_00020.pt"
+hours = 2
+workers = 12
+checks = ["repo", "fixture-replay", "ordered", "v4-phase", "v5-play", "enc4-blinds", "save-moves", "unlock-profile", "seed-stuck"]
+mirror_dir = "/mnt/f/balatro data/{run}"
+spill_dir = "/mnt/f/balatro data"
+publish_on_stop = false
+
+# train.py's settings (train/options.py); anything not listed keeps its default there.
+[train]
+# the model: v7xs's (two networks, encoding 4, ordered actions with the joker-drag cap, offer and play values)
+phase_split = true
+d = 96
+layers = 2
+heads = 4
+enc = 4
+actions = "ordered-capped"
+offer_values = true
+play_values = true
+growth = "az-gold-a"
+# what it wants: winning, and each locked joker unlocked; how credit reaches its moves (v6g's)
+reward = "win"
+unlock_profile = "{work}/saves/cplus2_profile.json"
+unlock_bonus = 1.0
+unlock_shaping = 1.0
+shaping = 1.0
+build_shaping = 0
+gamma_blind = 0.95
+lam_blind = 0.95
+lam_hand = 0.8
+shop_ent = "0.001"
+# training: v6g's PPO settings, with the critic warm-up (the reward changed)
+seed = 3
+lr = 5e-5
+overlap = 0                # the one change: v7xs-unlock ran 1
+critic_rounds = 10
+# the game: White, five decks by the seed's hash
+back = "b_checkered"
+backs = ["b_checkered", "b_red", "b_blue", "b_erratic", "b_yellow"]
+stake = 1
+# evals (wins only) and stops: no stall stop, the run's eval doesn't count unlocks
+eval_games = 120
+eval_every = 20
+stall_evals = 1000000
+max_wins = 100000000
+
+# --smoke: runs/v7xs-fresh-smoke, rounds 21-23, a 12-game eval, then stop
+[smoke]
+iterations = 24
+eval_games = 12
+eval_every = 2
+games_per_worker = 2
+hours = 1

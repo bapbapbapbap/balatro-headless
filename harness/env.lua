@@ -330,6 +330,47 @@ function H.legal_actions()
   return acts
 end
 
+-- The game's state when legal_actions() came back empty: what each move's own check reads, so the record alone
+-- shows which of them said no. Reads only.
+function H.stuck_report()
+  local GG, r = G.GAME, {}
+  r.state, r.state_complete = H.state_name(), G.STATE_COMPLETE and true or false
+  r.stop_use, r.won, r.paused = GG.STOP_USE or 0, GG.won and true or false, G.SETTINGS.paused and true or false
+  r.locked = G.CONTROLLER.locked and true or false
+  local locks = {}
+  for k, v in pairs(G.CONTROLLER.locks or {}) do if v then locks[#locks + 1] = tostring(k) end end
+  table.sort(locks)
+  r.locks = table.concat(locks, " ")
+  r.ante, r.round, r.dollars = GG.round_resets.ante, GG.round, tonumber(GG.dollars)
+  r.blind = GG.blind and GG.blind.name or ""
+  r.block_play = GG.blind and GG.blind.block_play and true or false
+  r.hands_left, r.discards_left = GG.current_round.hands_left, GG.current_round.discards_left
+  r.pack_choices = GG.pack_choices or 0
+  for _, name in ipairs({ "hand", "deck", "play", "discard", "jokers", "consumeables", "pack_cards" }) do
+    local area = G[name]
+    local keys = {}
+    if area and area.cards then
+      for i, c in ipairs(area.cards) do
+        if name == "jokers" or name == "consumeables" or name == "pack_cards" then
+          local key = c.config and c.config.center and c.config.center.key or "?"
+          if c.ability and c.ability.eternal then key = key .. "(eternal)" end
+          keys[i] = key
+        end
+      end
+      r["n_" .. name] = #area.cards
+      if #keys > 0 then r[name] = table.concat(keys, " ") end
+    else
+      r["n_" .. name] = -1
+    end
+  end
+  r.hand_size = G.hand and G.hand.config and G.hand.config.card_limit or -1
+  local waiting = {}
+  for q, evs in pairs(G.E_MANAGER.queues) do if #evs > 0 then waiting[#waiting + 1] = q .. ":" .. #evs end end
+  table.sort(waiting)
+  r.events = table.concat(waiting, " ")
+  return r
+end
+
 -- ---------- applying ----------
 
 local function e_for(card, id) return { config = { ref_table = card, id = id } } end
