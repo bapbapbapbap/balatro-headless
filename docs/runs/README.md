@@ -16,7 +16,9 @@ itself stays where it is (`docs/hypotheses-v6.md`, `wins/`), unedited. Every ear
 | [v7xs-ctl](v7xs-ctl.md) | 2026-12-06 → 12-06 | v7xs + 12 passes on the same B/G/Y data: the control for extra passes | done: Gold 6.25% (15 decks) |
 | [v7xs-add7](v7xs-add7.md) | 2026-12-06 → 12-07 | v7xs + 12 passes on B/G/Y plus the 7 flagged decks' teacher data | done: Gold 6.77% (15 decks), best v7 |
 | [v7xs-unlock](v7xs-unlock.md) | 2026-12-14 to 12-15 | stage 2 practice: PPO from add7 to unlock the 15 jokers still locked on save cplus2 | stopped (10 h); no gain, updates cut short; add7 stays in use |
-| [v7xs-fresh](v7xs-fresh.md) | 2026-12-15 → | the stale-data test: v7xs-unlock from round 20 with `--overlap 0` | registered |
+| [v7xs-fresh](v7xs-fresh.md) | 2026-12-15 | the stale-data test: v7xs-unlock from round 20 with `--overlap 0` | stopped (2 h); updates ran whole, wins still fell |
+| [v7xs-noent](v7xs-noent.md) | 2026-12-15 → | v7xs-fresh with no entropy bonus | registered |
+| [v7xs-winonly](v7xs-winonly.md) | 2026-12-15 → | v7xs-fresh paid for winning only | registered |
 
 All: unmodded 1.0.1o. v6: Red Deck for training, except v6gd (all 15); v7: AnteZero's Gold games on Blue, Green, Yellow. Run folders on chud's machine: `balatro-work/runs/<run>/`.
 

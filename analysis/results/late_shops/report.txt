@@ -1,0 +1,24 @@
+315 wins scored, 0 dropped 
+ante of the last shop: {8: 315}
+
+N1 wins that passed up a takeable joker at ante 8: 310/315 = 98.4% [96.3, 99.3]
+   takeable jokers passed up a win: mean 12.3, median 11, into a free slot: mean 0.8
+
+N2 last-shop swaps that still win holding the joker: 75/446 = 16.8% [13.6, 20.6]
+   into a free slot: 4/4 = 100.0% [51.0, 100.0]
+   selling one at random: 71/442 = 16.1% [12.9, 19.8]
+   failures: {'lost': 274, 'buy not offered': 40, 'recorded move no longer offered': 56, 'gone by the win': 1}
+
+N3 of the 25 jokers in no win, takeable in some win's ante 8 shops: 22
+   wins each: {'astronomer': 14, 'baron': 14, 'ceremonial': 14, 'dna': 6, 'dusk': 17, 'faceless': 64, 'family': 11, 'glass': 4, 'hack': 17, 'luchador': 22, 'merry_andy': 17, 'mime': 22, 'order': 18, 'pareidolia': 15, 'perkeo': 0, 'seance': 19, 'sixth_sense': 12, 'trading': 14, 'tribe': 6, 'triboulet': 0, 'troubadour': 19, 'turtle_bean': 10, 'vagabond': 15, 'yorick': 0, 'zany': 50}
+
+Not registered
+   with the best sale (hindsight), jokers on display that could be held at the win: 170/446 = 38.1% [33.7, 42.7]
+   wins whose last display had at least one such joker: 109/315 = 34.6% [29.6, 40.0]
+   from 30 stickers; jokers held in these wins 99, with swaps 122
+   Gold wins to reach N stickers, median of 200 draws (recorded wins / one swap a win, hindsight):
+     60: 55 / 35
+     75: 128 / 70
+     90: 300 / 128
+     105: not in this sample / 234
+     120: not in this sample / 720

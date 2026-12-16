@@ -752,3 +752,127 @@ reported but decide nothing: 30 rounds are too few to see either move.
 
 **Read** (Claude's): `--overlap 1` is the likely cause of v7xs-unlock's cut-short updates, and it was on in every PPO
 run so far. v7xs-fresh decides it for the game. The default stays 1 until then, so old configs mean what they meant.
+
+## Added 2026-12-15, after chud's 20:50 CST message: the jokers passed up in the ante 8 shops of won Gold games, registered before its code
+
+A Gold sticker goes to the jokers held when the run is won, not to the ones that won it. So a run that is already
+strong enough could pick up jokers that still need one in its last shops. This measures how often it could have.
+Claude's, reviewed by chud. chud's view, 20:50: the weights should get what a human player gets, and a human can see
+which jokers still need a sticker and aim for them.
+
+**Correction first** (Claude's error, made in chat and in STATUS on 12-15, 20:45). Claude said frozen v7 "tops out" at
+106 jokers on Blue and that more volume can't finish Completionist++. That came from resampling 423 recorded wins,
+which can't return a joker those wins don't hold, so it's a limit of the sample and not of the bot. In the same wins
+the count was still climbing at the end (all decks: 100 jokers at 400 wins, 114 at 800, 125 at 1,488).
+
+**Data.** The 1,488 verified v7 Gold wins (`balatro-work/v7_routes`, weights v7xs / v7s / v7m, everything unlocked). If
+all of them take too long, a random sample with a fixed seed, its size reported.
+
+**Part A, the offers.** Each win is replayed. In every shop at ante 8 (three: before the Small, the Big and the Boss
+Blind), record each joker shown for sale (rerolls included) and each joker shown in a Buffoon Pack the run opened.
+Count a joker as *passed up* if it was shown and isn't held at the win, and as *takeable* if at that moment the game's
+own check lets it be bought with the money in hand, and there is a free slot or a joker that can be sold for one.
+
+**Part B, the swaps.** At the moment the run leaves its last shop, each takeable joker still on display is tried on
+its own replay: buy it, selling one joker picked at random (fixed seed) if there is no room, then play the rest of the
+recorded moves by their text. A swap *holds* if the game is won with the new joker in hand. A recorded move that is
+no longer offered counts as a failure, so the rate is a lower bound on what a policy that could react would get.
+
+**Predictions (Claude's):**
+- N1: at least 80% of wins pass up at least one takeable joker in the ante 8 shops.
+- N2: at least 50% of swaps hold over all, and at least 85% of those into a free slot.
+- N3: of the 25 jokers in none of the 1,488 wins, at least 18 are takeable in some win's ante 8 shops. The three
+  legendaries among them (Perkeo, Triboulet, Yorick) can't be, since shops and packs don't sell them.
+
+**What it decides.** N1 and N2 both hit: the next step is an input for "this joker still needs a Gold sticker" and a
+reward for its first one, with the late shops as the place it can pay at once. N1 misses: stickers have to come from
+building differently early, and that is a larger change. The swaps use each seed's own future only to check a choice,
+not to make it. No swapped route goes into `wins/` or counts for a save.
+
+## Results 2026-12-15: v7xs-fresh (G1-G2) and the no-legal-move probe, written after chud's 20:41 CST message
+
+**v7xs-fresh** (35 rounds from v7xs-unlock's round 20, `--overlap 0`, stopped at 2 h):
+- **G1 hit:** 100% of the planned minibatches over rounds 35-50, against 5% for v7xs-unlock over the same rounds.
+  **G2 hit:** no update was rejected. Stale data was the cause of the cut-short updates on the game too.
+- **Wins, reported but not registered to decide anything:** rounds 21-55, 2,315 of 3,360 (68.9%) against v7xs-unlock's
+  2,484 of 3,360 (73.9%). At the round 40 eval (120 games, temperature 0) 76 won against 86. Games with an unlock: 56
+  against 61. So whole updates took the policy down faster, not up.
+- **Suspect (Claude's, untested):** the entropy bonus, 0.01 on table moves, v6g's setting, on a policy that started
+  from imitation. Table entropy rose from 0.99 to 1.26 in 35 rounds (v7xs-unlock: 0.96 to 1.06). Rival: the unlock
+  reward and its shaping.
+
+**The probe** (`tools/stuck_probe.py`): all five known cases stick again, also with nothing stripped, and no move
+appears in 3,000 more frames. Each has a Tarot or Spectral Pack open, one pick left, an empty hand, and only eternal
+jokers. Each stretch starts with one card used or picked without a target right after the pack opens. Likely Immolate
+(destroys 5 cards) on a 5-card hand; players report the same dead end in the real game. The card itself isn't
+confirmed yet. If it is Immolate, these are the game's own dead ends and should count as losses.
+
+## Results 2026-12-15: the jokers passed up in the ante 8 shops (N1-N3), written after chud's 20:50 CST message
+
+A random sample of 315 of the 1,488 wins (the first 315 of the fixed random order; stopped for time, not for the
+result). Every plain replay won with the recorded jokers. `tools/late_shops.py`, `analysis/late_shops_report.py`,
+`analysis/results/late_shops/`. The tool copies the game at the last shop instead of replaying it for each swap; on 8
+wins the copies gave the same result as whole replays for 15 of 15 swaps.
+
+| | Result | Predicted |
+|---|---|---|
+| N1 wins that passed up a takeable joker at ante 8 | 310/315 = 98.4% [96.3, 99.3] | at least 80%: **hit** |
+| N2 last-shop swaps that still win holding the joker | 75/446 = 16.8% [13.6, 20.6] | at least 50%: **miss** |
+| N2 into a free slot | 4/4 | at least 85%: too few to say |
+| N3 of the 25 jokers in none of the 1,488 wins, takeable in some win | 22 | at least 18: **hit** |
+
+- **The offers are there:** 12.3 takeable jokers passed up a win on average. The 22 include Ceremonial Dagger (14 wins)
+  and Troubadour (19), the two that no source, AnteZero included, has a Gold win with. The other three are legendaries.
+- **The swap isn't free.** There was almost never a free slot at the last shop, so a joker had to go, and one picked at
+  random usually cost the win.
+
+**Not registered:**
+- With the best of the possible sales, picked by its result (hindsight), 170 of 446 (38.1%) jokers on display could
+  have been held at the win, in 109 of 315 wins (34.6%).
+- It matters which joker goes. Share of sales that still won: Mr. Bones 52%, Burglar 36%, Card Sharp 26%, Green Joker
+  10%, Constellation 1%, Blueprint 0 of 48, Stuntman 0 of 37. Selling the leftmost or the rightmost does no better than
+  random (17%, 19%).
+- With that hindsight swap, going from `cplus2`'s 30 stickers to 90 takes about 128 Gold wins instead of about 300
+  (resampled from these wins, all decks, so a guide).
+
+**Limits.** The moves after the swap are the recorded ones, so the bot never adapts to its new lineup: these rates are
+a lower bound on what a policy that plays on would get. v7's older weights, everything unlocked.
+
+**Read** (Claude's): the registered rule asked for both N1 and N2, so the late shops alone aren't shown to be enough.
+What's missing is judgment about which joker the build can spare, and starting early enough to have one to spare. That
+is what a policy that sees which jokers still need a sticker, and is paid for the first one, would have to learn.
+
+## Added 2026-12-15, after chud's 21:17 CST message: what makes PPO lose wins, two runs (v7xs-noent, v7xs-winonly), registered before their configs
+
+v7xs-fresh's updates ran whole and the policy still won less (the G1-G2 results above). Claude's, reviewed by chud.
+
+**Hypothesis.** The entropy bonus is the cause. Its setting (0.01 on table moves, 0.001 in the shop) comes from v6g.
+add7 starts from imitation, already sure of most moves, and every minibatch pays it to be less sure. **Rival:** the
+unlock reward and its shaping pull it toward plays that cost wins.
+
+**Runs.** Both resume v7xs-unlock's `ckpt_00020.pt`, like v7xs-fresh, with `--overlap 0`, the same seed (so every round
+deals v7xs-fresh's game seeds) and 2 hours, about 35 rounds. One change each from v7xs-fresh:
+- **v7xs-noent:** `ent = 0`, `shop_ent = 0`.
+- **v7xs-winonly:** `unlock_bonus = 0`, `unlock_shaping = 0`; the entropy bonus stays. The profile and the decks are the
+  same. Its critic was trained with the unlock terms and has to adjust, which could cost it a few rounds.
+
+**The test decides, not training wins.** Training games are sampled, and a policy that is less random wins more
+sampled games without being any better. So each policy plays at temperature 0 on the 1,000 paired seeds of
+v7xs-unlock's test (`tools/unlock_test.py`, 200 per deck, White, `cplus2`'s profile): v7xs-noent, v7xs-winonly and
+v7xs-fresh at their last round, and the checkpoint all three started from. add7's 822 of 1,000 on those seeds is
+already recorded. Differences are paired by seed, with 95% intervals.
+
+**Predictions (Claude's):**
+- E1 (the change took): table entropy averaged over rounds 51-55 is below 1.00 in v7xs-noent (v7xs-fresh: 1.26).
+- E2: v7xs-noent wins at least 3 points more than v7xs-fresh.
+- E3: v7xs-noent is not below the checkpoint it started from: the interval of the difference reaches 0 or above.
+- E4: v7xs-winonly's gain over v7xs-fresh is smaller than v7xs-noent's.
+
+**What it decides.**
+- E2 and E3 hit: v7's PPO runs without the entropy bonus from here on, and the Gold sticker input and reward are
+  built on that setup.
+- v7xs-winonly holds its wins and v7xs-noent doesn't: the unlock reward is the cause, and a sticker reward needs the
+  same care before it is used.
+- Neither holds: the cause is in what they share (the win signal's noise over 96 games a round, the learning rate), and
+  that is tested before any new reward.
+Thirty-five rounds are too few to show that training helps. This only asks what stops it from hurting.
