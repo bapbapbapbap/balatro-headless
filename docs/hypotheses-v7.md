@@ -752,3 +752,39 @@ reported but decide nothing: 30 rounds are too few to see either move.
 
 **Read** (Claude's): `--overlap 1` is the likely cause of v7xs-unlock's cut-short updates, and it was on in every PPO
 run so far. v7xs-fresh decides it for the game. The default stays 1 until then, so old configs mean what they meant.
+
+## Added 2026-12-15, after chud's 20:50 CST message: the jokers passed up in the ante 8 shops of won Gold games, registered before its code
+
+A Gold sticker goes to the jokers held when the run is won, not to the ones that won it. So a run that is already
+strong enough could pick up jokers that still need one in its last shops. This measures how often it could have.
+Claude's, reviewed by chud. chud's view, 20:50: the weights should get what a human player gets, and a human can see
+which jokers still need a sticker and aim for them.
+
+**Correction first** (Claude's error, made in chat and in STATUS on 12-15, 20:45). Claude said frozen v7 "tops out" at
+106 jokers on Blue and that more volume can't finish Completionist++. That came from resampling 423 recorded wins,
+which can't return a joker those wins don't hold, so it's a limit of the sample and not of the bot. In the same wins
+the count was still climbing at the end (all decks: 100 jokers at 400 wins, 114 at 800, 125 at 1,488).
+
+**Data.** The 1,488 verified v7 Gold wins (`balatro-work/v7_routes`, weights v7xs / v7s / v7m, everything unlocked). If
+all of them take too long, a random sample with a fixed seed, its size reported.
+
+**Part A, the offers.** Each win is replayed. In every shop at ante 8 (three: before the Small, the Big and the Boss
+Blind), record each joker shown for sale (rerolls included) and each joker shown in a Buffoon Pack the run opened.
+Count a joker as *passed up* if it was shown and isn't held at the win, and as *takeable* if at that moment the game's
+own check lets it be bought with the money in hand, and there is a free slot or a joker that can be sold for one.
+
+**Part B, the swaps.** At the moment the run leaves its last shop, each takeable joker still on display is tried on
+its own replay: buy it, selling one joker picked at random (fixed seed) if there is no room, then play the rest of the
+recorded moves by their text. A swap *holds* if the game is won with the new joker in hand. A recorded move that is
+no longer offered counts as a failure, so the rate is a lower bound on what a policy that could react would get.
+
+**Predictions (Claude's):**
+- N1: at least 80% of wins pass up at least one takeable joker in the ante 8 shops.
+- N2: at least 50% of swaps hold over all, and at least 85% of those into a free slot.
+- N3: of the 25 jokers in none of the 1,488 wins, at least 18 are takeable in some win's ante 8 shops. The three
+  legendaries among them (Perkeo, Triboulet, Yorick) can't be, since shops and packs don't sell them.
+
+**What it decides.** N1 and N2 both hit: the next step is an input for "this joker still needs a Gold sticker" and a
+reward for its first one, with the late shops as the place it can pay at once. N1 misses: stickers have to come from
+building differently early, and that is a larger change. The swaps use each seed's own future only to check a choice,
+not to make it. No swapped route goes into `wins/` or counts for a save.
