@@ -841,3 +841,38 @@ a lower bound on what a policy that plays on would get. v7's older weights, ever
 **Read** (Claude's): the registered rule asked for both N1 and N2, so the late shops alone aren't shown to be enough.
 What's missing is judgment about which joker the build can spare, and starting early enough to have one to spare. That
 is what a policy that sees which jokers still need a sticker, and is paid for the first one, would have to learn.
+
+## Added 2026-12-15, after chud's 21:17 CST message: what makes PPO lose wins, two runs (v7xs-noent, v7xs-winonly), registered before their configs
+
+v7xs-fresh's updates ran whole and the policy still won less (the G1-G2 results above). Claude's, reviewed by chud.
+
+**Hypothesis.** The entropy bonus is the cause. Its setting (0.01 on table moves, 0.001 in the shop) comes from v6g.
+add7 starts from imitation, already sure of most moves, and every minibatch pays it to be less sure. **Rival:** the
+unlock reward and its shaping pull it toward plays that cost wins.
+
+**Runs.** Both resume v7xs-unlock's `ckpt_00020.pt`, like v7xs-fresh, with `--overlap 0`, the same seed (so every round
+deals v7xs-fresh's game seeds) and 2 hours, about 35 rounds. One change each from v7xs-fresh:
+- **v7xs-noent:** `ent = 0`, `shop_ent = 0`.
+- **v7xs-winonly:** `unlock_bonus = 0`, `unlock_shaping = 0`; the entropy bonus stays. The profile and the decks are the
+  same. Its critic was trained with the unlock terms and has to adjust, which could cost it a few rounds.
+
+**The test decides, not training wins.** Training games are sampled, and a policy that is less random wins more
+sampled games without being any better. So each policy plays at temperature 0 on the 1,000 paired seeds of
+v7xs-unlock's test (`tools/unlock_test.py`, 200 per deck, White, `cplus2`'s profile): v7xs-noent, v7xs-winonly and
+v7xs-fresh at their last round, and the checkpoint all three started from. add7's 822 of 1,000 on those seeds is
+already recorded. Differences are paired by seed, with 95% intervals.
+
+**Predictions (Claude's):**
+- E1 (the change took): table entropy averaged over rounds 51-55 is below 1.00 in v7xs-noent (v7xs-fresh: 1.26).
+- E2: v7xs-noent wins at least 3 points more than v7xs-fresh.
+- E3: v7xs-noent is not below the checkpoint it started from: the interval of the difference reaches 0 or above.
+- E4: v7xs-winonly's gain over v7xs-fresh is smaller than v7xs-noent's.
+
+**What it decides.**
+- E2 and E3 hit: v7's PPO runs without the entropy bonus from here on, and the Gold sticker input and reward are
+  built on that setup.
+- v7xs-winonly holds its wins and v7xs-noent doesn't: the unlock reward is the cause, and a sticker reward needs the
+  same care before it is used.
+- Neither holds: the cause is in what they share (the win signal's noise over 96 games a round, the learning rate), and
+  that is tested before any new reward.
+Thirty-five rounds are too few to show that training helps. This only asks what stops it from hurting.
