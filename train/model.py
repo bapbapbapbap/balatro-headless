@@ -18,10 +18,10 @@ ZERO_BY_WIDTH = {9: (0, 8), 18: (0, 8, 16, 17), 19: (0, 8, 16, 17, 18), 21: (0, 
 
 
 class Net(nn.Module):
-    def __init__(self, n_vocab, d=96, layers=2, heads=4, enc=1, offer=False, play=False):
+    def __init__(self, n_vocab, d=96, layers=2, heads=4, enc=1, offer=False, play=False, sticker=False):
         super().__init__()
         self.d, self.enc, self.offer, self.play = d, enc, offer, play
-        self.feat = nn.Linear(F, d)
+        self.feat = nn.Linear(F + (1 if sticker else 0), d)      # sticker: + "still needs a Gold sticker" (sim.py)
         self.kind_emb = nn.Embedding(N_KINDS, d)
         self.vocab_emb = nn.Embedding(n_vocab, d)
         layer = nn.TransformerEncoderLayer(d, heads, 2 * d, dropout=0.0, batch_first=True, norm_first=True)
@@ -165,9 +165,9 @@ class PhaseNet(nn.Module):
     decision names its member (collate's 7th tensor, `member`), as with MoE; no weights are shared, so a
     decision trains only its own network."""
 
-    def __init__(self, n_vocab, d=96, layers=2, heads=4, enc=1, offer=False, play=False):
+    def __init__(self, n_vocab, d=96, layers=2, heads=4, enc=1, offer=False, play=False, sticker=False):
         super().__init__()
-        self.nets = nn.ModuleList([Net(n_vocab, d, layers, heads, enc, offer, play) for _ in PHASE_NAMES])
+        self.nets = nn.ModuleList([Net(n_vocab, d, layers, heads, enc, offer, play, sticker) for _ in PHASE_NAMES])
 
     def forward(self, kind, vocab, feat, tok_mask, act, act_mask, member):
         B, A = act.shape[0], act.shape[1]
@@ -184,12 +184,13 @@ class PhaseNet(nn.Module):
 def warm_start_state(old_sd, new_sd):
     """A v4b PhaseNet state dict into a v5 model's (docs/hypotheses-v5.md; the idea of a warm start from v4c,
     model.py on branch v4c). Every weight loads as it is; each network's `num` layer, which reads the action row's
-    numbers, gains columns for v5's two play values, at zero, so the warm-started model plays as the checkpoint."""
+    numbers, gains columns for v5's two play values, at zero, so the warm-started model plays as the checkpoint. The
+    same for `feat`, which reads the tokens' numbers, when the new model has the sticker input."""
     import torch as _t
     out = {}
     for k, v in old_sd.items():
         assert k in new_sd, f"warm start: {k} not in the new model"
-        if k.endswith("num.weight") and v.shape[1] < new_sd[k].shape[1]:
+        if k.endswith(("num.weight", ".feat.weight")) and v.shape[1] < new_sd[k].shape[1]:
             v = _t.cat([v, _t.zeros(v.shape[0], new_sd[k].shape[1] - v.shape[1], dtype=v.dtype, device=v.device)], 1)
         assert v.shape == new_sd[k].shape, f"warm start: {k} is {tuple(v.shape)}, the model has {tuple(new_sd[k].shape)}"
         out[k] = v
@@ -202,7 +203,9 @@ def make_model(cfg, n_vocab):
     """The network a run's settings (train.py args or a checkpoint's config) call for."""
     if getattr(cfg, "phase_split", False):
         return PhaseNet(n_vocab, d=cfg.d, layers=cfg.layers, heads=cfg.heads, enc=cfg.enc,
-                        offer=bool(getattr(cfg, "offer_values", False)), play=bool(getattr(cfg, "play_values", False)))
+                        offer=bool(getattr(cfg, "offer_values", False)), play=bool(getattr(cfg, "play_values", False)),
+                        sticker=bool(getattr(cfg, "sticker_input", False)))
+    assert not getattr(cfg, "sticker_input", False), "the sticker input is model v7's (with --phase-split)"
     assert not getattr(cfg, "offer_values", False), "offer values are model v4's (with --phase-split)"
     cls = MoE if getattr(cfg, "moe", False) else Net
     return cls(n_vocab, d=cfg.d, layers=cfg.layers, heads=cfg.heads, enc=cfg.enc)

@@ -61,6 +61,9 @@ CHECKS = {
                    ["tests/seed_stuck_check.py"], "", "ALL PASS"),
     "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",
                        ["tests/unlock_profile_check.py", "{src}", "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
+    "sticker-input": ("the Gold sticker input and reward: other inputs unchanged, same play before training, counts the game's",
+                      ["tests/sticker_input_check.py", "{src}", "--ckpt", "{work}/runs/v7xs-add7/best.pt", "--profile",
+                       "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",
                     ["tests/enc4_blind_check.py", "{src}", "--routes", "6"], "", "ALL PASS"),
 }

@@ -99,6 +99,10 @@ def summarize(episodes):
                                          for e in episodes])),
             "capped": sum(e["capped"] for e in episodes),
             "final_ante": dict(sorted(antes.items())),
+            # phase 2: first Gold stickers earned, and wins that earned at least one
+            **({"stickers_new": sum(e["progress"]["stickers_new"] for e in episodes),
+                "sticker_wins": sum(e["progress"]["stickers_new"] > 0 for e in episodes)}
+               if episodes and "stickers_new" in episodes[0]["progress"] else {}),
             **pin_summary(episodes)}
 
 
@@ -146,6 +150,8 @@ def main():
     assert args.lam_hand == 1.0 or args.phase_split, "--lam-hand is model v4b's: it needs --phase-split"
     assert not (args.curriculum or args.offer_values or args.build_shaping) or args.phase_split, \
         "--curriculum, --offer-values and --build-shaping are model v4's: they need --phase-split"
+    assert args.sticker_input or not (args.sticker_bonus or args.sticker_profile), \
+        "--sticker-bonus and --sticker-profile need --sticker-input"
     assert not args.play_values or args.offer_values, "--play-values (model v5) comes after the offer value: it needs --offer-values"
     assert not args.imitate or args.phase_split, "--imitate is model v6's: it trains v5's phase-split networks"
     assert not args.imitate_only or args.imitate, "--imitate-only needs --imitate"
@@ -162,9 +168,10 @@ def main():
         assert ck["vocab"] == vocab, "checkpoint vocabulary differs from this game"
         arch = ck.get("arch", {})
         for k, v in (("d", args.d), ("layers", args.layers), ("heads", args.heads), ("enc", args.enc), ("actions", args.actions), ("moe", bool(args.moe)), ("phase_split", bool(args.phase_split)),
-                     ("offer_values", bool(args.offer_values)), ("play_values", bool(args.play_values))):
+                     ("offer_values", bool(args.offer_values)), ("play_values", bool(args.play_values)),
+                     ("sticker_input", bool(args.sticker_input))):
             have = arch.get(k, {"enc": 1, "actions": "subsets", "moe": False, "phase_split": False,
-                                "offer_values": False, "play_values": False}.get(k))
+                                "offer_values": False, "play_values": False, "sticker_input": False}.get(k))
             if k == "actions" and (have, v) == ("ordered", "ordered-capped"):
                 # Same model and moves; only long chains of joker drags stop being offered.
                 alert("continuing an 'ordered' checkpoint with 'ordered-capped' actions (joker-drag cap on)")
@@ -188,7 +195,8 @@ def main():
         model.load_state_dict(warm_start_state(ck["model"], model.state_dict()))
         alert(f"warm start from {args.warm_start} (its round {ck.get('iteration')}, its best eval "
               f"{ck.get('best_eval', -1):.2f} blinds/game): fresh optimizer, round 0"
-              + ("; play-value weights start at 0" if args.play_values and not arch.get("play_values") else ""))
+              + ("; play-value weights start at 0" if args.play_values and not arch.get("play_values") else "")
+              + ("; sticker-input weights start at 0" if args.sticker_input and not arch.get("sticker_input") else ""))
     elif args.init_weights:
         w = torch.load(args.init_weights, map_location=device, weights_only=True)
         arch = w.get("arch", {})
@@ -242,7 +250,7 @@ def main():
         ck = {"model": model.state_dict(), "opt": opt.state_dict(), "iteration": it, "vocab": vocab,
               "provenance": prov, "arch": {"d": args.d, "layers": args.layers, "heads": args.heads, "enc": args.enc, "actions": args.actions, "moe": bool(args.moe),
                        "phase_split": bool(args.phase_split), "offer_values": bool(args.offer_values),
-                       "play_values": bool(args.play_values)},
+                       "play_values": bool(args.play_values), "sticker_input": bool(args.sticker_input)},
               "best_eval": best_eval, "evals_since_best": evals_since_best, "games_total": games_total, "wins_total": wins_total,
               "decisions_total": decisions_total,
               "lr": opt.param_groups[0]["lr"], "sil_buffer": sil_buffer, "retry_pools": pools, "arms": arms,
@@ -937,6 +945,7 @@ def main():
                        if "entropy_shop" in st else "")
             print(f"[it {it}] blinds {s['blinds_mean']:.2f} wins {s['wins']}/{s['games']} (total {wins_total:,}) "
                   f"near wins {s['near_wins']} (reached the final boss {s['final_boss']}) ante {s['final_ante']} "
+                  + (f"first Gold stickers {s['stickers_new']} in {s['sticker_wins']} wins " if "stickers_new" in s else "") +
                   f"ent {st['entropy']:.2f}{ent_txt} kl {st['kl']:.4f} moved {st.get('kl_update', 0):.4f}{' (stopped early at ' + str(st['minibatches']) + ' minibatches)' if st.get('early_stop') else ''} | {rec['games_per_hour']} games/h "
                   f"{rate:.0f} dec/s (play {rec['play_seconds']}s, update {rec['update_seconds']}s; per decision: model {ms_model:.1f} ms, sim {ms_sim:.1f} ms)"
                   + (f" | sil buffer {sil_info['buffer']} ({sil_info['buffer_wins']} wins, min return {sil_info['buffer_min_return']:.0f}) "

@@ -46,7 +46,8 @@ def load(a):
               "iteration": ck["trained"].get("iteration") or 0}
     cfg = dict(ck["provenance"]["config"])
     cfg.update(src=a.src, verify_wins=False, save_games="none", eval_temp=a.temp, survive=0, shun_stickers=0,
-               no_skip=0, backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None)
+               no_skip=0, backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None,
+               sticker_profile=None)          # a save reads its stickers from the game's own record
     args = Namespace(**cfg)
     sim = Sim(args.src, args.mods, mode=args.actions, enc=args.enc, save_mode=True, **sim_kwargs(args))
     if list(sim.vocab) != list(ck["vocab"]):

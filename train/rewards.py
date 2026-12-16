@@ -48,6 +48,12 @@ def unlock_terms(prev, cur, gamma, args):
             + getattr(args, "unlock_shaping", 0.0) * (gamma * cur["phi_unlock"] - prev.get("phi_unlock", 0.0)))
 
 
+def sticker_terms(prev, cur, args):
+    """Phase 2 (chud's design; docs/hypotheses-v7.md 2026-12-13 and 2026-12-15): --sticker-bonus per joker that gets its
+    first Gold sticker, paid on the winning move only. 0 without the sticker input."""
+    return getattr(args, "sticker_bonus", 0.0) * (cur.get("stickers_new", 0) - prev.get("stickers_new", 0))
+
+
 def step_discount(prev, cur, args):
     """(gamma, lambda) for the step from prev to cur. Per action (--gamma, --lam) by default, as every
     run before v3. With --gamma-blind set (model v3, docs/hypotheses.md 2026-11-05 ~21:19 CST), the

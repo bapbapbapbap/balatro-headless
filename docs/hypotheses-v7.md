@@ -876,3 +876,38 @@ already recorded. Differences are paired by seed, with 95% intervals.
 - Neither holds: the cause is in what they share (the win signal's noise over 96 games a round, the learning rate), and
   that is tested before any new reward.
 Thirty-five rounds are too few to show that training helps. This only asks what stops it from hurting.
+
+## Added 2026-12-15, after chud's 21:17 CST message: seeing which jokers still need a Gold sticker, and a reward for the first one (phase 2's input and reward), registered before its code
+
+Phase 2 is chud's design (2026-12-13): a reward for the first Gold win holding each joker, on top of winning, with no
+joker forced on the policy. chud, 20:50 on 12-15: the weights should get what a human player gets, and a human can see
+Completionist++ and aim for it. The mechanics below are Claude's, reviewed by chud. This section registers the parts
+and their checks. The training run that uses them gets its own section, after v7xs-noent and v7xs-winonly are scored.
+
+**The input.** One more number per token: 1 on a joker that has no Gold sticker yet, 0 on everything else. It goes on
+the jokers a player can see: held, in the shop, and in an open pack. A face-down joker carries 0, since the player
+can't tell which one it is. It's appended after encoding 4's 32 features instead of changing them, so saved routes, their
+hashes and every earlier checkpoint stay as they are. A player has the same fact from the sticker on the card and from
+the collection screen.
+
+**Where the record comes from.**
+- Playing a save: the game's own record (`joker_usage`) at the start of each run.
+- Practice: each game draws its own record from its seed, so a retry or a replay gets the same one. It starts from a
+  save's stickers (`cplus2`: 30) and adds jokers picked at random until a total drawn evenly from 30 to 149. With one
+  fixed record the policy could learn the names of 120 jokers and never read the number. With a new one each game, the
+  number is the only thing that says which jokers pay.
+
+**The reward.** `--sticker-bonus` for each joker that gets its first Gold sticker when the game is won at Gold Stake:
+the distinct jokers held at that moment that the record lacks. It's paid on the winning move and nowhere else, so a lost
+run pays nothing for what it held. No shaping to start with. The size is set in the run's registration.
+
+**Starting from add7.** The new input's weights start at zero, so the model plays exactly as the checkpoint until it is
+trained on it.
+
+**Checks, before any run uses it** (`tests/sticker_input_check.py`, with the game):
+1. With the input on, every other number the policy sees is unchanged, and the new one is right for each visible joker.
+2. Warm-started from a v7 checkpoint, the model gives the same move scores and values on real positions.
+3. The jokers the reward counts at a Gold win are the ones the game's own profile adds, on saved Gold wins played in
+   save mode.
+4. The same seed always draws the same record, and the draws cover the range.
+5. A PPO update moves the new weights.
