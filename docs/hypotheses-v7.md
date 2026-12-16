@@ -911,3 +911,59 @@ trained on it.
    save mode.
 4. The same seed always draws the same record, and the draws cover the range.
 5. A PPO update moves the new weights.
+
+## Results 2026-12-16: v7xs-noent and v7xs-winonly (E1-E4), written after chud's 09:26 CST message
+
+At temperature 0 on the same 1,000 White seeds, 35 rounds on fresh data cost no measurable wins and gained none.
+Table: `v7_entropy/report.txt`; differences are paired by seed, in points, with 95% intervals.
+
+| Weights | Wins | Minus the start | Minus add7 | Games with an unlock |
+|---|---|---|---|---|
+| add7 | 822 | | | 11 |
+| start (v7xs-unlock's `ckpt_00020.pt`) | 805 | | -1.7 [-4.1, +0.7] | 10 |
+| v7xs-fresh | 804 | -0.1 [-2.8, +2.6] | -1.8 [-4.4, +0.8] | 18 |
+| v7xs-noent | 789 | -1.6 [-4.3, +1.1] | -3.3 [-6.1, -0.5] | 18 |
+| v7xs-winonly | 808 | +0.3 [-2.2, +2.8] | -1.4 [-3.8, +1.0] | 6 |
+
+- **E1 miss:** table entropy 1.03 over rounds 51-55, needed below 1.00. Only two of those rounds ran in the 2 hours.
+- **E2 miss:** v7xs-noent minus v7xs-fresh is -1.5 [-4.2, +1.2], predicted at least +3.
+- **E3 hit:** the interval against its start reaches above 0.
+- **E4 miss:** v7xs-winonly gained +0.4 [-2.4, +3.2] over v7xs-fresh, more than v7xs-noent's -1.5.
+
+**The premise was wrong.** The section that registered these runs starts from "v7xs-fresh still won less". That came
+from sampled training games and a 120-game eval. On 1,000 seeds v7xs-fresh equals its start, so there was no loss for
+either suspect to explain. The registered rule ("what it decides") assumed a loss, and none of its three cases fits:
+every arm holds its start's wins.
+
+**Not registered:**
+- v7xs-unlock's last weights are 4.0 points below that start [-6.9, -1.1] and 3.9 below v7xs-fresh [-6.8, -1.0]. They
+  had 149 rounds past the start, mostly on stale data, against 35. A slow loss on fresh data isn't ruled out.
+- The unlock reward seems to work: 18 test games with an unlock in each arm that had it, 6 in the one that didn't
+  (paired p 0.008 and 0.004). Mostly Satellite. Against add7's 11 it isn't significant (p 0.12 each), and no joker was
+  new. Found after looking, on small counts.
+
+**Limits.** A worker failed in v7xs-noent's round 28 and the restart dealt new games, so it shares v7xs-fresh's training
+seeds only in rounds 21-27. v7xs-winonly shares them through its last round. The test seeds are the same for all.
+
+## Added 2026-12-16, after chud's 09:36 CST message: the Immolate dead end counts as a loss, and a one-off Lua error doesn't cost a round; committed before the code
+
+Claude's, reviewed by chud.
+
+**The dead end is the game's own.** All five known no-legal-move games, replayed to the card: Immolate, used or picked
+with a Tarot or Spectral Pack open and five cards in hand, left no hand. `can_skip_booster` (button_callbacks.lua) offers
+Skip in those packs only while the hand holds a card or its limit is 0. With no pick that works without a target, and
+nothing left to sell, a player can only give the run up. 97PV2WH7's hand size of 7 is explained: it was 5 at the
+Immolate, and selling Stuntman raised it later.
+
+**Change 1: that state ends the run as a loss** (`dead_end` in its progress), in training, evals and saves. Exactly: a
+Tarot or Spectral Pack is open with a card in it, the hand is empty, its limit is above 0, and no move is offered. Until now
+a training game was dropped, so the policy never paid for it, and an eval game stopped with an error. Any other state
+with no move is still kept as a fault (`stuck.jsonl`).
+
+**Change 2: a worker that gets a Lua error builds the game anew and plays its part of the round once more, same games,
+same sampling.** In v7xs-noent's round 28 a worker failed on the game's global `G` being nil in `build_power_fresh`,
+while checking a won game, in one of about 26,000 games in the four v7 PPO runs; the whole round was dealt again with
+new seeds. A fault in the code fails the second time too and goes up as before. The trainer alerts on each such retry.
+
+**Checks:** the five routes end as losses on the game; a state with no move that isn't this one is still a fault; an error
+that happens once gives the round it would have given; one that repeats still fails the round.
