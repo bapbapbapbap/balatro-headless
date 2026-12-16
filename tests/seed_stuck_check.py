@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
 from common import F, rand_seed  # noqa: E402
 from rewards import REWARDS  # noqa: E402
-from rollout import NoLegalMove, play_games, round_rng  # noqa: E402
+from rollout import NoLegalMove, play_games, play_round, round_rng  # noqa: E402
 
 fails = []
 
@@ -88,5 +88,41 @@ eps = run(["AAAAAAAA", "SAAAAAAA", "BAAAAAAA"], "train")
 check("with stuck_ends the round goes on past the stuck game", [bool(e["stuck"]) for e in eps] == [False, True, False])
 check("the stuck game keeps its moves and isn't a finished game", len(eps[1]["stuck"]["acts"]) == 4 and eps[1]["capped"])
 check("the other games are whole", [e["n"] for e in eps] == [6, 4, 6] and not eps[0]["capped"])
+
+
+# A Lua error (docs/hypotheses-v7.md 2026-12-16): once = the same round as without it; again = the round fails.
+class LuaError(Exception):
+    """Stands in for lupa's, which rollout.py knows by its class name."""
+
+
+class FaultySim(FakeSim):
+    def __init__(self, faults):
+        self.faults = faults            # shared by the sims made after it: how many errors are still to come
+        self.total = 0
+
+    def step(self, a):
+        self.total += 1
+        if self.total == 9 and self.faults[0]:
+            self.faults[0] -= 1
+            raise LuaError("attempt to index global 'G' (a nil value)")
+        return super().step(a)
+
+
+def part(faults):
+    left = [faults]
+    make = lambda: FaultySim(left)
+    eps, _ = play_round(make(), make, Even(), REWARDS["win"], a, 2, ({}, [None] * 8, "train", 5, 0), set())
+    return eps
+
+
+clean, once = part(0), part(1)
+check("one Lua error: the same games and moves as without it", [(e["seed"], e["acts"]) for e in clean] == [(e["seed"], e["acts"]) for e in once])
+check("the retry is reported once, with the error", [bool(e.get("fault")) for e in once] == [True] + [False] * 7
+      and "global 'G'" in once[0]["fault"] and not any(e.get("fault") for e in clean))
+try:
+    part(2)
+    check("a Lua error that comes back fails the round", False)
+except LuaError:
+    check("a Lua error that comes back fails the round", True)
 print("ALL PASS" if not fails else f"{len(fails)} FAILED")
 sys.exit(bool(fails))

@@ -59,6 +59,8 @@ CHECKS = {
                    ["tools/check_moves.py", "--src", "{src}"], "", "PASS"),
     "seed-stuck": ("a restart never deals old games again; a game with no legal move is kept, not fatal",
                    ["tests/seed_stuck_check.py"], "", "ALL PASS"),
+    "dead-end": ("Immolate on a five-card hand with a pack open ends the run as a loss; no other state does",
+                 ["tests/dead_end_check.py", "{src}"], "", "ALL PASS"),
     "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",
                        ["tests/unlock_profile_check.py", "{src}", "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
     "sticker-input": ("the Gold sticker input and reward: other inputs unchanged, same play before training, counts the game's",

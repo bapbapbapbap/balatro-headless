@@ -332,6 +332,16 @@ end
 
 -- The game's state when legal_actions() came back empty: what each move's own check reads, so the record alone
 -- shows which of them said no. Reads only.
+-- The game's own dead end (docs/hypotheses-v7.md 2026-12-16): a Tarot or Spectral Pack open with a card in it, an
+-- empty hand (Immolate on a five-card hand) and so no Skip (can_skip_booster), and no other move. A player can only
+-- give the run up. Any other state without a move is a fault of the harness (stuck_report).
+function H.dead_end()
+  return (G.STATE == S.TAROT_PACK or G.STATE == S.SPECTRAL_PACK)
+    and G.pack_cards and G.pack_cards.cards and G.pack_cards.cards[1] ~= nil
+    and G.hand and not G.hand.cards[1] and G.hand.config.card_limit > 0
+    and not H.is_terminal() and #H.legal_actions() == 0 or false
+end
+
 function H.stuck_report()
   local GG, r = G.GAME, {}
   r.state, r.state_complete = H.state_name(), G.STATE_COMPLETE and true or false

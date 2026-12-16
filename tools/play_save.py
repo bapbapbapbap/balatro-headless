@@ -9,8 +9,8 @@ frozen and plays at the eval temperature (0 = its most likely move), each run as
 the game would let a player pick on it (ties by deck key). No challenges.
 
 Seeds are random as the game deals them: a fixed stream from the save's file name and the run's number. No seed
-is chosen, skipped or replayed by its outcome. A run that hits the step cap or the harness's zero-legal-actions
-state is kept as an abandoned run, with its moves so far (a player can always start a new run).
+is chosen, skipped or replayed by its outcome. A run that hits the step cap, the game's own dead end (Immolate
+with a pack open, env.lua H.dead_end) or the harness's zero-legal-actions state is kept as an abandoned run, with its moves so far (a player can always start a new run).
 
 After each run the player goes to the main menu (unless --no-menu), where the game checks its career unlocks
 (Game:main_menu); the run's record says so (menu_after), and every replay makes the same visit.
@@ -135,7 +135,8 @@ def main():
         r = {"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "challenge": None,
              "actions": args.actions, "enc": args.enc, "acts": ep["acts"], "desc": ep["desc"], "final": ep["final"],
              "n": ep["n"], "progress": ep["progress"], "mode": "save", "run": len(played) + 1,
-             "abandoned": ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
+             "abandoned": "dead end" if ep["progress"].get("dead_end") else
+                          ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
              "menu_after": not a.no_menu, "endless": a.endless, "continue": sim.env.continue_next,

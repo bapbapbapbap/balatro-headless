@@ -63,7 +63,8 @@ def worker_main(wid, args, in_q, out_q):
     torch.set_num_threads(1)
     try:
         from sim import Sim, sim_kwargs
-        sim = Sim(args.src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
+        make_sim = lambda: Sim(args.src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
+        sim = make_sim()
     except Exception:
         out_q.put(("error", wid, traceback.format_exc()))
         return
@@ -78,11 +79,34 @@ def worker_main(wid, args, in_q, out_q):
         if msg is None:
             return
         ticket = msg[5]
-        rng = round_rng(args, wid, msg[3], msg[4])
         try:
-            out_q.put(("done", wid, play_games(sim, model, reward_fn, rng, args, wid, msg[:5], crash_at), ticket))
+            eps, sim = play_round(sim, make_sim, model, reward_fn, args, wid, msg[:5], crash_at)
+            out_q.put(("done", wid, eps, ticket))
         except Exception:
             out_q.put(("error", wid, traceback.format_exc(), ticket))
+
+
+def is_lua_error(e):
+    return any(c.__name__ == "LuaError" for c in type(e).__mro__)     # by name: this file doesn't load lupa
+
+
+def play_round(sim, make_sim, model, reward_fn, args, wid, msg, crash_at):
+    """A worker's part of a round. On a Lua error it builds the game anew and plays the part once more: the same
+    games with the same sampling, since both generators start from the round. A fault in the code fails again and
+    goes up; a one-off doesn't cost the round (docs/hypotheses-v7.md 2026-12-16). Returns (episodes, the sim to go
+    on with); after a retry the first episode carries the error under "fault", for the trainer's alert."""
+    play = lambda s: play_games(s, model, reward_fn, round_rng(args, wid, msg[3], msg[4]), args, wid, msg, crash_at)
+    try:
+        return play(sim), sim
+    except Exception as e:
+        if not is_lua_error(e):
+            raise
+        fault = traceback.format_exc()
+    sim = make_sim()
+    eps = play(sim)
+    if eps:
+        eps[0]["fault"] = fault
+    return eps, sim
 
 
 def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
