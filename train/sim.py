@@ -256,6 +256,8 @@ class Sim:
         (state, boss, legacy_won, ante, done, chips, target, final_boss, game_won,
          m_small, m_big, m_boss) = self.H.progress()
         p = dict(self._prog)
+        if not done and state in ("TAROT_PACK", "SPECTRAL_PACK") and self.H.dead_end():
+            done = p["dead_end"] = True       # Immolate with a pack open: the run can only be given up, so it's a loss
         marks = {"Small": m_small, "Big": m_big, "Boss": m_boss}
         newly = [k for k, v in marks.items() if v == "Defeated" and self._marks.get(k) != "Defeated"]
         self._marks = marks

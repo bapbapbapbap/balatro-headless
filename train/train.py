@@ -98,6 +98,7 @@ def summarize(episodes):
                                              e["desc"][(e.get("curriculum") or {}).get("start_step", 0):])
                                          for e in episodes])),
             "capped": sum(e["capped"] for e in episodes),
+            "dead_ends": sum(bool(e["progress"].get("dead_end")) for e in episodes),
             "final_ante": dict(sorted(antes.items())),
             # phase 2: first Gold stickers earned, and wins that earned at least one
             **({"stickers_new": sum(e["progress"]["stickers_new"] for e in episodes),
@@ -526,7 +527,13 @@ def main():
     def keep_stuck(it, mode, eps):
         """Games the harness offered no move in (rollout.py): each is written to stuck.jsonl with its route and the
         game's state. A training game is dropped, since its ending isn't the game's; an eval game stays, as not won.
+        Also alerts on a worker's retry after a Lua error (rollout.play_round).
         Returns the games to go on with. Stops the run if a quarter of a round is stuck: that isn't the rare fault."""
+        for e in eps:
+            fault = e.pop("fault", None)
+            if fault:
+                alert(f"a worker got a Lua error in round {it} ({mode}) and played its games again, whole this time: "
+                      + fault[-1200:])
         bad = [e for e in eps if e.get("stuck")]
         if not bad:
             return eps
