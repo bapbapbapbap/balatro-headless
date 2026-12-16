@@ -788,3 +788,56 @@ no longer offered counts as a failure, so the rate is a lower bound on what a po
 reward for its first one, with the late shops as the place it can pay at once. N1 misses: stickers have to come from
 building differently early, and that is a larger change. The swaps use each seed's own future only to check a choice,
 not to make it. No swapped route goes into `wins/` or counts for a save.
+
+## Results 2026-12-15: v7xs-fresh (G1-G2) and the no-legal-move probe, written after chud's 20:41 CST message
+
+**v7xs-fresh** (35 rounds from v7xs-unlock's round 20, `--overlap 0`, stopped at 2 h):
+- **G1 hit:** 100% of the planned minibatches over rounds 35-50, against 5% for v7xs-unlock over the same rounds.
+  **G2 hit:** no update was rejected. Stale data was the cause of the cut-short updates on the game too.
+- **Wins, reported but not registered to decide anything:** rounds 21-55, 2,315 of 3,360 (68.9%) against v7xs-unlock's
+  2,484 of 3,360 (73.9%). At the round 40 eval (120 games, temperature 0) 76 won against 86. Games with an unlock: 56
+  against 61. So whole updates took the policy down faster, not up.
+- **Suspect (Claude's, untested):** the entropy bonus, 0.01 on table moves, v6g's setting, on a policy that started
+  from imitation. Table entropy rose from 0.99 to 1.26 in 35 rounds (v7xs-unlock: 0.96 to 1.06). Rival: the unlock
+  reward and its shaping.
+
+**The probe** (`tools/stuck_probe.py`): all five known cases stick again, also with nothing stripped, and no move
+appears in 3,000 more frames. Each has a Tarot or Spectral Pack open, one pick left, an empty hand, and only eternal
+jokers. Each stretch starts with one card used or picked without a target right after the pack opens. Likely Immolate
+(destroys 5 cards) on a 5-card hand; players report the same dead end in the real game. The card itself isn't
+confirmed yet. If it is Immolate, these are the game's own dead ends and should count as losses.
+
+## Results 2026-12-15: the jokers passed up in the ante 8 shops (N1-N3), written after chud's 20:50 CST message
+
+A random sample of 315 of the 1,488 wins (the first 315 of the fixed random order; stopped for time, not for the
+result). Every plain replay won with the recorded jokers. `tools/late_shops.py`, `analysis/late_shops_report.py`,
+`analysis/results/late_shops/`. The tool copies the game at the last shop instead of replaying it for each swap; on 8
+wins the copies gave the same result as whole replays for 15 of 15 swaps.
+
+| | Result | Predicted |
+|---|---|---|
+| N1 wins that passed up a takeable joker at ante 8 | 310/315 = 98.4% [96.3, 99.3] | at least 80%: **hit** |
+| N2 last-shop swaps that still win holding the joker | 75/446 = 16.8% [13.6, 20.6] | at least 50%: **miss** |
+| N2 into a free slot | 4/4 | at least 85%: too few to say |
+| N3 of the 25 jokers in none of the 1,488 wins, takeable in some win | 22 | at least 18: **hit** |
+
+- **The offers are there:** 12.3 takeable jokers passed up a win on average. The 22 include Ceremonial Dagger (14 wins)
+  and Troubadour (19), the two that no source, AnteZero included, has a Gold win with. The other three are legendaries.
+- **The swap isn't free.** There was almost never a free slot at the last shop, so a joker had to go, and one picked at
+  random usually cost the win.
+
+**Not registered:**
+- With the best of the possible sales, picked by its result (hindsight), 170 of 446 (38.1%) jokers on display could
+  have been held at the win, in 109 of 315 wins (34.6%).
+- It matters which joker goes. Share of sales that still won: Mr. Bones 52%, Burglar 36%, Card Sharp 26%, Green Joker
+  10%, Constellation 1%, Blueprint 0 of 48, Stuntman 0 of 37. Selling the leftmost or the rightmost does no better than
+  random (17%, 19%).
+- With that hindsight swap, going from `cplus2`'s 30 stickers to 90 takes about 128 Gold wins instead of about 300
+  (resampled from these wins, all decks, so a guide).
+
+**Limits.** The moves after the swap are the recorded ones, so the bot never adapts to its new lineup: these rates are
+a lower bound on what a policy that plays on would get. v7's older weights, everything unlocked.
+
+**Read** (Claude's): the registered rule asked for both N1 and N2, so the late shops alone aren't shown to be enough.
+What's missing is judgment about which joker the build can spare, and starting early enough to have one to spare. That
+is what a policy that sees which jokers still need a sticker, and is paid for the first one, would have to learn.
