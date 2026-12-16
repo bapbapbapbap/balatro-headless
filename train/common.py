@@ -10,7 +10,7 @@ import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from model import F, ZERO_BY_WIDTH  # noqa: E402
+from model import F, ZERO_BY_WIDTH  # noqa: E402,F401
 
 
 SEED_CHARS = "123456789ABCDEFGHIJKLMNPQRSTUVWXYZ"
@@ -44,7 +44,7 @@ def collate(obs, device="cpu"):
     W = obs[0]["act"].shape[1]
     kind = np.zeros((B, T), np.int64)
     vocab = np.zeros((B, T), np.int64)
-    feat = np.zeros((B, T, F), np.float32)
+    feat = np.zeros((B, T, obs[0]["feat"].shape[1]), np.float32)     # encode.lua's F, + 1 with the sticker input
     tmask = np.zeros((B, T), bool)
     act = np.full((B, A, W), -1, np.int64)
     for f in ZERO_BY_WIDTH[W]:

@@ -143,6 +143,14 @@ def build_parser():
                     "in save mode (docs/hypotheses-v7.md 2026-12-14 16:53)")
     ap.add_argument("--unlock-bonus", type=float, default=0.0, help="reward per joker of the profile's locked set unlocked")
     ap.add_argument("--unlock-shaping", type=float, default=0.0, help="weight of the unlock potential's shaping")
+    ap.add_argument("--sticker-input", action="store_true",
+                    help="phase 2: one more number per token, 1 on a visible joker with no Gold sticker yet "
+                         "(docs/hypotheses-v7.md 2026-12-15, after chud's 21:17 message)")
+    ap.add_argument("--sticker-profile", default=None,
+                    help="phase 2 practice: a save's profile JSON; each game draws its sticker record from its seed, from "
+                         "that save's count up. Unset = the game's own record (a save)")
+    ap.add_argument("--sticker-bonus", type=float, default=0.0,
+                    help="phase 2: reward per joker that gets its first Gold sticker at a Gold win; needs --sticker-input")
     ap.add_argument("--growth", default=None,
                     help="phi_build's per-round growth table for scaling jokers, a name in harness/growth/ (e.g. "
                          "az-gold-a, docs/hypotheses-v6.md 2026-12-01 18:38); default: build_phi.lua's GROWTH")

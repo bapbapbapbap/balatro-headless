@@ -3,6 +3,7 @@ for rewards. One Sim = one Lua runtime (create it inside the process that uses i
 import hashlib
 import json
 import os
+import random
 import sys
 
 import numpy as np
@@ -14,6 +15,21 @@ from env import BalatroEnv  # noqa: E402
 
 F = 32
 ACT_WIDTH = {1: 9, 2: 18, 3: 18, 4: 18}     # action row width per encoding version (encode.lua)
+
+JOKER_KINDS = (8, 10, 13)                    # token kinds that can show a joker: held, shop, pack (encode.lua KIND)
+GOLD = 8
+
+
+def sticker_draw(seed, start, jokers):
+    """A practice game's record of which jokers already have a Gold sticker, from the game's seed alone: `start` plus
+    jokers picked at random, to a total drawn evenly from len(start) to one short of all (docs/hypotheses-v7.md
+    2026-12-15, after chud's 21:17 message)."""
+    rng = random.Random(f"stickers-{seed}")
+    start = set(start) & set(jokers)
+    rest = sorted(set(jokers) - start)
+    total = rng.randint(min(len(start), len(jokers) - 1), len(jokers) - 1)
+    return start | set(rng.sample(rest, total - len(start)))
+
 
 PROGRESS = r"""
 local H = ...
@@ -77,12 +93,15 @@ def sim_kwargs(cfg):
     """The Sim options a run's settings (train.py args or a checkpoint's config) call for (model v4)."""
     return {"build_phi": bool(getattr(cfg, "build_shaping", 0)), "offer_values": bool(getattr(cfg, "offer_values", False)),
             "play_values": bool(getattr(cfg, "play_values", False)), "growth": getattr(cfg, "growth", None) or None,
-            "unlock_profile": getattr(cfg, "unlock_profile", None) or None}
+            "unlock_profile": getattr(cfg, "unlock_profile", None) or None,
+            "sticker_input": bool(getattr(cfg, "sticker_input", False)),
+            "sticker_profile": getattr(cfg, "sticker_profile", None) or None}
 
 
 class Sim:
     def __init__(self, src, mods=None, fast=True, mode="subsets", enc=1, save_mode=False, count_progress=False,
-                 build_phi=False, offer_values=False, play_values=False, growth=None, unlock_profile=None):
+                 build_phi=False, offer_values=False, play_values=False, growth=None, unlock_profile=None,
+                 sticker_input=False, sticker_profile=None):
         """mode: "subsets" (v1), "ordered" (v2: lead card, Death direction, boss reroll), or
         "ordered-capped" (ordered, plus env.lua's cap on consecutive joker drags).
         enc: encoding version, 1 (v1) or 2 (v2: fixed joker slots, hand table, scoring cards).
@@ -95,7 +114,11 @@ class Sim:
         scaling jokers by; None = build_phi.lua's GROWTH (every run before 2026-12-01).
         unlock_profile: a save's profile (tools/save_profile.py JSON). Every game starts from its unlock state, in save
         mode so the game's unlock checks fire, and progress carries `unlocked` (jokers of that profile's locked set
-        unlocked this game) and `phi_unlock`, the stage 2 potential (docs/hypotheses-v7.md 2026-12-14 16:53)."""
+        unlocked this game) and `phi_unlock`, the stage 2 potential (docs/hypotheses-v7.md 2026-12-14 16:53).
+        sticker_input: every token gets a 33rd feature, 1 on a visible joker with no Gold sticker yet (held, shop, pack),
+        and progress carries `stickers_new`, the jokers that get their first one at this win. The record they're read
+        against is the game's own profile in save mode; with sticker_profile (a save's profile JSON) each game draws one
+        from its seed instead (sticker_draw). docs/hypotheses-v7.md 2026-12-15, after chud's 21:17 message."""
         lua_mode = "ordered" if mode == "ordered-capped" else mode
         save_mode = save_mode or bool(unlock_profile)
         self.env = BalatroEnv(src, mods=mods, fast=fast, mode=lua_mode, save_mode=save_mode,
@@ -129,8 +152,23 @@ class Sim:
             self.env.set_locked(k for keys in locked.values() for k in keys)
             self.unlock_set = sorted(locked.get("Joker", []))
 
+        self.sticker_input, self.sticker_start = bool(sticker_input), None
+        assert self.sticker_input or not sticker_profile, "a sticker profile is only read by the sticker input"
+        if self.sticker_input:
+            self._joker_ids = np.array([v.startswith("j_") for v in self.vocab])
+            self._jokers = [v for v in self.vocab if v.startswith("j_")]
+            if sticker_profile:
+                with open(sticker_profile) as f:
+                    self.sticker_start = json.load(f)["jokers_gold"]
+
+    def set_stickers(self, gold):
+        """The jokers that already have a Gold sticker, for this game."""
+        self.gold = set(gold)
+        self._needs = np.array([j and v not in self.gold for v, j in zip(self.vocab, self._joker_ids)], dtype=np.float16)
+
     def reset(self, seed, back, stake, challenge=None):
         self.env.reset(seed, back, stake, challenge)
+        self.stake = stake
         self.steps = 0
         self._prog = {"blinds_beaten": 0, "bosses_beaten": 0, "won": False, "ante": 1, "phi": 0.0,
                       "final_boss": False, "near_win": False, "blinds_passed": 0}
@@ -146,6 +184,10 @@ class Sim:
         self.route, self.desc = [], []      # every action taken, as encoded index and as text
         if self.unlock_set is not None:
             self._prog.update(self._unlock_terms(False))
+        if self.sticker_input:
+            self.set_stickers(sticker_draw(seed, self.sticker_start, self._jokers) if self.sticker_start is not None else
+                              (j for j, s in self.env.progress_record()["jokers"].items() if s >= GOLD))
+            self._prog.update(stickers_new=0, sticker_keys=[], stickers_had=len(self.gold))
         return self.observe()
 
     def _unlock_terms(self, done):
@@ -190,6 +232,10 @@ class Sim:
 
     def observe(self):
         o = parse(self.H.encode(), self.act_width)
+        if self.sticker_input:
+            # a face-down joker has vocabulary id 0 (<none>), so it shows 0 here too
+            need = np.where(np.isin(o["kind"], JOKER_KINDS), self._needs[o["vocab"]], np.float16(0))
+            o["feat"] = np.concatenate([o["feat"], need.reshape(-1, 1).astype(np.float16)], 1)
         if self.offer_values:
             v = np.array(self.H.offer_values().split(), dtype=np.int16).reshape(-1, 1)
             assert len(v) == len(o["act"]), (len(v), len(o["act"]))
@@ -221,6 +267,10 @@ class Sim:
         p["bosses_beaten"] += 1 if "Boss" in newly else 0
         won = bool(game_won)
         if won:
+            if self.sticker_input and not p["won"] and self.stake == GOLD:
+                # the jokers held as the game ran win_game, which is when it credits them (set_joker_win)
+                p["sticker_keys"] = sorted(set(self.env.jokers_held()) - self.gold)
+                p["stickers_new"] = len(p["sticker_keys"])
             p["won"] = True
         if self.compare:
             # the counters as they were before 2026-11-03 (corrected win test), for tests/outcome_check.py

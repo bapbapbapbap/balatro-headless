@@ -20,7 +20,7 @@ from explore import explore_sample  # noqa: E402
 from model import EXPERT_HANDS, make_model, phase_member  # noqa: E402
 from pins import (apply_pin, count_pin_move, early_pin, moe_min_plays, moe_pin_rate,  # noqa: E402
                   new_pin_stats, pin_vocab_id)
-from rewards import REWARDS, build_shaping, shaping, step_discount, unlock_terms  # noqa: E402
+from rewards import REWARDS, build_shaping, shaping, step_discount, sticker_terms, unlock_terms  # noqa: E402
 
 
 # ---------------- workers ----------------
@@ -222,7 +222,8 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                     done, reached = True, True        # early-game model: its run ends here (see --stop-ante)
                 g_t, l_t = step_discount(prev, cur, args)
                 r = reward_fn(prev, cur) + args.shaping * shaping(prev, cur, g_t) \
-                    + getattr(args, "build_shaping", 0) * build_shaping(prev, cur, g_t) + unlock_terms(prev, cur, g_t, args)
+                    + getattr(args, "build_shaping", 0) * build_shaping(prev, cur, g_t) + unlock_terms(prev, cur, g_t, args) \
+                    + sticker_terms(prev, cur, args)
                 steps.append((o, a, logp, float(v[0]), r, reward_fn(prev, cur)))
                 disc.append((g_t, l_t, int(o["act"][a][0]) in (PLAY, DISCARD)))   # 3rd: a hand (v4b's hand clock)
                 if pst is not None:
@@ -312,7 +313,7 @@ def replay_games(sim, reward_fn, args, routes):
             g_t = step_discount(prev, cur, args)[0]
             steps.append((o, a, reward_fn(prev, cur) + args.shaping * shaping(prev, cur, g_t)
                           + getattr(args, "build_shaping", 0) * build_shaping(prev, cur, g_t)
-                          + unlock_terms(prev, cur, g_t, args)))
+                          + unlock_terms(prev, cur, g_t, args) + sticker_terms(prev, cur, args)))
             gam.append(g_t)
             if not done:
                 o = sim.observe()
