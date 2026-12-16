@@ -19,6 +19,9 @@ Stops when every deck has a Gold win (Completionist+), when every unlocked deck 
 locked, after --runs runs this launch, or when a run doesn't replay. A relaunch replays the file first, so the
 profile is rebuilt exactly, then continues.
 
+With --unlock-plan (docs/hypotheses-v7.md, 2026-12-16 12:03 section) the next run is at White instead, on the deck of
+the plan's first step that still has a locked joker, and play stops when no step has one.
+
 usage: python3 tools/play_save.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt \\
                                   --save saves/save1.jsonl [--runs 5000] [--temp 0]
 """
@@ -32,7 +35,8 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
 sys.path.insert(0, os.path.join(ROOT, "harness"))
-GOLD = 8
+import saves  # noqa: E402
+from saves import GOLD  # noqa: E402
 
 
 def load(a):
@@ -58,8 +62,24 @@ def load(a):
     return args, sim, model, ck.get("iteration", 0)
 
 
-def next_run(sim):
+def parse_plan(text):
+    """"b_checkered:j_arrowhead+j_bloodstone,b_yellow:j_satellite" -> [(deck, [joker keys])], in order."""
+    return [(d, js.split("+")) for d, js in (step.split(":") for step in text.split(","))] if text else []
+
+
+def next_run(sim, plan=()):
     """(deck, stake) for the next run, or None with the reason to stop."""
+    if plan:
+        unknown = {j for _, js in plan for j in js} - set(sim.env.joker_keys())
+        if unknown:
+            raise SystemExit(f"--unlock-plan: no such joker: {', '.join(sorted(unknown))}")
+        locked = saves.locked_jokers(sim)
+        for deck, jokers in plan:
+            if locked & set(jokers):
+                if deck not in sim.env.save_options()["decks"]:
+                    raise SystemExit(f"--unlock-plan: {deck} isn't unlocked on this save")
+                return (deck, 1), None
+        return None, "every joker of the unlock plan is unlocked"
     opts, rec = sim.env.save_options(), sim.env.progress_record()
     all_decks = sim.env.deck_keys()
     gold = {d for d in all_decks if rec["decks"].get(d, 0) >= GOLD}
@@ -74,14 +94,10 @@ def next_run(sim):
 
 
 def summary(sim, played):
-    rec = sim.env.progress_record()
-    decks, jokers = sim.env.deck_keys(), sim.env.joker_keys()
-    gd = sum(rec["decks"].get(d, 0) >= GOLD for d in decks)
-    gj = sum(rec["jokers"].get(j, 0) >= GOLD for j in jokers)
-    at_gold = sum(r["stake"] == GOLD for r in played)
-    return (f"{len(played)} runs ({sum(r['progress']['won'] for r in played)} won, {at_gold} at Gold, "
-            f"{sum(bool(r.get('abandoned')) for r in played)} abandoned); game's record: Gold on {gd}/{len(decks)} "
-            f"decks, {gj}/{len(jokers)} jokers")
+    rec, t = saves.record(sim), saves.totals(played)
+    return (f"{t['runs']} runs in {t['hours']:.2f} h of play ({t['won']} won, "
+            f"{t['by_stake'].get(str(GOLD), {}).get('runs', 0)} at Gold, {sum(t['cut_short'].values())} abandoned); game's record: "
+            f"Gold on {len(rec['decks_gold'])}/{rec['decks']} decks, {len(rec['jokers_gold'])}/{rec['jokers']} jokers")
 
 
 def main():
@@ -90,11 +106,15 @@ def main():
     ap.add_argument("--weights", required=True, help="a trainer checkpoint (runs/<run>/best.pt) or released weights")
     ap.add_argument("--save", required=True, help="the save's run list (created, or continued if it exists)")
     ap.add_argument("--runs", type=int, default=5000, help="most runs to play this launch")
+    ap.add_argument("--last-run", type=int, default=0, help="stop after this run of the whole save, however many "
+                    "launches it takes (0 = no such limit)")
     ap.add_argument("--temp", type=float, default=0.0, help="eval temperature; 0 = the most likely move")
     ap.add_argument("--endless", action="store_true", help="after a win keep playing (the win screen's Endless "
                     "Mode) until the run is lost; the win and its stickers are credited first")
     ap.add_argument("--continue-run", type=int, default=0, help="run number (1-based, in the whole save) that makes "
                     "one save-and-continue at its first autosave (unlocks Throwback); 0 = never")
+    ap.add_argument("--unlock-plan", default="", help="deck:joker+joker,deck:joker ...: play at White on the first "
+                    "deck with a joker of its own still locked; stop when all are unlocked")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
                     "way); by default the player goes there after every run, where the game checks career unlocks")
     a = ap.parse_args()
@@ -104,32 +124,30 @@ def main():
     from common import rand_seed
     from rewards import REWARDS
     from train import play_games
+    plan = parse_plan(a.unlock_plan)
     args, sim, model, it = load(a)
     state = model.state_dict()
 
     played = []
     if os.path.exists(a.save):
-        played = [json.loads(l) for l in open(a.save) if l.strip()]
-        for i, r in enumerate(played):                       # rebuild the profile exactly
-            sim.env.endless, sim.env.continue_next = bool(r.get("endless")), bool(r.get("continue"))
-            prog, n, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
-            if problems or n != r["n"] or final != r["final"]:
-                raise SystemExit(f"run {i + 1} of {a.save} doesn't replay ({problems[:1]}); not continuing")
-            if r.get("menu_after"):
-                sim.env.main_menu()
+        played = saves.read(a.save)
+        print(f"rebuilding the profile from {len(played)} runs ({time.strftime('%T')})", flush=True)
+        saves.replay(a.src, played, sim=sim, strict=True, say=lambda m: print(m, flush=True))
         print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
     name = os.path.basename(a.save)
     for _ in range(a.runs):
-        nxt, why = next_run(sim)
+        if a.last_run and len(played) >= a.last_run:
+            print(f"STOP: {len(played)} runs (--last-run)", flush=True)
+            break
+        nxt, why = next_run(sim, plan)
         if nxt is None:
             print(f"STOP: {why}", flush=True)
             break
         args.back, args.stake = nxt
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
-        sim.env.endless = a.endless
-        sim.env.continue_next = a.continue_run == len(played) + 1
-        t0 = time.time()
+        saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
+        locked, t0 = saves.locked_jokers(sim), time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
         assert (ep["back"], ep["stake"]) == nxt, f"played {ep['back']} stake {ep['stake']}, scheduled {nxt}"
         r = {"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "challenge": None,
@@ -141,14 +159,16 @@ def main():
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
              "menu_after": not a.no_menu, "endless": a.endless, "continue": sim.env.continue_next,
              "continued": sim.env.continued}
+        if r["menu_after"]:
+            sim.env.main_menu()
+        r["unlocked_jokers"] = sorted(locked - saves.locked_jokers(sim))      # in the run or at the menu after it
         with open(a.save, "a") as f:
             f.write(json.dumps(r) + "\n")
         played.append(r)
-        if r["menu_after"]:
-            sim.env.main_menu()
         out = "WON" if r["progress"]["won"] else (f"abandoned ({r['abandoned']})" if r["abandoned"] else "lost")
         print(f"run {r['run']}: {r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
-              f"({r['seconds']} s)", flush=True)
+              f"({r['seconds']} s)" + (f"; unlocked {', '.join(r['unlocked_jokers'])}" if r["unlocked_jokers"] else ""),
+              flush=True)
         if r["run"] % 25 == 0:
             print(f"  {summary(sim, played)}", flush=True)
     print(summary(sim, played), flush=True)

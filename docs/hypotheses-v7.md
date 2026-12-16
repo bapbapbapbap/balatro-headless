@@ -967,3 +967,33 @@ new seeds. A fault in the code fails the second time too and goes up as before. 
 
 **Checks:** the five routes end as losses on the game; a state with no move that isn't this one is still a fault; an error
 that happens once gives the round it would have given; one that repeats still fails the round.
+
+## Added 2026-12-16, after chud's 12:03 CST message: unlock-run, registered before its data
+
+Claude's, reviewed by chud. Form: `experiments/unlock-run.toml`.
+
+**Question.** Can v7xs-add7, frozen, unlock Throwback, Arrowhead, Bloodstone, Satellite and Glass Joker on cplus2's save at White Stake?
+
+**Why.** Fifteen jokers are still locked on that save, and Completionist++ needs all of them. What add7 unlocks by playing needs no training; what stays locked does. It doesn't make Completionist+ faster.
+
+**Steps**
+1. Copy cplus2's 626 runs to cplus2u, which goes on as the same save. `cplus2.jsonl` stays as it is, the proof of Completionist+.
+2. Play on from run 627, at temperature 0 and White. Run 627 makes one save-and-continue (Throwback), and every won run goes on in Endless Mode until it is lost. The deck follows the locks: Checkered until Arrowhead and Bloodstone are both unlocked (it starts with 26 Spades and 26 Hearts), then Yellow until Satellite is, then Blue until Glass Joker is. How to play is left to the policy. Seeds are a fixed stream from the file's name and the run's number, none chosen or skipped, and every run is recorded. It stops when those four are unlocked, or after 1,000 new runs.
+
+**Measured by** `{python} tools/measure_save.py --src {src} --save {work}/saves/cplus2u.jsonl --start 626 --cap 1000 --until j_arrowhead+j_bloodstone+j_satellite+j_glass --profile {work}/saves/cplus2u_profile.json`
+
+**Already seen, so not predictions**
+- add7's 1,000 test games at White on cplus2's locks, stopped at the win: Arrowhead 4 and Bloodstone 2 (200 Checkered games), Satellite 5 (3 of them in 200 Yellow games), Glass Joker 1.
+- Glass Joker in 5,000 test games (add7 and the four sets of v7_entropy) and 16,320 sampled training games: Blue 9 of 4,261, every other deck 4 or 5 of about 4,200. Blue's lead is too small to be sure of.
+- A pilot with Endless Mode, 96 games in the cloud on seeds of its own (`analysis/unlock_pilot.py`, `analysis/results/unlock_pilot/games.jsonl`): 87 won, and the won runs went on to ante 10 or 11 as a rule, 12 at most. Satellite unlocked in 4 of 31 Yellow, 2 of 25 Blue and 1 of 40 Checkered games: about 7 in 100, against 5 in 1,000 without Endless. Arrowhead and Bloodstone once each in the 40 Checkered games. Glass Joker never (at most 4 of its 5 Glass Cards). No stuck game, no step cap.
+
+**Predictions**
+- W1: Throwback is unlocked by run 627, the first new run: 95%. Decided by `unlocked_in.j_throwback <= 1`.
+- W2: Arrowhead, Bloodstone and Satellite are all unlocked within 250 new runs: 85%. Decided by `unlocked_in.j_arrowhead <= 250` and `unlocked_in.j_bloodstone <= 250` and `unlocked_in.j_satellite <= 250`.
+- W3: Glass Joker is unlocked within the 1,000 new runs: 75%. Decided by `unlocked_in.j_glass <= 1000`.
+- W4: Golden Ticket stays locked: 65%. Decided by `unlocked_in.j_ticket never`.
+- W5: The whole save replays on a new profile, every run the same and selectable when played: 95%. Decided by `mismatches == 0` and `unselectable == 0`.
+
+**Limits**
+- One save, one stream of seeds: it shows what happened on this save, not a rate.
+- Astronomer and Stuntman could unlock too; neither is predicted. Planets discovered carry over between runs (cplus2 had 10 of 12), and the pilot's best hand was about 6 million of Stuntman's 100 million chips.

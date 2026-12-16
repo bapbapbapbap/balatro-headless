@@ -1,0 +1,70 @@
+# The save goes on at White for the unlocks add7 can reach: roadmap stage 2, the part that needs no training.
+# Run: python3 tools/experiment.py run unlock-run --work <work folder>
+
+question = "Can v7xs-add7, frozen, unlock Throwback, Arrowhead, Bloodstone, Satellite and Glass Joker on cplus2's save at White Stake?"
+why = """Fifteen jokers are still locked on that save, and Completionist++ needs all of them. What add7 unlocks by playing \
+needs no training; what stays locked does. It doesn't make Completionist+ faster."""
+by = "Claude's, reviewed by chud."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "add7's 1,000 test games at White on cplus2's locks, stopped at the win: Arrowhead 4 and Bloodstone 2 (200 Checkered games), Satellite 5 (3 of them in 200 Yellow games), Glass Joker 1.",
+  "Glass Joker in 5,000 test games (add7 and the four sets of v7_entropy) and 16,320 sampled training games: Blue 9 of 4,261, every other deck 4 or 5 of about 4,200. Blue's lead is too small to be sure of.",
+  "A pilot with Endless Mode, 96 games in the cloud on seeds of its own (`analysis/unlock_pilot.py`, `analysis/results/unlock_pilot/games.jsonl`): 87 won, and the won runs went on to ante 10 or 11 as a rule, 12 at most. Satellite unlocked in 4 of 31 Yellow, 2 of 25 Blue and 1 of 40 Checkered games: about 7 in 100, against 5 in 1,000 without Endless. Arrowhead and Bloodstone once each in the 40 Checkered games. Glass Joker never (at most 4 of its 5 Glass Cards). No stuck game, no step cap.",
+]
+limits = [
+  "One save, one stream of seeds: it shows what happened on this save, not a rate.",
+  "Astronomer and Stuntman could unlock too; neither is predicted. Planets discovered carry over between runs (cplus2 had 10 of 12), and the pilot's best hand was about 6 million of Stuntman's 100 million chips.",
+]
+checks = ["repo", "main-menu", "save-moves", "unlock-plan", "experiment"]
+
+[[step]]
+name = "copy"
+what = "Copy cplus2's 626 runs to cplus2u, which goes on as the same save. `cplus2.jsonl` stays as it is, the proof of Completionist+."
+cmd = ["cp", "{work}/saves/cplus2.jsonl", "{work}/saves/cplus2u.jsonl"]
+
+[[step]]
+name = "play"
+what = """Play on from run 627, at temperature 0 and White. Run 627 makes one save-and-continue (Throwback), and every won run goes on \
+in Endless Mode until it is lost. The deck follows the locks: Checkered until Arrowhead and Bloodstone are both unlocked \
+(it starts with 26 Spades and 26 Hearts), then Yellow until Satellite is, then Blue until Glass Joker is. How to play is \
+left to the policy. Seeds are a fixed stream from the file's name and the run's number, none chosen or skipped, and \
+every run is recorded. It stops when those four are unlocked, or after 1,000 new runs."""
+cmd = ["{python}", "tools/play_save.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--save", "{work}/saves/cplus2u.jsonl", "--continue-run", "627", "--endless", "--last-run", "1626",
+       "--unlock-plan", "b_checkered:j_arrowhead+j_bloodstone,b_yellow:j_satellite,b_blue:j_glass"]
+
+[measure]
+cmd = ["{python}", "tools/measure_save.py", "--src", "{src}", "--save", "{work}/saves/cplus2u.jsonl", "--start", "626",
+       "--cap", "1000", "--until", "j_arrowhead+j_bloodstone+j_satellite+j_glass",
+       "--profile", "{work}/saves/cplus2u_profile.json"]
+
+[[prediction]]
+id = "W1"
+says = "Throwback is unlocked by run 627, the first new run"
+when = [["unlocked_in.j_throwback", "<=", 1]]
+confidence = 0.95
+
+[[prediction]]
+id = "W2"
+says = "Arrowhead, Bloodstone and Satellite are all unlocked within 250 new runs"
+when = [["unlocked_in.j_arrowhead", "<=", 250], ["unlocked_in.j_bloodstone", "<=", 250], ["unlocked_in.j_satellite", "<=", 250]]
+confidence = 0.85
+
+[[prediction]]
+id = "W3"
+says = "Glass Joker is unlocked within the 1,000 new runs"
+when = [["unlocked_in.j_glass", "<=", 1000]]
+confidence = 0.75
+
+[[prediction]]
+id = "W4"
+says = "Golden Ticket stays locked"
+when = [["unlocked_in.j_ticket", "never"]]
+confidence = 0.65
+
+[[prediction]]
+id = "W5"
+says = "The whole save replays on a new profile, every run the same and selectable when played"
+when = [["mismatches", "==", 0], ["unselectable", "==", 0]]
+confidence = 0.95

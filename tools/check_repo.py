@@ -8,7 +8,8 @@ Checks:
 2. docs/runs/README.md lists every run page in docs/runs/.
 3. Every configs/<run>.toml loads, sets only train.py's own settings, names known pre-flight checks, and has a run
    page docs/runs/<run>.md.
-4. Every relative link in AGENTS.md, ARCHIVE.md, README.md, llms.txt and docs/ (the hypothesis record aside) points
+4. Every experiments/<name>.toml is a complete form, registered in the docs file it names (docs/experiments.md).
+5. Every relative link in AGENTS.md, ARCHIVE.md, README.md, llms.txt and docs/ (the hypothesis record aside) points
    at a file that exists, and so does every backticked repo path in AGENTS.md, README.md and llms.txt (skipped:
    <placeholders>, globs, and lines that say the file is at a tag or in ARCHIVE.md).
 Runs in every launch's pre-flight (check "repo"), so a map can't drift from the tree unnoticed.
@@ -22,6 +23,7 @@ import tomllib
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(REPO, "train"))
+sys.path.insert(0, os.path.join(REPO, "tools"))
 
 
 def slug(heading):
@@ -104,7 +106,24 @@ def check_configs(problems):
             problems.append(f"{rel(f)}: no run page docs/runs/{run}.md")
 
 
-PATHISH = re.compile(r"`((?:train|harness|tests|tools|analysis|docs|configs|naneinf|wins|weights)/[\w./-]+)`")
+def check_experiments(problems):
+    """Every form in experiments/ is complete (tools/experiment.py); one with a registration is in the file it names."""
+    import experiment
+    for f in sorted(glob.glob(os.path.join(REPO, "experiments", "*.toml"))):
+        try:
+            form = tomllib.load(open(f, "rb"))
+        except tomllib.TOMLDecodeError as e:
+            problems.append(f"{rel(f)}: not valid TOML ({e})")
+            continue
+        if os.path.basename(f) == "TEMPLATE.toml":
+            continue
+        problems.extend(f"{rel(f)}: {p}" for p in experiment.problems_in(form))
+        doc = os.path.join(REPO, form.get("registered", ""))
+        if not os.path.isfile(doc) or f"`{rel(f)}`" not in open(doc).read():
+            problems.append(f"{rel(f)}: not registered in {form.get('registered')} (tools/experiment.py register)")
+
+
+PATHISH = re.compile(r"`((?:train|harness|tests|tools|analysis|docs|configs|experiments|naneinf|wins|weights)/[\w./-]+)`")
 LINK = re.compile(r"\]\(([^)#\s]+)(?:#[^)]*)?\)")
 
 
@@ -145,6 +164,7 @@ def main():
     check_hypotheses(a.fix, problems)
     check_runs(problems)
     check_configs(problems)
+    check_experiments(problems)
     check_paths(problems)
     print("\n".join(problems) if problems else "ALL PASS")
     sys.exit(1 if problems else 0)

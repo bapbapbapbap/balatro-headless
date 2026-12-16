@@ -315,11 +315,13 @@ class Sim:
         """Hash of everything the player sees at this point (the encoded observation and actions)."""
         return hashlib.sha1(self.H.encode().encode()).hexdigest()[:16]
 
-    def replay(self, seed, back, stake, acts, desc=None, challenge=None):
+    def replay(self, seed, back, stake, acts, desc=None, challenge=None, watch=None):
         """Plays a saved game again, exactly as play_games does (observe before every action).
         Returns (progress, steps, final_hash, problems); problems is empty when every step was the
-        same move as saved."""
+        same move as saved. watch: called after the deal and after every move, to read the game."""
         o = self.reset(seed, back, stake, challenge)
+        if watch:
+            watch()
         problems, done = [], False
         for k, a in enumerate(acts):
             if done:
@@ -332,6 +334,8 @@ class Sim:
                 problems.append(f"step {k}: saved '{desc[k]}', sim offers '{self.H.action_desc(a + 1)}'")
                 break
             _, _, done = self.step(a)
+            if watch:
+                watch()
             if not done:
                 o = self.observe()
         return self.progress, self.steps, self.final_hash(), problems
