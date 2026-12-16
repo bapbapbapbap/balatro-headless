@@ -54,3 +54,63 @@ def held_out_seeds():
     for t in TAGS:
         banned |= set(seed_list(t, 2000, rand_seed, set(eval_seeds(600))))
     return banned
+
+
+class MidRunStarts:
+    """The starts training draws from: published ones, fixed at launch, and this run's own (the most recent
+    --curriculum-keep per ante). With --curriculum 0 it does nothing."""
+
+    def __init__(self, args, start_it, resumed):
+        self.args = args
+        self.published = {a: [] for a in CURRICULUM_ANTES}
+        self.own = {a: [] for a in CURRICULUM_ANTES}
+        self.rng = random.Random(f"curriculum-{args.seed}-{start_it}")
+        if args.curriculum > 0:
+            self.published = published_starts(args, args.curriculum_published, held_out_seeds())
+            for a, v in ((resumed or {}).get("curriculum_own") or {}).items():
+                self.own[int(a)] = list(v)
+            print(f"curriculum: {args.curriculum:.0%} of training games start at the first shop of ante "
+                  f"{'/'.join(map(str, CURRICULUM_ANTES))}, from {len(self.published[CURRICULUM_ANTES[0]])} published wins and "
+                  f"this run's games ({sum(len(v) for v in self.own.values())} kept so far)", flush=True)
+
+    def add(self, seeds):
+        """Puts --curriculum of the round's games on curriculum starts, in fresh-game slots: an ante drawn
+        uniformly among antes with starts, then a start drawn uniformly from that ante's."""
+        if self.args.curriculum <= 0:
+            return seeds
+        n = sum(len(w) for w in seeds)
+        want = int(round(n * self.args.curriculum))
+        slots = [(w, i) for i in range(max(len(x) for x in seeds)) for w in range(len(seeds))
+                 if i < len(seeds[w]) and seeds[w][i] is None]
+        for w, i in slots[:want]:
+            antes = [a for a in CURRICULUM_ANTES if self.published[a] or self.own[a]]
+            if not antes:
+                break
+            a = self.rng.choice(antes)
+            starts = self.published[a] + self.own[a]
+            seeds[w][i] = starts[self.rng.randrange(len(starts))]
+        return seeds
+
+    def harvest(self, eps):
+        """This run's games as curriculum starts: each game's moves up to the first shop of each ante."""
+        if self.args.curriculum <= 0:
+            return
+        for e in eps:
+            if e.get("curriculum"):
+                continue
+            for a, i in (e.get("shop_at") or {}).items():
+                self.own[a].append(curriculum_entry("own", e, a, e["acts"][:i], e["desc"][:i]))
+                del self.own[a][:-self.args.curriculum_keep]
+
+    def report(self, eps):
+        """What the round's curriculum games did and cost, for metrics.jsonl (None when off)."""
+        if self.args.curriculum <= 0:
+            return None
+        cur = [e for e in eps if e.get("curriculum")]
+        # the cost: replaying to each start, against all of this round's play time
+        t_all = sum(e.get("t_model", 0) + e.get("t_sim", 0) + e.get("t_replay", 0) for e in eps)
+        t_rep = sum(e.get("t_replay", 0) for e in eps)
+        return {"games": len(cur), "wins": sum(e["progress"]["won"] for e in cur),
+                "by_ante": {str(a): sum(e["curriculum"]["ante"] == a for e in cur) for a in CURRICULUM_ANTES},
+                "replay_seconds": round(t_rep, 2), "replay_share_of_play": round(t_rep / max(t_all, 1e-9), 4),
+                "own_starts": {str(a): len(v) for a, v in self.own.items()}}
