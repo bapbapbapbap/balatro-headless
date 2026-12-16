@@ -1030,3 +1030,41 @@ one is reported as that, with the first error, and the next valuing gives the ol
 **Background test, running as this is written:** main's code replaying v7xs-noent's wins, comparing every global before
 and after each what-if, once on LuaJIT 2.0.5 as used and once on the same version with its internal checks on.
 No prediction is registered for it.
+
+## Results 2026-12-16: the what-if template, and what is known about the nil `G` crash
+
+Claude's, reviewed by chud. For the section registered after chud's 13:20 and 13:21 CST messages.
+
+**The template changed nothing the policy sees.** Main's code against the new, 54 published wins (16,109 decisions, 108
+different jokers held): observation, offer values, play values, phi_build, survive and sticker flags and the raw play
+scores are the same text at every decision, and every game ends in the same state.
+- `cplus2`: 626 runs, 0 mismatches. That replay doesn't load the valuing code, so it checks the rest of the harness; it
+  ran before this branch was moved onto #171.
+- `tests/what_if_check.py` passes on all 12 of its wins. It isn't a launch check yet: `train/launch.py` was another
+  session's file. Sixteen launch checks pass on top of #171 (v5-play without its warm-start step). `clock` fails there and on main alike (`KeyError: 'gae'`:
+  it looks for a function in `train.py` that isn't there any more).
+- Sim time per move, 3 runs each: 48.2 ms before, 47.5 ms after.
+
+**The crash: the cause is not found.**
+- Setting `G` to nil inside a valuing on main's code gives round 28's message, line and call chain, with the caller one
+  line off (609, the board as it is; round 28 had 610, the board with an offer taken). So the real one came while an
+  offer was being valued, and any first error was lost.
+- No Lua code can have done it on purpose: across the game's 47 files the only writes to the global `G` are
+  the two at start-up, both setting the game object, and no valuing adds a global, which the lost-table-key bug needs.
+- In the games traced, line 549 ran in the interpreter, not in compiled code. If that held in round 28, the table itself
+  had no `G`, rather than one lookup going wrong.
+- Every global compared before and after 361,154 valuings (30,124 of them on LuaJIT 2.0.5 with its internal checks on):
+  none changed, no check failed. If one crash in about 26,000 games is the true rate and a stray write hits all 330
+  globals alike, roughly 5 were due. One event is a poor measure of a rate, so this argues against that and doesn't
+  rule it out.
+- What is left is below Lua: a fault in code the JIT compiled, or in the machine's memory. The JIT dropped all its
+  compiled code 120 times in 4 games, so it compiles far more than it needs to.
+- If it happens again the alert will say which: whether the key is still in the table, what else is missing, the first
+  error with its stack, and the JIT's state.
+
+**Found on the way: discoveries carry over between practice games (not changed here).** With an unlock profile,
+`apply_locked` puts the unlocks back before every game but not the discoveries. Five skip tags (Foil, Holographic,
+Polychrome, Negative, Rare) are only dealt once their item is discovered, so the tags a game deals depend on the games that
+worker played before it. Two of v7xs-noent's wins end with a different skip tag when replayed alone; each matches exactly
+with the right discoveries set. It touches v7xs-unlock, v7xs-fresh, v7xs-noent and v7xs-winonly. It also means the
+one-off-error retry, which starts from a new game, may not deal exactly the same games. A real save is right as it is.
