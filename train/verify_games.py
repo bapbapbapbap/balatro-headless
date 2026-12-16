@@ -20,9 +20,9 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import saves  # noqa: E402
+from saves import NOT_REPLAYED  # noqa: E402
 from sim import Sim  # noqa: E402
-
-NOT_REPLAYED = {"phi_build"}     # shaping values the replay does not compute (sim.py replay)
 
 
 def records(paths, wins_only):
@@ -89,45 +89,27 @@ def main():
 
 
 def check_save(args):
-    sim, n, bad, locked = None, 0, 0, 0
-    for f, r in records(args.paths, False):
-        kind = (r.get("actions", "subsets"), r.get("enc", 1))
-        if sim is None:
-            sim, first = Sim(args.src, fast=not args.full, mode=kind[0], enc=kind[1], save_mode=True), kind
-        assert kind == first, "one save is played with one action list and encoding"
-        opts = sim.env.save_options()
-        if r.get("challenge") and r["challenge"] not in opts["challenges"] or \
-                not r.get("challenge") and opts["decks"].get(r["back"], 0) < r["stake"]:
-            locked += 1
-            print(f"LOCKED run {n + 1} seed {r['seed']}: {r.get('challenge') or r['back']} stake {r['stake']} "
-                  f"wasn't selectable on the profile at that point")
-        sim.env.endless, sim.env.continue_next = bool(r.get("endless")), bool(r.get("continue"))
-        prog, steps, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
-        if r.get("menu_after"):         # the player went to the main menu after this run (career unlocks)
-            sim.env.main_menu()
-        if not problems and (steps != r["n"] or final != r["final"] or {k: prog.get(k) for k in r["progress"] if k not in NOT_REPLAYED}
-                               != {k: v for k, v in r["progress"].items() if k not in NOT_REPLAYED}):
-            problems.append("steps, final state or outcome differs")
-        n += 1
-        if problems:
-            bad += 1
-            print(f"MISMATCH run {n} seed {r['seed']}: {problems[:3]}")
-    if sim is None:
+    runs = [r for f in args.paths for r in saves.read(f)]
+    if not runs:
         print("FAIL (empty save)")
         raise SystemExit(1)
-    env, rec = sim.env, sim.env.progress_record()
-    decks, jokers, chs = env.deck_keys(), env.joker_keys(), env.challenge_ids()
-    gd = [d for d in decks if rec["decks"].get(d, 0) >= 8]
-    gj = [j for j in jokers if rec["jokers"].get(j, 0) >= 8]
-    dc = [c for c in chs if c in rec["challenges"]]
-    done, total = len(gd) + len(gj) + len(dc), len(decks) + len(jokers) + len(chs)
-    print(f"{n} runs replayed in order on one new profile, {bad} mismatches, {locked} not selectable when played")
-    print(f"game's record: Gold Stake on {len(gd)}/{len(decks)} decks, with {len(gj)}/{len(jokers)} jokers; "
-          f"{len(dc)}/{len(chs)} challenges: {done}/{total} ({100 * done / max(total, 1):.2f}%)")
+    sim, got = saves.replay(args.src, runs, fast=not args.full)
+    for i in got["unselectable"]:
+        r = runs[i - 1]
+        print(f"LOCKED run {i} seed {r['seed']}: {r.get('challenge') or r['back']} stake {r['stake']} "
+              f"wasn't selectable on the profile at that point")
+    for i, problems in got["mismatches"]:
+        print(f"MISMATCH run {i} seed {runs[i - 1]['seed']}: {problems[:3]}")
+    bad, locked, rec = len(got["mismatches"]), len(got["unselectable"]), saves.record(sim)
+    gd, gj, dc = len(rec["decks_gold"]), len(rec["jokers_gold"]), len(rec["challenges_done"])
+    done, total = gd + gj + dc, rec["decks"] + rec["jokers"] + rec["challenges"]
+    print(f"{len(runs)} runs replayed in order on one new profile, {bad} mismatches, {locked} not selectable when played")
+    print(f"game's record: Gold Stake on {gd}/{rec['decks']} decks, with {gj}/{rec['jokers']} jokers; "
+          f"{dc}/{rec['challenges']} challenges: {done}/{total} ({100 * done / max(total, 1):.2f}%)")
     ok = not bad and not locked
     if ok:      # chud's milestones (docs/hypotheses-v7.md 2026-12-13): Gold on every deck, then with every joker
-        print(f"Completionist+ (Gold Stake win on every deck): {'PROVEN' if len(gd) == len(decks) else 'not yet'}")
-        print(f"Completionist++ (Gold Stake win with every joker): {'PROVEN' if len(gj) == len(jokers) else 'not yet'}")
+        print(f"Completionist+ (Gold Stake win on every deck): {'PROVEN' if rec['completionist_plus'] else 'not yet'}")
+        print(f"Completionist++ (Gold Stake win with every joker): {'PROVEN' if rec['completionist_plus_plus'] else 'not yet'}")
     print(("SAVE 100% PROVEN" if ok and done == total else "PASS (save replays; not 100% yet)") if ok else "FAIL")
     raise SystemExit(0 if ok else 1)
 

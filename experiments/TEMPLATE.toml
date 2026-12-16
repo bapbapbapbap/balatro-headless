@@ -1,0 +1,33 @@
+# A blank experiment (docs/experiments.md). python3 tools/experiment.py new <name> copies it.
+# Order: fill this in -> register -> commit both -> run. Predictions can't change once it has run.
+
+question = ""            # one sentence, ending in a question mark
+why = ""                 # what you will do differently depending on the answer
+by = "chud's, reviewed by Claude."        # or "Claude's, reviewed by chud."
+registered = "docs/hypotheses-v7.md"      # the file the registration is written into
+
+seen = [                 # what is already known, pilots included, with numbers; leave [] if nothing
+]
+limits = [               # what this can't show
+]
+checks = ["repo"]        # pre-flight checks by name (train/launch.py CHECKS)
+
+[[step]]                 # commands in order. Filled in: {python} {repo} {src} {work} {out}
+name = "play"
+what = ""                # in words; this is what the registration says
+cmd = ["{python}", "tools/play_save.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--save", "{work}/saves/NAME.jsonl"]
+
+[measure]                # its last line of output is JSON with at least finished, runs and hours
+cmd = ["{python}", "tools/measure_save.py", "--src", "{src}", "--save", "{work}/saves/NAME.jsonl"]
+
+[baseline]               # optional: the numbers to beat, by the measure's own names
+name = "cplus2 (2026-12-14)"
+runs = 626
+hours = 0.771
+
+[[prediction]]           # every line of `when` must hold for a HIT
+id = "P1"
+says = ""
+when = [["runs", "<", 626]]               # tests: <= < >= > ==, or ["metric", "never"] / ["metric", "happened"]
+confidence = 0.6         # 0.5 to under 1; below 0.5, predict the opposite
