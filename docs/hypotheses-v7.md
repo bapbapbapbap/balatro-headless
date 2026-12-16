@@ -997,3 +997,36 @@ Claude's, reviewed by chud. Form: `experiments/unlock-run.toml`.
 **Limits**
 - One save, one stream of seeds: it shows what happened on this save, not a rate.
 - Astronomer and Stuntman could unlock too; neither is predicted. Planets discovered carry over between runs (cplus2 had 10 of 12), and the pilot's best hand was about 6 million of Stuntman's 100 million chips.
+
+## Added 2026-12-16, after chud's 13:20 and 13:21 CST messages: one template for the harness's what-ifs, and what the nil `G` crash shows; committed before the code
+
+Claude's, reviewed by chud. The template is chud's ask (systems-level thinking and templating), applied to `harness/`.
+
+**What the round 28 traceback shows.** It names line 549 of `build_phi.lua` (launch commit 20c619f), the first line after
+the `pcall` that values the board. That line reads the global `G` before anything looks at what the `pcall` returned.
+- `G` was there just before the `pcall` (the line above it reads it) and gone just after. So it went while the board was
+  being valued, not in the game's own frames or between moves.
+- If it went during the valuing, the first error was caught by the `pcall` and then lost: the logged one is the second.
+- In the game files read so far, the only write to a global named `G` is the constructor's `G = self`, never nil.
+- Over 3 won games no valuing added, removed or changed a global. So LuaJIT 2.0.5's lost-table-key bug, which needs a
+  key added, has nothing to act on there.
+
+**Change: one template, `what_if`,** that borrows the game's state, runs a function, and puts everything back. Today
+`build_power_fresh` and `play_scores` each write that out by hand. The template:
+- puts the state back through references taken at the start, never through the global `G`;
+- keeps the first error with its own stack trace;
+- checks `G` afterwards. If it is gone, it puts it back and raises an error that says whether the key is still in the
+  table, which other globals are missing, the first error, and the JIT's state. The worker's retry (the section above)
+  then replays the games.
+- `build_phi.lua` is split by job: the template, the scoring, the play values, and the potential with offer values.
+
+**Not changed:** what the game does, and what the policy sees.
+
+**Checks.** Old code against new on the same moves: the encoded observation, offer values, play values, phi_build, and the
+survive and sticker flags are the same text at every decision. `cplus2` replays with 0 mismatches. The launch checks on
+this code still pass. An error planted inside a what-if comes out as itself with the state put back; `G` set to nil inside
+one is reported as that, with the first error, and the next valuing gives the old number. Sim time per move within 5%.
+
+**Background test, running as this is written:** main's code replaying v7xs-noent's wins, comparing every global before
+and after each what-if, once on LuaJIT 2.0.5 as used and once on the same version with its internal checks on.
+No prediction is registered for it.
