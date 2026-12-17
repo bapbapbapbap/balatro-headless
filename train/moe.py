@@ -3,6 +3,7 @@
 import os
 import sys
 
+import numpy as np
 import torch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,3 +63,45 @@ def load_moe(model, args, vocab, device):
 def enc_compatible(have, want):
     """A network trained on encoding 2 can continue on encoding 3 (same network, more tokens)."""
     return have == want or (have, want) == (2, 3)
+
+
+def describe_moe(args, src):
+    """The launch line of a MoE run: where its parts came from and how its pins fade."""
+    return (f"MoE (shared trunk, {1 + len(EXPERT_HANDS)} heads): trunk from {src['trunk']}; expert heads from solo runs: "
+            f"{src['experts_from_solo_runs'] or 'none'}; handoff at ante {args.moe_handoff}, "
+            f"{args.moe_random:.0%} random handoffs in training, pins annealed to 0 over "
+            f"{args.moe_anneal_games:,} games and not before each expert's {args.moe_min_games:,}, early head {'trained' if args.moe_train_early else 'frozen'}"
+            f"{', its returns cut at the handoff' if args.moe_cut else ''}"
+            f"{f'; early pin {args.moe_early_pin} (that hand or higher), fading with the run' if args.moe_early_pin else ''}"
+            f"{f'; router minimum plays {args.moe_min_plays}' if args.moe_min_plays else ''}"
+            f"; stall clock starts once every pin is 0")
+
+
+def fade_pins(model, args, eps, games_total):
+    """After a round: the router's base rate, each expert's games, and how far the pins have faded."""
+    # Router base rate: the early model's plays of each expert's hand in antes 1-3, averaged
+    # over games that reached the handoff (moving average). Pins anneal by games played.
+    hand = [e["moe"]["early_counts"] for e in eps if e["moe"]["expert"]]
+    with torch.no_grad():
+        if hand:
+            m = torch.tensor(np.mean(hand, 0), dtype=torch.float32, device=model.base_rate.device)
+            model.base_rate.copy_(m if float(model.base_rate.sum()) == 0 else 0.95 * model.base_rate + 0.05 * m)
+        for e in eps:
+            if e["moe"]["expert"]:
+                model.expert_games[EXPERT_HANDS.index(e["moe"]["expert"])] += 1
+        # Each expert's pin fades with the run's games, but not before the expert has had
+        # its own minimum of games (--moe-min-games; chud: a minimum amount of training).
+        run_frac = min(1.0, (games_total + len(eps)) / max(args.moe_anneal_games, 1))
+        own = (model.expert_games / max(args.moe_min_games, 1)).clamp(max=1.0)
+        model.pin_scale.copy_(1.0 - torch.minimum(own, torch.full_like(own, run_frac)))
+        model.early_pin_scale.fill_(1.0 - run_frac)
+
+
+def strongest_pin(model):
+    return float(torch.cat([model.pin_scale, model.early_pin_scale]).max())
+
+
+def pin_metrics(model):
+    return {"moe_pin_scale": dict(zip(EXPERT_HANDS, [round(float(x), 3) for x in model.pin_scale])),
+            "moe_early_pin_scale": round(float(model.early_pin_scale[0]), 3),
+            "moe_expert_games": dict(zip(EXPERT_HANDS, [int(x) for x in model.expert_games]))}
