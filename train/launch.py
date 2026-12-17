@@ -65,6 +65,8 @@ CHECKS = {
                   ["tools/check_main_menu.py", "--src", "{src}"], "", "PASS"),
     "unlock-plan": ("a save played for unlocks: the deck follows the locks, a real run plays, unlocks and replays",
                     ["tests/unlock_plan_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
+    "save-loop": ("save after save: a stopped loop ends with the same saves, finished ones are left alone, the measure counts right",
+                  ["tests/save_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "experiment": ("experiments: predictions fixed at the start, steps resume, every outcome scored by its own bound",
                    ["tests/experiment_check.py"], "", "ALL PASS"),
     "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",

@@ -1129,3 +1129,33 @@ the laptop, where 12 workers share the machine.
 
 **For any result given in hours:** hours from before this code and after it don't compare. `cplus2`'s 0.77 h of play was on
 the slower sim; its runs do compare.
+
+## Added 2026-12-17, after chud's 12:29 CST message: save-baseline, registered before its data
+
+chud's (play a save until it is complete, start again from new, let it run), designed by Claude. Form: `experiments/save-baseline.toml`.
+
+**Question.** How many runs, and how many hours of play, does v7xs-add7, frozen, take to bring a new save to Completionist+?
+
+**Why.** The aim is an algorithm that does this as fast as it can, in runs and in hours. So far there are two saves, 894 and 626 runs, the first without main-menu visits, and one save says little: skill and luck can't be told apart. A change that is meant to speed it up gets compared with this set, not with cplus2's 626.
+
+**Steps**
+1. Play 36 saves, 12 side by side. Each starts from a new profile and is played at temperature 0, with a main-menu visit after every run, until the game's record has a Gold win on every deck; then the next new save starts. The number is fixed and every save is played to its end, because stopping after so many hours would keep the quick ones and cut off the slow ones. Seeds are fixed streams from each save's name, none chosen or skipped. A stop loses at most the run being played.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {work}/saves/base --name base --saves 36 --workers 12`
+
+**Already seen, so not predictions**
+- cplus1 (no main-menu visits): 894 runs, 466 of them at Gold. cplus2: 626 runs, 215 at Gold, 0.77 h of play on the slower sim.
+- A forecast from what is recorded, 4,000 draws of 36 saves: at Gold each deck's 1,000 games of add7, everything unlocked and on cplus1's end profile, averaged; below Gold the two saves' own win rates (`analysis/save_forecast.py`). One save: median 727 runs, 570 to 946 in nine of ten. The mean of 36: 736, 671 to 817. The fastest of 36: 546, 472 to 622.
+- So cplus2 was a quick save: the forecast gives a save of 626 runs or fewer 16% of the time.
+
+**Predictions**
+- B1: A save takes more runs on average than cplus2's 626: 92%. Decided by `runs_per_save.mean > 626`.
+- B2: The average is from 670 to 820 runs: 75%. Decided by `runs_per_save.mean >= 670` and `runs_per_save.mean <= 820`.
+- B3: The fastest of the 36 beats 626 runs, but not 450: 90%. Decided by `runs_per_save.least < 626` and `runs_per_save.least >= 450`.
+- B4: At least 70% of all runs are at Purple, Orange and Gold: 88%. Decided by `share_purple_up >= 0.7`.
+- B5: All 36 saves replay on new profiles, every run the same and selectable when played: 93%. Decided by `mismatches == 0` and `unselectable == 0`.
+
+**Limits**
+- One policy at temperature 0 and one rule for the next run (the unlocked deck with the lowest stake won). It measures them together.
+- The forecast takes each run as independent with fixed rates. On a real save the locks change as it goes, and the rates below Gold rest on two saves.
+- Hours are play with 12 saves going side by side on chud's laptop. They compare with another set played that way, not with cplus2's 0.77 h.

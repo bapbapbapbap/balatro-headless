@@ -1,0 +1,79 @@
+"""Measures a set of saves (tools/play_saves.py) for an experiment (docs/experiments.md): every save is replayed whole on a new
+profile by tools/measure_save.py, then one JSON line says what a save takes, in runs and in hours of play.
+
+  python3 tools/measure_saves.py --src ~/balatro/local/source --dir saves/base --name base --saves 36 [--workers 12]
+
+finished: all the saves are there and the game's own record has Completionist+ on every one (or each holds --last-run
+runs). low95 and high95 are the 95% interval of the mean. Hours are play with this many saves going side by side on one
+machine, so they compare only with a set played the same way; runs compare with any.
+"""
+import argparse
+import json
+import math
+import os
+import statistics as st
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+from play_saves import paths  # noqa: E402
+
+
+def spread(v, digits):
+    sd = st.stdev(v) if len(v) > 1 else 0.0
+    half = 1.96 * sd / math.sqrt(len(v))
+    out = {"mean": st.mean(v), "median": st.median(v), "least": min(v), "most": max(v), "sd": sd,
+           "low95": st.mean(v) - half, "high95": st.mean(v) + half}
+    return {k: round(x, digits) for k, x in out.items()}
+
+
+def combine(each, n, last_run=0):
+    """each: measure_save.py's results, one per save."""
+    stakes = sorted({s for m in each for s in m["by_stake"]}, key=int)
+    by_stake = {}
+    for s in stakes:
+        k, w = (sum(m["by_stake"].get(s, {}).get(x, 0) for m in each) for x in ("runs", "won"))
+        by_stake[s] = {"runs_per_save": round(k / len(each), 1), "won": round(w / k, 4)}
+    runs = sum(m["runs"] for m in each)
+    high = sum(m["by_stake"].get(s, {}).get("runs", 0) for m in each for s in ("6", "7", "8"))
+    done = sum(m["completionist_plus"] for m in each)
+    return {"finished": len(each) == n and (done == n or bool(last_run and all(m["runs"] >= last_run for m in each))),
+            "saves": len(each), "completionist_plus": done, "runs": runs, "hours": round(sum(m["hours"] for m in each), 3),
+            "runs_per_save": spread([m["runs"] for m in each], 1), "hours_per_save": spread([m["hours"] for m in each], 3),
+            "share_purple_up": round(high / runs, 3), "by_stake": by_stake,
+            "jokers_gold_per_save": round(st.mean(m["jokers_gold"] for m in each), 1),
+            "mismatches": sum(m["mismatches"] for m in each), "unselectable": sum(m["unselectable"] for m in each)}
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", required=True)
+    ap.add_argument("--dir", required=True)
+    ap.add_argument("--name", required=True)
+    ap.add_argument("--saves", type=int, required=True)
+    ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--last-run", type=int, default=0)
+    a = ap.parse_args()
+    files = [p for p in paths(a.dir, a.name, a.saves) if os.path.exists(p)]
+    if not files:
+        raise SystemExit(f"no saves named {a.name} in {a.dir}")
+
+    def one(path):
+        p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "measure_save.py"), "--src", a.src, "--save", path],
+                           capture_output=True, text=True)
+        if p.returncode:
+            raise SystemExit(f"{path}: {p.stderr[-2000:]}")
+        m = json.loads(p.stdout.strip().split("\n")[-1])
+        print(f"{os.path.basename(path)}: {m['runs']} runs, {m['hours']:.2f} h, Gold on {m['decks_gold']} decks, "
+              f"{m['mismatches']} mismatches", flush=True)
+        return m
+
+    with ThreadPoolExecutor(a.workers) as pool:
+        each = list(pool.map(one, files))
+    print(json.dumps(combine(each, a.saves, a.last_run)), flush=True)
+
+
+if __name__ == "__main__":
+    main()

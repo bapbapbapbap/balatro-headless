@@ -129,3 +129,4 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [Results 2026-12-16: the what-if template, and what is known about the nil `G` crash](hypotheses-v7.md#results-2026-12-16-the-what-if-template-and-what-is-known-about-the-nil-g-crash) | v7 |
 | [Added 2026-12-16, after chud's 17:53 CST message: making the sim faster without changing a game; committed before the code](hypotheses-v7.md#added-2026-12-16-after-chuds-1753-cst-message-making-the-sim-faster-without-changing-a-game-committed-before-the-code) | v7 |
 | [Results 2026-12-16: the sim is 2.5 times faster and plays the same games](hypotheses-v7.md#results-2026-12-16-the-sim-is-25-times-faster-and-plays-the-same-games) | v7 |
+| [Added 2026-12-17, after chud's 12:29 CST message: save-baseline, registered before its data](hypotheses-v7.md#added-2026-12-17-after-chuds-1229-cst-message-save-baseline-registered-before-its-data) | v7 |
