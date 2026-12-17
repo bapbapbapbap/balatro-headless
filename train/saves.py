@@ -49,8 +49,14 @@ def outcome(progress, like):
 def replay_run(sim, run, watch=None):
     """Plays one saved run again on the sim's profile, and the main-menu visit after it. Returns what differs ([] = same)."""
     set_moves(sim, run.get("endless"), run.get("continue"))
-    prog, steps, final, problems = sim.replay(run["seed"], run["back"], run["stake"], run["acts"], run["desc"],
-                                              run.get("challenge"), watch)
+    # the policy's own inputs (offer and play values, phi_build) aren't part of a replay: without them it takes half the time
+    kept = sim.build_phi, sim.offer_values, sim.play_values
+    sim.build_phi = sim.offer_values = sim.play_values = False
+    try:
+        prog, steps, final, problems = sim.replay(run["seed"], run["back"], run["stake"], run["acts"], run["desc"],
+                                                  run.get("challenge"), watch)
+    finally:
+        sim.build_phi, sim.offer_values, sim.play_values = kept
     if not problems:
         saved = run["progress"]
         if steps != run["n"]:

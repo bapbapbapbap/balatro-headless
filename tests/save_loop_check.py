@@ -18,8 +18,8 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from measure_saves import combine  # noqa: E402
-from play_saves import DECKS, finished, paths  # noqa: E402
+from measure_saves import combine, combine_past, past_cplus  # noqa: E402
+from play_saves import DECKS, copy_start, finished, paths  # noqa: E402
 
 
 def main():
@@ -50,6 +50,25 @@ def main():
         check("finished = a Gold win on every deck, and nothing less",
               rule(gold) and not rule(gold[1:]) and not rule(gold[1:] + [("b_0", 8, False)]) and not rule(gold[1:] + [("b_0", 7, True)])
               and not finished(os.path.join(d, "none.jsonl")))
+
+        def line(b, won, held=()):
+            return json.dumps({"back": b, "stake": 8, "progress": {"won": won}, "jokers_held": list(held), "seconds": 36}) + "\n"
+        src_save, on = os.path.join(d, "from.jsonl"), os.path.join(d, "on.jsonl")
+        start = [line(f"b_{i}", True, ["j_a", "j_b"]) for i in range(DECKS)]
+        with open(src_save, "w") as f:
+            f.writelines(start + [line("b_0", True, ["j_z"])])
+        copy_start(src_save, on)
+        first = open(on).read() == "".join(start) and finished(on) and not finished(on, past=3)
+        with open(on, "a") as f:
+            f.writelines([line("b_0", False, ["j_q"]), line("b_0", True, ["j_b", "j_c"]), line("b_0", True, ["j_c", "j_d"])])
+        copy_start(src_save, on)
+        with open(on) as f:
+            runs = [json.loads(x) for x in f]
+        check("played on from a finished save: a copy up to Completionist+, never made twice, done after the runs asked for",
+              first and len(runs) == DECKS + 3 and finished(on, past=3) and not finished(on, past=4))
+        p1 = past_cplus(runs, 1)
+        check("what it earned there: stickers by run, from Gold wins only", p1["curve"] == [2, 2, 3, 4] and p1["won"] == 2 and p1["at_end"] == 4
+              and combine_past([p1], 1)["new_per_100_runs"] == round(200 / 3, 2), str(p1))
 
         whole, cut = os.path.join(d, "whole"), os.path.join(d, "cut")
         a = subprocess.run(loop(whole), capture_output=True, text=True)

@@ -8,6 +8,9 @@ instead would keep the quick saves and cut off the slow ones, and make the bot l
 Save 7 of `--name base` is <dir>/base-007.jsonl. Its seeds come from that name (play_save.py), so no two saves share them
 and none is chosen. Its progress is in <dir>/base-007.log. A save whose process fails is started again, twice at most.
 
+With --start-from, save 7 starts as a copy of that set's save 7 up to its Completionist+ run, and is played on for the Gold stickers:
+--stickers, --past-cplus and --rehearse go to play_save.py, and the seeds come from --seed-name, so two sets can share them.
+
 usage: python3 tools/play_saves.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt --dir saves/base \\
                                    --name base --saves 36 --workers 12
 """
@@ -30,12 +33,26 @@ def paths(folder, name, n):
     return [os.path.join(folder, f"{name}-{i:03d}.jsonl") for i in range(1, n + 1)]
 
 
-def finished(path, last_run=0):
-    """A Gold win on every deck is in the file (or it holds --last-run runs)."""
+def finished(path, last_run=0, past=0):
+    """A Gold win on every deck is in the file, and `past` more runs (or it holds --last-run runs)."""
     if not os.path.exists(path):
         return False
     runs = saves.read(path)
-    return saves.cplus_run(runs, DECKS) is not None or bool(last_run and len(runs) >= last_run)
+    cplus = saves.cplus_run(runs, DECKS)
+    return cplus is not None and len(runs) - cplus >= past or bool(last_run and len(runs) >= last_run)
+
+
+def copy_start(source, path):
+    """path = source's runs up to Completionist+. A save that is there already is left alone."""
+    if os.path.exists(path):
+        return
+    runs = saves.read(source) if os.path.exists(source) else []
+    cplus = saves.cplus_run(runs, DECKS)
+    if cplus is None:
+        raise SystemExit(f"{source} hasn't reached Completionist+: nothing to play on from")
+    with open(path + ".part", "w") as f, open(source) as s:
+        f.writelines([x for x in s if x.strip()][:cplus])
+    os.replace(path + ".part", path)
 
 
 def main():
@@ -47,21 +64,39 @@ def main():
     ap.add_argument("--saves", type=int, required=True, help="how many saves to play to the end")
     ap.add_argument("--workers", type=int, default=12, help="saves going side by side")
     ap.add_argument("--last-run", type=int, default=0, help="stop every save after this run (for a short test)")
+    ap.add_argument("--start-from", nargs=2, metavar=("DIR", "NAME"), help="play on from the saves of this finished set")
+    ap.add_argument("--stickers", default="", help="with --start-from: the deck to play at Gold (play_save.py)")
+    ap.add_argument("--past-cplus", type=int, default=0, help="with --start-from: runs to play past Completionist+")
+    ap.add_argument("--rehearse", action="store_true", help="with --start-from: rehearse the last boss (train/rehearse.py)")
+    ap.add_argument("--seed-name", default="", help="with --start-from: deal seeds from this name, not --name")
     a = ap.parse_args()
+    if bool(a.start_from) != bool(a.stickers and a.past_cplus):
+        raise SystemExit("--start-from goes with --stickers and --past-cplus")
     os.makedirs(a.dir, exist_ok=True)
-    todo = [p for p in paths(a.dir, a.name, a.saves) if not finished(p, a.last_run)]
+    every = paths(a.dir, a.name, a.saves)
+    more = {p: [] for p in every}
+    if a.start_from:
+        if os.path.abspath(a.start_from[0]) == os.path.abspath(a.dir) and a.start_from[1] == a.name:
+            raise SystemExit("--start-from is the same set: the finished saves would be changed")
+        for i, (source, p) in enumerate(zip(paths(*a.start_from, a.saves), every), 1):
+            copy_start(source, p)
+            more[p] = ["--stickers", a.stickers, "--past-cplus", str(a.past_cplus), "--seed-name",
+                       f"{a.seed_name or a.name}-{i:03d}"] + (["--rehearse"] if a.rehearse else [])
+    todo = [p for p in every if not finished(p, a.last_run, a.past_cplus)]
     print(f"{a.saves} saves, {a.saves - len(todo)} finished before, {a.workers} side by side", flush=True)
     lock, failed, left = threading.Lock(), [], [len(todo)]
     todo.reverse()
 
     def play(path):
         cmd = [sys.executable, os.path.join(ROOT, "tools", "play_save.py"), "--src", a.src, "--weights", a.weights,
-               "--save", path, "--runs", "100000"] + (["--last-run", str(a.last_run)] if a.last_run else [])
+               "--save", path, "--runs", "100000"] + (["--last-run", str(a.last_run)] if a.last_run else []) + more[path]
         for _ in range(TRIES):
             with open(path[:-len(".jsonl")] + ".log", "a") as log:
                 code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT).returncode
             if code == 0:
-                return finished(path, a.last_run)
+                with open(path[:-len(".jsonl")] + ".log") as log:       # every sticker earned before the runs ran out
+                    early = "STOP: every unlocked joker has a Gold sticker" in log.read()[-3000:]
+                return early or finished(path, a.last_run, a.past_cplus)
         return False
 
     def worker():

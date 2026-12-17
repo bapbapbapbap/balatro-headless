@@ -124,6 +124,8 @@ def main():
     ap.add_argument("--past-cplus", type=int, default=0, help="with --stickers: stop after this many runs past Completionist+")
     ap.add_argument("--rehearse", action="store_true", help="with --stickers: choose the final jokers of those runs by "
                     "rehearsing the last boss (algorithm 2, train/rehearse.py)")
+    ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
+                    "can be given the same ones")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
                     "way); by default the player goes there after every run, where the game checks career unlocks")
     a = ap.parse_args()
@@ -149,7 +151,7 @@ def main():
         saves.replay(a.src, played, sim=sim, strict=True, say=lambda m: print(m, flush=True))
         print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
-    name = os.path.basename(a.save)
+    name = a.seed_name or os.path.basename(a.save)
     for _ in range(a.runs):
         if a.last_run and len(played) >= a.last_run:
             print(f"STOP: {len(played)} runs (--last-run)", flush=True)

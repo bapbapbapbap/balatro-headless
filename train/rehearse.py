@@ -120,6 +120,7 @@ class Rehearser:
         """New stickers this run earns if `moves` are played, then the policy to the end, in one re-dealt future. None: a move
         isn't offered."""
         def play():
+            sim.env.lua.execute('collectgarbage("stop")')       # the copy is thrown away: a sixth faster
             sim.H.redeal(seed)
             sim.build_phi = False
             o = sim.observe()

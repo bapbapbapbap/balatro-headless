@@ -44,3 +44,30 @@ algorithm 2 and without. Each game starts from that same record, so this measure
 - S3: the Gold win rate drops by no more than 2 points: 75%.
 
 **Not claimed.** Nothing about a whole C++ save, or the ten jokers still locked. chud's own numbers are asked for before the run on full saves is registered.
+
+## Added 2026-12-17, after chud's 13:24 CST message: rehearsal-test, registered before its data
+
+The sticker goal and the hypothesis are chud's; the algorithm, the test and these predictions are Claude's, reviewed by chud. Form: `experiments/rehearsal-test.toml`.
+
+**Question.** At Gold on Blue Deck, does v7xs-add7 earn more new stickers per 100 games when it rehearses the last boss to choose its final jokers?
+
+**Why.** This is algorithm 2's registered test (S1-S3, 2026-12-17), moved from the cloud to chud's laptop because it needs more games than two cores can play. If S1 holds, the same thing is tried on whole saves past Completionist+. If it doesn't, the search is dropped.
+
+**Steps**
+1. Play 600 fresh seeds on Blue Deck at Gold at temperature 0, each twice: as add7 plays, and with the final jokers rehearsed. cplus2u's 10 locked jokers are locked and its 30 Gold stickers count as already earned. No seed is chosen or skipped.
+
+**Measured by** `{python} tools/rehearsal_test.py --src {src} --weights {work}/runs/v7xs-add7/best.pt --profile {work}/saves/cplus2u_profile.json --games 600 --workers 1 --seed-set s2-2026-12-17 --out {out}/games.jsonl`
+
+**Already seen, so not predictions**
+- 48 games in the cloud, 29 used while writing the code and 19 of a 200-game test stopped for time (no setting was changed after seeing them): 7 new stickers without, 14 with; 7 wins each. Extra per 100 games 14.6 [0.3, 28.9].
+- S1-S3 and their confidences were registered before the code and before any of those games, and stay as they were.
+
+**Predictions**
+- S1: More new stickers per 100 games with rehearsal than without, on the same seeds: 85%. Decided by `extra_stickers_per_100_games.mean > 0`.
+- S2: At least 1.25 times as many new stickers: 60%. Decided by `times_as_many >= 1.25`.
+- S3: The Gold win rate drops by no more than 2 points: 75%. Decided by `win_rate_change_points.mean >= -2`.
+
+**Limits**
+- Every game starts from the same 30 stickers, so this is the rate at the start of the sticker phase. It falls as a save fills up.
+- Everything is discovered here, unlike on a real save, so a few skip tags differ.
+- It costs time: about 40 s a game more in the cloud. Fewer games is the aim; hours are reported beside it.

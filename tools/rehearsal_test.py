@@ -78,7 +78,11 @@ def totals(recs):
         m = sum(v) / len(v)
         se = math.sqrt(sum((x - m) ** 2 for x in v) / max(len(v) - 1, 1) / len(v))
         return [round(100 * x, 2) for x in (m, m - 1.96 * se, m + 1.96 * se)]
-    out["extra_stickers_per_100_games"], out["win_rate_change_points"] = ci(d), ci(w)
+    for name, v in (("extra_stickers_per_100_games", d), ("win_rate_change_points", w)):
+        out[name] = dict(zip(("mean", "low95", "high95"), ci(v)))
+    out["times_as_many"] = round(out["rehearsed"]["new_stickers"] / max(out["plain"]["new_stickers"], 1), 2)
+    out["runs"] = 2 * n
+    out["hours"] = round(sum(r[arm]["seconds"] for r in recs for arm in ("plain", "rehearsed")) / 3600, 3)
     return out
 
 
@@ -102,9 +106,9 @@ def main():
             f.flush()
     errors = [r for r in recs if "error" in r]
     good = [r for r in recs if "error" not in r]
-    for r in errors[:3]:
+    for r in errors[:3]:          # kept in the file: a game that fails is reported, not played again
         print(r["seed"], r["error"])
-    print(json.dumps({**(totals(good) if good else {}), "errors": len(errors)}))
+    print(json.dumps({"finished": len(recs) >= a.games, "errors": len(errors), **(totals(good) if good else {})}))
 
 
 if __name__ == "__main__":
