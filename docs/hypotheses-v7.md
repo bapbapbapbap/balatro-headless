@@ -1159,3 +1159,25 @@ chud's (play a save until it is complete, start again from new, let it run), des
 - One policy at temperature 0 and one rule for the next run (the unlocked deck with the lowest stake won). It measures them together.
 - The forecast takes each run as independent with fixed rates. On a real save the locks change as it goes, and the rates below Gold rest on two saves.
 - Hours are play with 12 saves going side by side on chud's laptop. They compare with another set played that way, not with cplus2's 0.77 h.
+
+## Added 2026-12-17, after chud's 16:29 CST message: closing and opening the game again, for the save-baseline saves stuck without Ghost; committed before the code
+
+chud's go; Claude's design. It changes how three saves of `save-baseline` finish, not its form: the question, steps, measure and predictions stay as they were fixed at 2f76fc6.
+
+**What happened.** 33 of the 36 saves reached Completionist+. base-007, -009 and -033 stopped at 112 wins with Gold on 14 decks: Ghost Deck never unlocked, so `play_saves.py` ended with an error and nothing was measured.
+
+**Cause: the game's own unlock check, on the untouched game.** `check_for_unlock` walks `G.P_LOCKED` and removes a card from it when the card unlocks. A deck that unlocks is discovered, and a discovery can start a second check inside the first (Black Deck unlocks at 100 discoveries); that shifts the list, and the outer walk then removes the next card, which is still locked. In all three saves this happened at Blue's first win (007 run 4, 009 and 033 run 2): Nebula unlocks, its discovery opens Black, and Ghost is dropped. Ghost's own condition (a win with Yellow Deck) was met at run 13 or so, but no check could reach it. The game builds `G.P_LOCKED` again only when it starts (`game.lua` init_item_prototypes), so a player who closes the game and opens it again gets Ghost at their next win; these saves never closed the game.
+
+**The move.** Closing the game and opening it again is recorded as a player's move, like the main-menu visit (`boot.lua` H.reopen: `G.P_LOCKED` built again as start-up builds it, then the main menu's checks; nothing else a save keeps changes, since the profile is read back as written). A run whose record says `reopen_before` is preceded by it, in play and in every replay.
+
+**When it is made** (`tools/play_save.py` unstick). Only when the save would otherwise stop: every unlocked deck has a Gold win and a locked deck's unlock is already earned by the game's record (a `win_deck` or `win_stake` condition, which every win checks again). Then the game is closed and opened again once, and the next runs are the game's first deck at its first stake (Red at White) until one is won; that win opens the deck, and the ordinary rule goes on (Ghost from White to Gold). If a run has been won since the reopen and the deck is still locked, the save stops as before, with that reason.
+
+**What is counted.** Every run, the Red runs at White included. Dropping the three saves, or playing them again on other seeds, would keep or choose saves by how they went, which the fixed number of 36 is there to prevent.
+
+**What it doesn't change.** The 33 finished saves never met the condition, so not a run of theirs changes. Rerunning the same command (`tools/experiment.py run save-baseline`) leaves them alone, finishes the three from where they stopped, then measures all 36.
+
+**Expected, not scored** (the form's predictions were fixed before this; these are written before the three are played): all three reach Completionist+; each needs one or two Red runs at White before Ghost opens (add7 wins about 74% at White); then about 34 Ghost runs, as on the other saves. So the mean over 36 should land near 763 runs.
+
+**Limits**
+- The move is made when the save is stuck, not on a schedule. A player who restarts the game every day would have had Ghost sooner and climbed it in between; the count differs by about the Red runs at White, one or two a stuck save.
+- The same drop can hit a joker or a voucher, which doesn't stop a save short of Completionist+ and so wouldn't show. Before C++ work, later experiments should reopen after every run, or check `H.dropped_locks()` on each save.
