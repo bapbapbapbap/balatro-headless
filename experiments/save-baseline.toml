@@ -1,0 +1,68 @@
+# What a save takes add7 to Completionist+, from 36 new saves: the number every faster way has to beat.
+# Run: python3 tools/experiment.py run save-baseline --work <work folder>
+
+question = "How many runs, and how many hours of play, does v7xs-add7, frozen, take to bring a new save to Completionist+?"
+why = """The aim is an algorithm that does this as fast as it can, in runs and in hours. So far there are two saves, 894 and 626 \
+runs, the first without main-menu visits, and one save says little: skill and luck can't be told apart. A change that is \
+meant to speed it up gets compared with this set, not with cplus2's 626."""
+by = "chud's (play a save until it is complete, start again from new, let it run), designed by Claude."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "cplus1 (no main-menu visits): 894 runs, 466 of them at Gold. cplus2: 626 runs, 215 at Gold, 0.77 h of play on the slower sim.",
+  "A forecast from what is recorded, 4,000 draws of 36 saves: at Gold each deck's 1,000 games of add7, everything unlocked and on cplus1's end profile, averaged; below Gold the two saves' own win rates (`analysis/save_forecast.py`). One save: median 727 runs, 570 to 946 in nine of ten. The mean of 36: 736, 671 to 817. The fastest of 36: 546, 472 to 622.",
+  "So cplus2 was a quick save: the forecast gives a save of 626 runs or fewer 16% of the time.",
+]
+limits = [
+  "One policy at temperature 0 and one rule for the next run (the unlocked deck with the lowest stake won). It measures them together.",
+  "The forecast takes each run as independent with fixed rates. On a real save the locks change as it goes, and the rates below Gold rest on two saves.",
+  "Hours are play with 12 saves going side by side on chud's laptop. They compare with another set played that way, not with cplus2's 0.77 h.",
+]
+checks = ["repo", "main-menu", "save-moves", "experiment", "save-loop"]
+
+[[step]]
+name = "play"
+what = """Play 36 saves, 12 side by side. Each starts from a new profile and is played at temperature 0, with a main-menu visit \
+after every run, until the game's record has a Gold win on every deck; then the next new save starts. The number is fixed and \
+every save is played to its end, because stopping after so many hours would keep the quick ones and cut off the slow ones. \
+Seeds are fixed streams from each save's name, none chosen or skipped. A stop loses at most the run being played."""
+cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--dir", "{work}/saves/base", "--name", "base", "--saves", "36", "--workers", "12"]
+
+[measure]
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{work}/saves/base", "--name", "base", "--saves", "36",
+       "--workers", "12"]
+
+[baseline]
+name = "cplus2 (2026-12-14, one save)"
+"runs_per_save.mean" = 626
+
+[[prediction]]
+id = "B1"
+says = "A save takes more runs on average than cplus2's 626"
+when = [["runs_per_save.mean", ">", 626]]
+confidence = 0.92
+
+[[prediction]]
+id = "B2"
+says = "The average is from 670 to 820 runs"
+when = [["runs_per_save.mean", ">=", 670], ["runs_per_save.mean", "<=", 820]]
+confidence = 0.75
+
+[[prediction]]
+id = "B3"
+says = "The fastest of the 36 beats 626 runs, but not 450"
+when = [["runs_per_save.least", "<", 626], ["runs_per_save.least", ">=", 450]]
+confidence = 0.9
+
+[[prediction]]
+id = "B4"
+says = "At least 70% of all runs are at Purple, Orange and Gold"
+when = [["share_purple_up", ">=", 0.7]]
+confidence = 0.88
+
+[[prediction]]
+id = "B5"
+says = "All 36 saves replay on new profiles, every run the same and selectable when played"
+when = [["mismatches", "==", 0], ["unselectable", "==", 0]]
+confidence = 0.93
