@@ -21,6 +21,7 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [`hypotheses-reproduce.md`](hypotheses-reproduce.md) | Reproducing other bots (Balatro Lab, the teacher; AnteZero) |
 | [`hypotheses-v6.md`](hypotheses-v6.md) | Model v6: taught by Balatro Lab's bot (v6e, v6dt), then our reward at Gold (v6g) |
 | [`hypotheses-v7.md`](hypotheses-v7.md) | Model v7: a student of AnteZero's bot on the corrected harness; size pilot and deck generalization |
+| [`hypotheses-cplusplus.md`](hypotheses-cplusplus.md) | Completionist++: a Gold win holding every joker, in the fewest games |
 
 ## Every section on main, in the order it was added
 
@@ -130,3 +131,4 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [Added 2026-12-16, after chud's 17:53 CST message: making the sim faster without changing a game; committed before the code](hypotheses-v7.md#added-2026-12-16-after-chuds-1753-cst-message-making-the-sim-faster-without-changing-a-game-committed-before-the-code) | v7 |
 | [Results 2026-12-16: the sim is 2.5 times faster and plays the same games](hypotheses-v7.md#results-2026-12-16-the-sim-is-25-times-faster-and-plays-the-same-games) | v7 |
 | [Added 2026-12-17, after chud's 12:29 CST message: save-baseline, registered before its data](hypotheses-v7.md#added-2026-12-17-after-chuds-1229-cst-message-save-baseline-registered-before-its-data) | v7 |
+| [Added 2026-12-17, after chud's 13:15 and 13:24 CST messages: two algorithms that need no training, registered before their code](hypotheses-cplusplus.md#added-2026-12-17-after-chuds-1315-and-1324-cst-messages-two-algorithms-that-need-no-training-registered-before-their-code) | cplusplus |
