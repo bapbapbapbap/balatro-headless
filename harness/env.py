@@ -114,6 +114,19 @@ class BalatroEnv:
         run is left for reset() to delete, as before; nothing the checks read depends on it."""
         self.H.main_menu_checks()
 
+    def reopen(self):
+        """The player closes the game and opens it again (boot.lua H.reopen): the game's list of cards its unlock check can
+        still unlock is built again, then the main menu's checks run."""
+        self.H.reopen()
+
+    def dropped_locks(self):
+        """Locked cards no unlock check can reach until the game is opened again (boot.lua H.dropped_locks). Read only."""
+        return list(to_py(self.H.dropped_locks()) or [])
+
+    def decks_due(self):
+        """Locked decks the game's record already earns, which the next win would unlock (boot.lua H.decks_due)."""
+        return list(to_py(self.H.decks_due()) or [])
+
     def locked_keys(self):
         """{set: [keys]} of every center the profile still marks locked (boot.lua H.locked_keys)."""
         return {k: list(v) for k, v in (to_py(self.H.locked_keys()) or {}).items()}
