@@ -67,6 +67,8 @@ CHECKS = {
                     ["tests/unlock_plan_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "save-loop": ("save after save: a stopped loop ends with the same saves, finished ones are left alone, the measure counts right",
                   ["tests/save_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
+    "rehearse": ("rehearsing the last boss: the real game untouched, no peeking at hidden streams, the run replays",
+                 ["tests/rehearse_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "experiment": ("experiments: predictions fixed at the start, steps resume, every outcome scored by its own bound",
                    ["tests/experiment_check.py"], "", "ALL PASS"),
     "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",

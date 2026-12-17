@@ -30,6 +30,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | Ask and answer a question (any test with predictions) | `docs/experiments.md`, `experiments/<name>.toml`, `tools/experiment.py` (new, register, run, score) |
 | Play, prove, profile or measure a save | `tools/play_save.py`, `train/verify_games.py --save`, `tools/save_profile.py`, `tools/measure_save.py`; all replay through `train/saves.py` |
 | Play save after save, and measure what one takes | `tools/play_saves.py`, `tools/measure_saves.py` |
+| Play past Completionist+ for the Gold stickers | `tools/play_save.py --stickers b_blue [--rehearse]`, `train/rehearse.py`, `docs/hypotheses-cplusplus.md` |
 | The trainer | `train/train.py` = main loop; its docstring maps the parts (`options.py` = every setting, `rollout.py`, `ppo.py`, `credit.py`, `rewards.py`, `model.py`, `sim.py`, `imitate.py`, ...) |
 | The game runtime | `harness/`: `boot.lua`, `env.lua` (legal actions, observations), `encode.lua`, `replay.py`, `diff_check.py` |
 | Eval any deck and stake | `tools/eval_ladder.py` (resumes; larger `--games` extends the eval seed list); wins to routes: `tools/ladder_to_routes.py` |

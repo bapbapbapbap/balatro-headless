@@ -35,8 +35,7 @@ def finished(path, last_run=0):
     if not os.path.exists(path):
         return False
     runs = saves.read(path)
-    gold = {r["back"] for r in runs if r["stake"] == saves.GOLD and r["progress"]["won"]}
-    return len(gold) == DECKS or bool(last_run and len(runs) >= last_run)
+    return saves.cplus_run(runs, DECKS) is not None or bool(last_run and len(runs) >= last_run)
 
 
 def main():

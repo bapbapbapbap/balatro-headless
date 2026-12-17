@@ -109,6 +109,14 @@ def play_round(sim, make_sim, model, reward_fn, args, wid, msg, crash_at):
     return eps, sim
 
 
+def greedy_move(sim, model, args, o):
+    """The policy's most likely move, for a rehearsal (rehearse.py): what an eval at temperature 0 plays, filters aside."""
+    if getattr(args, "phase_split", False):
+        o["member"] = phase_member(sim.H.state_name())
+    with torch.no_grad():
+        return int(model(*collate([o]))[0][0].argmax())
+
+
 def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
         # mode: "train" (sampled, steps kept for PPO), "eval" (sampled with a fixed RNG per seed, so
         # scores are comparable between rounds), "greedy" (most likely action; can loop forever
@@ -165,6 +173,9 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                 apply_pin(o, pin_id, pin_rate, prng, pst)
             steps, done, tail, reached, disc, members = [], False, [], False, [], []
             stuck = None
+            chooser = getattr(args, "chooser", None) if mode == "eval" else None     # rehearse.py: the final jokers
+            if chooser is not None:
+                chooser.start(f"{seed}-{back}-{stake}")
             t_model = t_sim = 0.0
             while not done and sim.steps < args.max_steps:
                 tm = time.time()
@@ -235,6 +246,9 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                 else:
                     a = int(np.searchsorted(np.cumsum(p), srng.random() * p.sum()))
                     a = min(a, len(p) - 1)
+                    logp = float(math.log(max(p[a], 1e-30)))
+                if chooser is not None:
+                    a = chooser.choose(sim, lambda x: greedy_move(sim, model, args, x), o, a)
                     logp = float(math.log(max(p[a], 1e-30)))
                 if mode != "train" and sim.steps >= args.max_steps - 30:
                     tail.append((sim.H.state_name(), int(o["act"][a][0]), int(o["act"][a][1]),
