@@ -1095,3 +1095,37 @@ play values 19%, offer values 18%, encoding 9%.
 the untouched game (`diff_check`, complete state after every action) on every deck at White and Gold and on every
 challenge (`tests/run_coverage_checks.sh`); `cplus2` with 0 mismatches; the launch checks. A change that fails one is
 dropped. No prediction about the size of the gain; it is reported as measured.
+
+## Results 2026-12-16: the sim is 2.5 times faster and plays the same games
+
+Claude's, reviewed by chud. For the section registered after chud's 17:53 CST message.
+
+**Time per move** (cloud, CPU time, 5 Gold wins, 3 runs of each, alternating; main at bf24637):
+
+| | main | now | |
+|---|---|---|---|
+| with offer and play values, as the policy plays | 48.3 ms | 19.3 ms | 2.5x |
+| without them, as a save is replayed | 29.1 ms | 10.0 ms | 2.9x |
+
+It holds over a long session: 90 wins in one runtime stay at 18 to 22 ms a move, with Lua's memory under 55 MB. Not measured on
+the laptop, where 12 workers share the machine.
+
+**What gave it**
+- Sprites, text, shadows and UI elements are out of the list the game walks every frame. The face-down deck and discard
+  aren't laid out. Frames per move are unchanged (43.6).
+- A what-if puts back only what a play can touch, from a flat list. The 16 deals and the hands in them are worked out once
+  per decision, not once per offer. A play's hand is detected once.
+- **The JIT stays on, with room.** At LuaJIT's default limits it threw its code away about 30 times a game, and once the
+  rest was faster, switching it off beat leaving it on. Given 32 MB and 8,000 traces it never throws code away: 3,505
+  traces compiled in 90 games, against 65,064 in 4 before. That leaves far fewer chances for a compiler fault, if that is
+  what hit round 28; it doesn't rule one out. With the JIT off the sim takes about 23 ms a move (one line in `boot.lua`).
+
+**Checks, all on this code**
+- The same text as main at all 16,109 decisions of 54 published wins, and the same final states.
+- `tests/run_coverage_checks.sh`: the fast sim's complete state equals the untouched game's after every action, on every
+  deck at White and Gold and on all 20 challenges, 2 games each.
+- `cplus2`: 626 runs, 0 mismatches. Both logged real games replay on the modded build with 0 mismatches (236 and 9 states).
+- Both env checks and the fuzzer pass. The same 16 launch checks pass; `clock` still fails as it does on main.
+
+**For any result given in hours:** hours from before this code and after it don't compare. `cplus2`'s 0.77 h of play was on
+the slower sim; its runs do compare.
