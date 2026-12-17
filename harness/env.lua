@@ -501,13 +501,13 @@ end
 
 local function map(list, f, hides) local out = {}; for i, v in ipairs(list or {}) do out[i] = f(v, hides) end; return out end
 
-local function card_sort_key(c)
-  return string.format("%s|%02d|%s|%s|%s", c.suit or "", c.id or 0, c.enhancement or "", c.edition or "", c.seal or "")
-end
 local function as_set(cards)
-  local out = map(cards, playing_card, false)
-  for _, c in ipairs(out) do c.highlighted = nil end
-  table.sort(out, function(a, b) return card_sort_key(a) < card_sort_key(b) end)
+  local out, key = map(cards, playing_card, false), {}
+  for _, c in ipairs(out) do
+    c.highlighted = nil
+    key[c] = string.format("%s|%02d|%s|%s|%s", c.suit or "", c.id or 0, c.enhancement or "", c.edition or "", c.seal or "")
+  end
+  table.sort(out, function(a, b) return key[a] < key[b] end)
   return out
 end
 

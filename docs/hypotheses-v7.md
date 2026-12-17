@@ -997,3 +997,135 @@ Claude's, reviewed by chud. Form: `experiments/unlock-run.toml`.
 **Limits**
 - One save, one stream of seeds: it shows what happened on this save, not a rate.
 - Astronomer and Stuntman could unlock too; neither is predicted. Planets discovered carry over between runs (cplus2 had 10 of 12), and the pilot's best hand was about 6 million of Stuntman's 100 million chips.
+
+## Added 2026-12-16, after chud's 13:20 and 13:21 CST messages: one template for the harness's what-ifs, and what the nil `G` crash shows; committed before the code
+
+Claude's, reviewed by chud. The template is chud's ask (systems-level thinking and templating), applied to `harness/`.
+
+**What the round 28 traceback shows.** It names line 549 of `build_phi.lua` (launch commit 20c619f), the first line after
+the `pcall` that values the board. That line reads the global `G` before anything looks at what the `pcall` returned.
+- `G` was there just before the `pcall` (the line above it reads it) and gone just after. So it went while the board was
+  being valued, not in the game's own frames or between moves.
+- If it went during the valuing, the first error was caught by the `pcall` and then lost: the logged one is the second.
+- In the game files read so far, the only write to a global named `G` is the constructor's `G = self`, never nil.
+- Over 3 won games no valuing added, removed or changed a global. So LuaJIT 2.0.5's lost-table-key bug, which needs a
+  key added, has nothing to act on there.
+
+**Change: one template, `what_if`,** that borrows the game's state, runs a function, and puts everything back. Today
+`build_power_fresh` and `play_scores` each write that out by hand. The template:
+- puts the state back through references taken at the start, never through the global `G`;
+- keeps the first error with its own stack trace;
+- checks `G` afterwards. If it is gone, it puts it back and raises an error that says whether the key is still in the
+  table, which other globals are missing, the first error, and the JIT's state. The worker's retry (the section above)
+  then replays the games.
+- `build_phi.lua` is split by job: the template, the scoring, the play values, and the potential with offer values.
+
+**Not changed:** what the game does, and what the policy sees.
+
+**Checks.** Old code against new on the same moves: the encoded observation, offer values, play values, phi_build, and the
+survive and sticker flags are the same text at every decision. `cplus2` replays with 0 mismatches. The launch checks on
+this code still pass. An error planted inside a what-if comes out as itself with the state put back; `G` set to nil inside
+one is reported as that, with the first error, and the next valuing gives the old number. Sim time per move within 5%.
+
+**Background test, running as this is written:** main's code replaying v7xs-noent's wins, comparing every global before
+and after each what-if, once on LuaJIT 2.0.5 as used and once on the same version with its internal checks on.
+No prediction is registered for it.
+
+## Results 2026-12-16: the what-if template, and what is known about the nil `G` crash
+
+Claude's, reviewed by chud. For the section registered after chud's 13:20 and 13:21 CST messages.
+
+**The template changed nothing the policy sees.** Main's code against the new, 54 published wins (16,109 decisions, 108
+different jokers held): observation, offer values, play values, phi_build, survive and sticker flags and the raw play
+scores are the same text at every decision, and every game ends in the same state.
+- `cplus2`: 626 runs, 0 mismatches. That replay doesn't load the valuing code, so it checks the rest of the harness; it
+  ran before this branch was moved onto #171.
+- `tests/what_if_check.py` passes on all 12 of its wins. It isn't a launch check yet: `train/launch.py` was another
+  session's file. Sixteen launch checks pass on top of #171 (v5-play without its warm-start step). `clock` fails there and on main alike (`KeyError: 'gae'`:
+  it looks for a function in `train.py` that isn't there any more).
+- Sim time per move, 3 runs each: 48.2 ms before, 47.5 ms after.
+
+**The crash: the cause is not found.**
+- Setting `G` to nil inside a valuing on main's code gives round 28's message, line and call chain, with the caller one
+  line off (609, the board as it is; round 28 had 610, the board with an offer taken). So the real one came while an
+  offer was being valued, and any first error was lost.
+- No Lua code can have done it on purpose: across the game's 47 files the only writes to the global `G` are
+  the two at start-up, both setting the game object, and no valuing adds a global, which the lost-table-key bug needs.
+- In the games traced, line 549 ran in the interpreter, not in compiled code. If that held in round 28, the table itself
+  had no `G`, rather than one lookup going wrong.
+- Every global compared before and after 361,154 valuings (30,124 of them on LuaJIT 2.0.5 with its internal checks on):
+  none changed, no check failed. If one crash in about 26,000 games is the true rate and a stray write hits all 330
+  globals alike, roughly 5 were due. One event is a poor measure of a rate, so this argues against that and doesn't
+  rule it out.
+- What is left is below Lua: a fault in code the JIT compiled, or in the machine's memory. The JIT dropped all its
+  compiled code 120 times in 4 games, so it compiles far more than it needs to.
+- If it happens again the alert will say which: whether the key is still in the table, what else is missing, the first
+  error with its stack, and the JIT's state.
+
+**Found on the way: discoveries carry over between practice games (not changed here).** With an unlock profile,
+`apply_locked` puts the unlocks back before every game but not the discoveries. Five skip tags (Foil, Holographic,
+Polychrome, Negative, Rare) are only dealt once their item is discovered, so the tags a game deals depend on the games that
+worker played before it. Two of v7xs-noent's wins end with a different skip tag when replayed alone; each matches exactly
+with the right discoveries set. It touches v7xs-unlock, v7xs-fresh, v7xs-noent and v7xs-winonly. It also means the
+one-off-error retry, which starts from a new game, may not deal exactly the same games. A real save is right as it is.
+
+## Added 2026-12-16, after chud's 17:53 CST message: making the sim faster without changing a game; committed before the code
+
+Claude's, reviewed by chud. Goes into the same PR as the what-if template, so main takes both at once.
+
+**Where the time goes** (5 Gold wins, 1,308 moves, 46.3 ms a move in the cloud, observing included): playing the move 53%,
+play values 19%, offer values 18%, encoding 9%.
+- Playing a move: a third of the instructions are `boot.lua`'s own layout function, run for 358 objects a frame. 94% of
+  those calls change no position. 194 of the 358 are UI elements and about 60 are card shadows.
+- Pricing: 30% of the instructions put state back between plays, and the game's hand detection runs up to three times on
+  the same cards.
+- The JIT gives almost nothing: with it off the sim is 4% slower. It drops all its code about 30 times a game.
+
+**Changes, all in `harness/`:**
+1. Objects nothing reads (sprites, text, particles, card shadows) leave the list the game walks every frame. UI elements
+   leave it too, and are laid out only when something attached to them needs them.
+2. The layout function does the same arithmetic with fewer table reads.
+3. `what_if.lua` puts state back from a flat list, and a play's hand is detected once and reused.
+4. The JIT's limits, or turning it off, whichever the measurements favour. Off would also remove one of the two suspects
+   left for the nil `G` crash.
+
+**Not changed:** what the game does, frames per move, and what the policy sees.
+
+**Checks, for the total:** the same text at all 16,109 decisions recorded from main before any of this; the fast sim against
+the untouched game (`diff_check`, complete state after every action) on every deck at White and Gold and on every
+challenge (`tests/run_coverage_checks.sh`); `cplus2` with 0 mismatches; the launch checks. A change that fails one is
+dropped. No prediction about the size of the gain; it is reported as measured.
+
+## Results 2026-12-16: the sim is 2.5 times faster and plays the same games
+
+Claude's, reviewed by chud. For the section registered after chud's 17:53 CST message.
+
+**Time per move** (cloud, CPU time, 5 Gold wins, 3 runs of each, alternating; main at bf24637):
+
+| | main | now | |
+|---|---|---|---|
+| with offer and play values, as the policy plays | 48.3 ms | 19.3 ms | 2.5x |
+| without them, as a save is replayed | 29.1 ms | 10.0 ms | 2.9x |
+
+It holds over a long session: 90 wins in one runtime stay at 18 to 22 ms a move, with Lua's memory under 55 MB. Not measured on
+the laptop, where 12 workers share the machine.
+
+**What gave it**
+- Sprites, text, shadows and UI elements are out of the list the game walks every frame. The face-down deck and discard
+  aren't laid out. Frames per move are unchanged (43.6).
+- A what-if puts back only what a play can touch, from a flat list. The 16 deals and the hands in them are worked out once
+  per decision, not once per offer. A play's hand is detected once.
+- **The JIT stays on, with room.** At LuaJIT's default limits it threw its code away about 30 times a game, and once the
+  rest was faster, switching it off beat leaving it on. Given 32 MB and 8,000 traces it never throws code away: 3,505
+  traces compiled in 90 games, against 65,064 in 4 before. That leaves far fewer chances for a compiler fault, if that is
+  what hit round 28; it doesn't rule one out. With the JIT off the sim takes about 23 ms a move (one line in `boot.lua`).
+
+**Checks, all on this code**
+- The same text as main at all 16,109 decisions of 54 published wins, and the same final states.
+- `tests/run_coverage_checks.sh`: the fast sim's complete state equals the untouched game's after every action, on every
+  deck at White and Gold and on all 20 challenges, 2 games each.
+- `cplus2`: 626 runs, 0 mismatches. Both logged real games replay on the modded build with 0 mismatches (236 and 9 states).
+- Both env checks and the fuzzer pass. The same 16 launch checks pass; `clock` still fails as it does on main.
+
+**For any result given in hours:** hours from before this code and after it don't compare. `cplus2`'s 0.77 h of play was on
+the slower sim; its runs do compare.
