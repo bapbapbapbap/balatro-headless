@@ -302,8 +302,9 @@ function H.encode()
     if t == "play" then
       local cards = {}
       for _, hi in ipairs(a.cards) do cards[#cards + 1] = G.hand.cards[hi] end
-      local _, _, _, scoring
-      text, _, _, scoring = G.FUNCS.get_poker_hand_info(cards)
+      local _, poker_hands, scoring
+      text, _, poker_hands, scoring = G.FUNCS.get_poker_hand_info(cards)
+      a.info = { text, poker_hands, scoring }       -- for the play's value (action_values.lua)
       if ENC >= 2 then
         local pos = {}
         for _, hi in ipairs(a.cards) do pos[G.hand.cards[hi]] = hi end

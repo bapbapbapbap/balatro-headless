@@ -19,52 +19,75 @@ local STUBS = { "update_hand_text", "card_eval_status_text", "juice_card", "dela
                 "play_sound", "attention_text", "check_for_unlock", "ease_dollars", "set_hand_usage",
                 "discover_card" }
 
--- ---------------------------------------------------------------- plain tables: copy, and put back in place
--- Objects (tables with a metatable) are kept as references, never walked.
-local function copy(t, depth)
-  local c = {}
+-- ---------------------------------------------------------------- plain tables: note down, and put back in place
+-- A snapshot is flat: every table inside t with how many keys it had, and every key with its value, in one list each.
+-- Putting back writes what differs, then drops any key that was added. A nested table that was swapped for another comes
+-- back as itself. Objects (tables with a metatable) are kept as references, never walked.
+local function note(s, t, depth)
+  local first = #s.key + 1
   for k, v in pairs(t) do
-    if type(v) == "table" and getmetatable(v) == nil and (depth or 0) < 8 then c[k] = copy(v, (depth or 0) + 1)
-    else c[k] = v end
+    local n = #s.key + 1
+    s.of[n], s.key[n], s.val[n] = t, k, v
   end
-  return c
-end
-
-local function restore(t, s, depth)
-  for k in pairs(t) do if s[k] == nil then t[k] = nil end end
-  for k, v in pairs(s) do
-    local cur = t[k]
-    if type(v) == "table" and getmetatable(v) == nil and type(cur) == "table" and getmetatable(cur) == nil
-        and (depth or 0) < 8 then
-      restore(cur, v, (depth or 0) + 1)
-    else
-      t[k] = v
+  local last = #s.key
+  local i = #s.tab + 1
+  s.tab[i], s.size[i], s.first[i] = t, last - first + 1, first
+  if depth < 8 then
+    for n = first, last do
+      local v = s.val[n]
+      if type(v) == "table" and getmetatable(v) == nil then note(s, v, depth + 1) end
     end
   end
+  return s
 end
-W.copy, W.restore = copy, restore
+
+function W.snap(t) return note({ of = {}, key = {}, val = {}, tab = {}, size = {}, first = {} }, t, 0) end
+
+-- a snapshot for each table in t, by its key
+function W.snap_each(t)
+  local out = {}
+  for k, v in pairs(t) do out[k] = W.snap(v) end
+  return out
+end
+
+local function drop_added(s, i)
+  local t, had = s.tab[i], {}
+  for n = s.first[i], s.first[i] + s.size[i] - 1 do had[s.key[n]] = true end
+  for k in pairs(t) do if not had[k] then t[k] = nil end end
+end
+
+local function put_back(s)
+  local of, key, val = s.of, s.key, s.val
+  for n = 1, #key do
+    local t, k, v = of[n], key[n], val[n]
+    if t[k] ~= v then t[k] = v end
+  end
+  local tab, size = s.tab, s.size
+  for i = 1, #tab do
+    local n = 0
+    for _ in pairs(tab[i]) do n = n + 1 end
+    if n ~= size[i] then drop_added(s, i) end
+  end
+end
+W.put_back = put_back
 
 -- ---------------------------------------------------------------- cards
-local CARD_FIELDS = { "debuff", "lucky_trigger", "sell_cost" }
-
 -- {card = its saved state} for every card in the list
 function W.snap_cards(cards)
   local snaps = {}
   for _, c in ipairs(cards) do
-    local s = { ability = copy(c.ability) }
-    for _, f in ipairs(CARD_FIELDS) do s[f] = c[f] end
-    snaps[c] = s
+    snaps[c] = { ability = W.snap(c.ability), debuff = c.debuff, lucky_trigger = c.lucky_trigger, sell_cost = c.sell_cost }
   end
   return snaps
 end
 
-local function restore_card(c, s)
-  restore(c.ability, s.ability)
-  for _, f in ipairs(CARD_FIELDS) do c[f] = s[f] end
-end
-
 function W.restore_cards(cards, snaps)
-  for _, c in ipairs(cards) do restore_card(c, snaps[c]) end
+  for i = 1, #cards do
+    local c = cards[i]
+    local s = snaps[c]
+    put_back(s.ability)
+    c.debuff, c.lucky_trigger, c.sell_cost = s.debuff, s.lucky_trigger, s.sell_cost
+  end
 end
 
 -- the cards of several lists, as one list
@@ -131,7 +154,7 @@ function W.what_if(name, borrow, fn)
   -- take note of everything before changing anything
   local snaps = W.snap_cards(borrow.cards)
   local tables, fields, scalars, shown = {}, {}, {}, {}
-  for i, t in ipairs(borrow.tables) do tables[i] = copy(t) end
+  for i, t in ipairs(borrow.tables) do tables[i] = W.snap(t) end
   for i, f in ipairs(borrow.fields) do fields[i] = f[1][f[2]] end
   for k, v in pairs(run) do if type(v) ~= "table" then scalars[k] = v end end
   local pr, ps, pe, mr, add_event = pseudorandom, pseudoseed, pseudorandom_element, math.random, manager.add_event
@@ -147,7 +170,7 @@ function W.what_if(name, borrow, fn)
   for _, k in ipairs(STUBS) do _G[k] = shown[k] end
   for i, f in ipairs(borrow.fields) do f[1][f[2]] = fields[i] end
   W.restore_cards(borrow.cards, snaps)
-  for i, t in ipairs(borrow.tables) do restore(t, tables[i]) end
+  for i = 1, #tables do put_back(tables[i]) end
   for k, v in pairs(scalars) do run[k] = v end
   for k, v in pairs(run) do if type(v) ~= "table" and scalars[k] == nil then run[k] = nil end end
 

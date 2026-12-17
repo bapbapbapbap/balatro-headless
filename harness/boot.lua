@@ -1,6 +1,15 @@
 -- Boots Balatro's own game logic headless. Requires HEADLESS_SRC / HEADLESS_SAVE set
 -- and love_stub.lua loaded first.
 
+-- LuaJIT's default room for compiled code (1,000 traces, 512 KB) is far too small for the game: it filled up and was thrown
+-- away about 30 times a game, so the sim ran slower than with the compiler off. With room it compiles once. Only code
+-- that runs often is worth it, hence the higher counts. The collector waits for memory to grow 4x instead of 2x. None of
+-- this changes a result. To run without the compiler (about a fifth slower), put jit.off() here.
+if jit and jit.opt then
+  jit.opt.start("maxtrace=8000", "maxmcode=32768", "hotloop=500", "hotexit=100")
+end
+collectgarbage("setpause", 400)
+
 if HEADLESS_MODS then
   -- Lovely + Steamodded, as on the user's machine (see modded_boot.lua).
   dofile(HEADLESS_HARNESS .. "/modded_boot.lua")
@@ -55,55 +64,105 @@ function H.start_up()
   G.SETTINGS.GAMESPEED = 1000          -- animation delays elapse in one frame; event order is unchanged
 end
 
--- Strip work that only produces visuals. Each cut is kept only if the replays still match
--- the real game exactly (see replay.py); the game mixes logic into some visual code, so
--- this is a list of specific functions, not "turn off the UI".
---   Moveable:move   eases VT (drawn position) toward T (layout position). Snapping VT to T
---                   keeps the few logic checks that compare them (shop/round-eval/pack
---                   slide-ins) true immediately, as they'd become after the animation.
---   Sprite/DynaText/Particles move, UIElement:update, DynaText:update, Particles:update
---                   card art, text and particle positions, button styling, text animation.
--- UIBox:recalculate stays: an open pack's card area sits inside a UIBox, and its position
--- gates when the pack's cards are placed.
+-- Strip work that only produces visuals. Each cut is kept only if the replays still match the real game exactly (see
+-- replay.py, diff_check.py); the game mixes logic into some visual code, so this is a list of specific functions, not
+-- "turn off the UI".
+--   what nothing reads     sprites (card art, stickers, chips), text, particles and card shadows: never laid out, updated
+--                          or walked.
+--   the deck and discard   cards lying face down in a pile: turned over as the game does, but not laid out. A card is
+--                          placed afresh when it is drawn.
+--   a playing card's update  all it does for a card that isn't a joker or consumable is keep a permanent debuff on.
+--   UIElement              the parts of a UI box: not walked or updated. Laid out only when something attached to one is
+--                          (move pulls what an object hangs from), which is how an open pack's card area finds its place.
+--   Moveable:move          eases VT (drawn position) toward T (layout position). Snapping VT to T keeps the few logic
+--                          checks that compare them (shop/round-eval/pack slide-ins) true at once, as after the animation.
+-- UIBox:recalculate stays: an open pack's card area sits inside a UIBox, and its position gates when the pack's cards
+-- are placed.
 function H.strip_visuals()
-  -- Same layout (T) as the real move(): alignment to majors, minors following their major,
-  -- glued objects sharing their major's T. Only the easing of VT and juice/parallax go.
+  local cos, sin = math.cos, math.sin
+  -- Same layout (T) as the real move(): alignment to majors, minors following their major, glued objects sharing their
+  -- major's T. Only the easing of VT and juice/parallax go. Runs for every object every frame, so it reads each table once.
   function Moveable:move(dt)
-    if self.FRAME.MOVE >= G.FRAMES.MOVE then return end
-    self.FRAME.OLD_MAJOR = self.FRAME.MAJOR
-    self.FRAME.MAJOR = nil
-    self.FRAME.MOVE = G.FRAMES.MOVE
-    if not self.created_on_pause and G.SETTINGS.paused then return end
-    self:align_to_major()
-    local role = self.role
-    if role.role_type == 'Glued' then
-      if role.major then self.T = role.major.T end
-    elseif role.role_type == 'Minor' and role.major then
-      if role.major.FRAME.MOVE < G.FRAMES.MOVE then role.major:move(dt) end
-      local mt = role.major:get_major()
-      local M = mt.major
-      local ox, oy = role.offset.x + mt.offset.x, role.offset.y + mt.offset.y
-      if role.r_bond ~= 'Weak' and (M.T.r > 0.0001 or M.T.r < -0.0001) then
-        local c, s = math.cos(M.T.r), math.sin(M.T.r)
-        local ww, hh = -self.T.w / 2 + M.T.w / 2, -self.T.h / 2 + M.T.h / 2
-        local x0, y0 = ox - ww, oy - hh
-        ox, oy = x0 * c - y0 * s + ww, x0 * s + y0 * c + hh
+    local frame, now = self.FRAME, G.FRAMES.MOVE
+    if frame.MOVE >= now then return end
+    frame.OLD_MAJOR, frame.MAJOR, frame.MOVE = frame.MAJOR, nil, now
+    if G.SETTINGS.paused and not self.created_on_pause then return end
+    local al = self.alignment
+    local to, was = al.offset, al.prev_offset
+    if al.type ~= al.prev_type or was.x ~= to.x or was.y ~= to.y then self:align_to_major() end   -- its own early exit
+    local role, T, VT = self.role, self.T, self.VT
+    local major, kind = role.major, role.role_type
+    if major and kind ~= 'Major' then
+      if major.FRAME.MOVE < now then major:move(dt) end
+      if kind == 'Glued' then
+        T = major.T
+        self.T = T
+      elseif kind == 'Minor' then
+        local mt = major:get_major()
+        local MT, by, off = mt.major.T, role.offset, mt.offset
+        local ox, oy, r = by.x + off.x, by.y + off.y, MT.r
+        if (r > 0.0001 or r < -0.0001) and role.r_bond ~= 'Weak' then
+          local c, s = cos(r), sin(r)
+          local ww, hh = -T.w / 2 + MT.w / 2, -T.h / 2 + MT.h / 2
+          local x0, y0 = ox - ww, oy - hh
+          ox, oy = x0 * c - y0 * s + ww, x0 * s + y0 * c + hh
+        end
+        T.x, T.y = MT.x + ox, MT.y + oy
       end
-      self.T.x, self.T.y = M.T.x + ox, M.T.y + oy
     end
-    local T, VT = self.T, self.VT
     VT.x, VT.y, VT.w, VT.h, VT.r, VT.scale = T.x, T.y, T.w, T.h, T.r, T.scale
-    if self.alignment and self.alignment.lr_clamp then self:lr_clamp() end
+    if al.lr_clamp then self:lr_clamp() end
     self.NEW_ALIGNMENT = false
   end
-  -- Sprites (card art, stickers, chips), text and particles have no layout anything reads.
+
+  local function nothing() end
   local function no_move(self) self.FRAME.MOVE = G.FRAMES.MOVE end
   Sprite.move, DynaText.move = no_move, no_move
-  if Particles then Particles.move = no_move end
-  UIElement.update = function() end
-  -- UIBox.recalculate kept: pack areas sit inside UIBoxes and their layout gates card creation
-  DynaText.update = function() end
-  if Particles then Particles.update = function() end end
+  UIElement.update, DynaText.update = nothing, nothing
+  if Particles then Particles.move, Particles.update = no_move, nothing end
+
+  local align_cards = CardArea.align_cards
+  function CardArea:align_cards()
+    local kind = self.config.type
+    if kind ~= 'deck' and kind ~= 'discard' then return align_cards(self) end
+    if (self == G.deck or self == G.discard) and G.view_deck and G.view_deck[1] and G.view_deck[1].cards then return end
+    for k, card in ipairs(self.cards) do
+      if card.facing == 'front' then card:flip() end
+      card.rank = k
+    end
+  end
+  local card_move, card_update = Card.move, Card.update
+  function Card:move(dt)
+    local area = self.area
+    if area and (area == G.deck or area == G.discard) then self.FRAME.MOVE = G.FRAMES.MOVE; return end
+    return card_move(self, dt)
+  end
+  function Card:update(dt)
+    local ability = self.ability
+    if (ability.set == 'Default' or ability.set == 'Enhanced') and G.STAGE == G.STAGES.RUN and not self.children.focused_ui then
+      if ability.perma_debuff then self.debuff = true end
+      return
+    end
+    return card_update(self, dt)
+  end
+
+  -- The game walks G.MOVEABLES twice a frame. Objects with nothing to do there don't join it: the classes above, and bare
+  -- Moveables of no size (a card's shadow, the flames behind the score).
+  local idle = { [Sprite] = true, [AnimatedSprite] = true, [DynaText] = true, [UIElement] = true }
+  if Particles then idle[Particles] = true end
+  local function is_idle(o)
+    local class = getmetatable(o)
+    return idle[class] or (class == Moveable and o.T.w == 0 and o.T.h == 0)
+  end
+  local init = Moveable.init
+  function Moveable:init(...)
+    init(self, ...)
+    if is_idle(self) then
+      table.remove(G.MOVEABLES)                                  -- init has just put it last
+      if getmetatable(self) == Moveable then table.remove(G.I.MOVEABLE) end
+    end
+  end
+  for i = #G.MOVEABLES, 1, -1 do if is_idle(G.MOVEABLES[i]) then table.remove(G.MOVEABLES, i) end end
   H.visuals_stripped = true
 end
 

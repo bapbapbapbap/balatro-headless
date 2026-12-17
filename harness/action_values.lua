@@ -48,13 +48,13 @@ local function as_offer(a)
 end
 
 function H.offer_values()
-  local now, base = nil, nil
+  local now, base, deck = nil, nil, nil
   return per_action(function(a)
     local offer = as_offer(a)
     if not offer then return 0 end
-    base = base or H.build_key_base()
-    now = now or H.build_power(nil, base)
-    return int(H.build_power(offer, base) - now)
+    if not base then base, deck = H.build_key_base() end
+    now = now or H.build_power(nil, base, deck)
+    return int(H.build_power(offer, base, deck) - now)
   end)
 end
 
@@ -77,7 +77,8 @@ local function play_order(a)
 end
 H.play_order = play_order
 
-local function score_play(a, in_hand)
+-- start, hands: the state every play starts from (snapshots); what the play touched is put back to it
+local function score_play(a, in_hand, start, hands)
   local g, blind = G.GAME, G.GAME.blind
   local cards, held, sel = {}, {}, {}
   for _, p in ipairs(play_order(a)) do
@@ -86,13 +87,26 @@ local function score_play(a, in_hand)
     sel[c] = true
   end
   for _, c in ipairs(in_hand) do if not sel[c] then held[#held + 1] = c end end
-  local text, _, poker_hands = G.FUNCS.get_poker_hand_info(cards)
+  -- H.encode detected this hand already, for the same cards in the same order unless a lead is dragged to the front
+  local info = (not a.lead or a.lead == a.cards[1]) and a.info
+  if not info then
+    local text, _, poker_hands, scoring = G.FUNCS.get_poker_hand_info(cards)
+    info = { text, poker_hands, scoring }
+  end
+  local text, poker_hands = info[1], info[2]
   local hand = g.hands[text]
   hand.played, hand.played_this_round = hand.played + 1, hand.played_this_round + 1
   g.last_hand_played = text
-  if blind:debuff_hand(cards, poker_hands, text, true) then return 0 end
-  if blind.name == "The Arm" and not blind.disabled and hand.level > 1 then level_up_hand(nil, text, true, -1) end
-  return (score(cards, held, true))
+  local s, _, acted = 0
+  if not blind:debuff_hand(cards, poker_hands, text, true) then
+    if blind.name == "The Arm" and not blind.disabled and hand.level > 1 then level_up_hand(nil, text, true, -1) end
+    s, _, acted = score(cards, held, true, info)
+    W.restore_cards(G.jokers.cards, start)
+    W.restore_cards(cards, start)
+    if acted then W.restore_cards(held, start) end
+  end
+  W.put_back(hands[text])
+  return s
 end
 
 -- {index of a play in the action list = its S}
@@ -109,13 +123,11 @@ function H.play_scores()
   }, function()
     -- as the game has it when it scores: the hand already counted (play_cards_from_highlighted's
     -- ease_hands_played(-1): Acrobat), the hand type's play counts raised (evaluate_play: Card Sharp, Supernova)
-    local start, hands, triggered = W.snap_cards(cards), W.copy(g.hands), blind.triggered
+    local start, hands, triggered = W.snap_cards(cards), W.snap_each(g.hands), blind.triggered
     g.current_round.hands_left = g.current_round.hands_left - 1
     for k, a in ipairs(acts) do
       if a.type == "play" then
-        S[k] = score_play(a, in_hand)
-        W.restore_cards(cards, start)               -- each play starts from the same state
-        W.restore(g.hands, hands)
+        S[k] = score_play(a, in_hand, start, hands)
         blind.triggered = triggered
         G.hand.cards = in_hand
       end

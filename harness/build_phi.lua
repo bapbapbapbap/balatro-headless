@@ -60,9 +60,9 @@ local function ser(v, out, depth)
   local t = type(v)
   if t == "table" then
     if getmetatable(v) ~= nil or depth > 6 then out[#out + 1] = "<o>"; return end
-    local ks = {}
-    for k in pairs(v) do if not SKIP[k] then ks[#ks + 1] = k end end
-    table.sort(ks, function(a, b) return tostring(a) < tostring(b) end)
+    local ks, strings = {}, true
+    for k in pairs(v) do if not SKIP[k] then ks[#ks + 1] = k; strings = strings and type(k) == "string" end end
+    if strings then table.sort(ks) else table.sort(ks, function(a, b) return tostring(a) < tostring(b) end) end
     out[#out + 1] = "{"
     for _, k in ipairs(ks) do
       out[#out + 1] = tostring(k); out[#out + 1] = "="
@@ -134,12 +134,20 @@ local function counters(reads, o)
         reads.ancient and g.current_round.ancient_card, reads.idol and g.current_round.idol_card }, o)
 end
 
--- the board's part of the key (everything but the offer); built once per observation
+-- The deck as a set, for one observation: its cards in a fixed order (by what they are, never draw order), and the deals
+-- made from it so far (see deals_for). Every offer valued at that moment shares it.
+local function deck_now()
+  local sorted = {}
+  for i, c in ipairs(G.playing_cards) do sorted[i] = { sig = card_sig(c), c = c } end
+  table.sort(sorted, function(a, b) return a.sig < b.sig end)
+  return { sorted = sorted, deals = {} }
+end
+
+-- the board's part of the key (everything but the offer), and the deck it was read from; built once per observation
 function H.build_key_base()
-  local o, g = {}, G.GAME
+  local o, g, deck = {}, G.GAME, deck_now()
   local sigs = {}
-  for i, c in ipairs(G.playing_cards) do sigs[i] = card_sig(c) end
-  table.sort(sigs)
+  for i, x in ipairs(deck.sorted) do sigs[i] = x.sig end
   o[#o + 1] = table.concat(sigs, "|")
   local reads = {}
   for _, c in ipairs(G.jokers.cards) do
@@ -158,12 +166,12 @@ function H.build_key_base()
   ser({ g.starting_params.ante_scaling, g.starting_deck_size, g.used_vouchers, g.selected_back and g.selected_back.name,
         #G.jokers.cards, #G.consumeables.cards, in_manacle(), G.hand and G.hand.config.card_limit,
         g.round_resets.hands, g.round_resets.discards, G.jokers.config.card_limit, g.probabilities.normal }, o)
-  return table.concat(o)
+  return table.concat(o), deck
 end
 
 -- Everything build_power reads, as one string: the board, and the offer if one is being valued.
 function H.build_key(opts, base)
-  base = base or H.build_key_base()
+  if not base then base = H.build_key_base() end
   if not opts then return base end
   local o = { base }
   if opts.joker then
@@ -234,24 +242,22 @@ end
 local ORDER = { "Flush Five", "Flush House", "Five of a Kind", "Straight Flush", "Four of a Kind", "Full House",
                 "Flush", "Straight", "Three of a Kind", "Two Pair", "Pair", "High Card" }
 
--- The deals: K_DEALS hands from the deck in a fixed order (by card), by a fixed generator. fn(deal, rest of the deck).
-local function each_deal(deck, size, fn)
-  local sorted = {}
-  for i, c in ipairs(deck) do sorted[i] = { sig = card_sig(c), c = c } end
-  table.sort(sorted, function(a, b) return a.sig < b.sig end)
-  size = math.min(size, #sorted)
+-- The deals: K_DEALS hands of `size` cards from the deck in its fixed order, by a fixed generator.
+local function make_deals(sorted, size)
+  local out, n = {}, #sorted
   local state = 12345
-  local function rnd(n) state = (state * 1103515245 + 12345) % 2147483648; return state % n + 1 end
-  for _ = 1, K_DEALS do
+  local function rnd(m) state = (state * 1103515245 + 12345) % 2147483648; return state % m + 1 end
+  for d = 1, K_DEALS do
     local idx, chosen, deal, rest, in_deal = {}, {}, {}, {}, {}
-    for i = 1, #sorted do idx[i] = i end
-    for i = 1, size do local j = i - 1 + rnd(#sorted - i + 1); idx[i], idx[j] = idx[j], idx[i] end
+    for i = 1, n do idx[i] = i end
+    for i = 1, size do local j = i - 1 + rnd(n - i + 1); idx[i], idx[j] = idx[j], idx[i] end
     for i = 1, size do chosen[i] = idx[i] end
     table.sort(chosen)
     for i = 1, size do deal[i] = sorted[chosen[i]].c; in_deal[deal[i]] = true end
     for _, x in ipairs(sorted) do if not in_deal[x.c] then rest[#rest + 1] = x.c end end
-    fn(deal, rest)
+    out[d] = { cards = deal, rest = rest }
   end
+  return out
 end
 
 -- the deal's cards that make the hand, and the others, both in the deal's order
@@ -262,6 +268,32 @@ local function split(deal, hand)
     if mark[c] then played[#played + 1] = c else held[#held + 1] = c end
   end
   return played, held
+end
+
+-- The deals at this hand size with every poker hand each one makes: { played, held, info } per hand, played and detected
+-- once, then shared by all the offers of one observation. Which hands a deal makes depends on the cards and on three
+-- jokers (misc_functions.lua evaluate_poker_hand, Card:is_suit), so those and the size are the key. Called with the
+-- blind's debuffs already off.
+local DETECTION_JOKERS = { "Four Fingers", "Shortcut", "Smeared Joker" }
+local function deals_for(deck, size)
+  size = math.min(size, #deck.sorted)
+  local key = tostring(size)
+  for _, name in ipairs(DETECTION_JOKERS) do key = key .. (next(find_joker(name)) and "y" or "n") end
+  if deck.deals[key] then return deck.deals[key] end
+  local deals = make_deals(deck.sorted, size)
+  for _, d in ipairs(deals) do
+    local found = evaluate_poker_hand(d.cards)
+    for _, t in ipairs(ORDER) do
+      local hand = found[t] and found[t][1]
+      if hand and #hand > 0 then
+        local played, held = split(d.cards, hand)
+        local text, _, poker_hands, scoring = G.FUNCS.get_poker_hand_info(played)
+        d[#d + 1] = { played = played, held = held, text = text, info = { text, poker_hands, scoring } }
+      end
+    end
+  end
+  deck.deals[key] = deals
+  return deals
 end
 
 -- The board being valued: the build with the offer taken, at the start of a round, projected ahead.
@@ -294,39 +326,40 @@ end
 
 -- B: the mean over the deals of the best score any poker hand in the deal makes
 local function board_power(hand_size, deck)
-  local start = W.snap_cards(W.join(G.jokers.cards, deck))   -- scoring changes some counters; each play starts fresh
-  local hands = W.copy(G.GAME.hands)
+  local jokers = G.jokers.cards
+  local start = W.snap_cards(W.join(jokers, G.playing_cards))   -- scoring changes some counters; each play starts fresh
+  local hands = W.snap_each(G.GAME.hands)
   local total = 0
-  each_deal(deck, hand_size, function(deal, rest)
-    G.deck.cards = rest
-    local found, best = evaluate_poker_hand(deal), 0
-    for _, t in ipairs(ORDER) do
-      local hand = found[t] and found[t][1]
-      if hand and #hand > 0 then
-        local s = score(split(deal, hand))
-        if s > best then best = s end
-        W.restore_cards(G.jokers.cards, start)      -- a play touches only the jokers and the cards dealt
-        W.restore_cards(deal, start)
-        W.restore(G.GAME.hands, hands)
-      end
+  for _, deal in ipairs(deals_for(deck, hand_size)) do
+    G.deck.cards = deal.rest
+    local best = 0
+    for _, p in ipairs(deal) do
+      local s, _, acted = score(p.played, p.held, false, p.info)
+      if s > best then best = s end
+      W.restore_cards(jokers, start)
+      W.restore_cards(p.played, start)
+      if acted then W.restore_cards(p.held, start) end
+      W.put_back(hands[p.text])
     end
     total = total + best
-  end)
+  end
   return total / K_DEALS
 end
 
--- The phi value and B for the current state, or with one offer taken (opts). Changes nothing.
-function H.build_power_fresh(opts)
-  local g, deck = G.GAME, W.join(G.playing_cards)
-  if #deck == 0 then return 0, 0 end
+-- The phi value and B for the current state, or with one offer taken (opts). Changes nothing. deck: the deck as
+-- build_key_base read it for this observation; read again if it isn't given.
+function H.build_power_fresh(opts, deck)
+  local g, cards = G.GAME, G.playing_cards
+  if #cards == 0 then return 0, 0 end
   local e = effective(opts)
+  deck = deck or deck_now()
   local B = W.what_if("build_power", {
-    cards = W.join(deck, G.jokers.cards, G.consumeables.cards, { opts and opts.joker }),
+    cards = W.join(cards, G.jokers.cards, G.consumeables.cards, { opts and opts.joker }),
     tables = { g.hands, g.current_round, g.round_resets, g.probabilities, g.used_vouchers },
     fields = { { G.jokers, "cards" }, { G.jokers.config, "card_limit" }, { G.hand.config, "card_limit" },
                { G.hand, "cards" }, { G.deck, "cards" } },
   }, function()
-    set_board(opts, e, deck)
+    set_board(opts, e, cards)
     return board_power(e.hs, deck)
   end)
   local t8 = get_blind_amount(8) * 2 * g.starting_params.ante_scaling
@@ -334,7 +367,8 @@ function H.build_power_fresh(opts)
 end
 
 -- cached by everything it reads (most recent first; joker drags come back to earlier orders)
-function H.build_power(opts, base)
+function H.build_power(opts, base, deck)
+  if not base then base, deck = H.build_key_base() end
   local key = H.build_key(opts, base)
   local C = H._phi_cache or {}
   H._phi_cache = C
@@ -344,7 +378,7 @@ function H.build_power(opts, base)
       return en.phi, en.B
     end
   end
-  local phi, B = H.build_power_fresh(opts)
+  local phi, B = H.build_power_fresh(opts, deck)
   table.insert(C, 1, { key = key, phi = phi, B = B })
   C[33] = nil
   return phi, B
