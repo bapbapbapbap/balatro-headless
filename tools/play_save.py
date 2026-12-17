@@ -67,7 +67,7 @@ def parse_plan(text):
     return [(d, js.split("+")) for d, js in (step.split(":") for step in text.split(","))] if text else []
 
 
-def next_run(sim, plan=()):
+def next_run(sim, plan=(), stickers=""):
     """(deck, stake) for the next run, or None with the reason to stop."""
     if plan:
         unknown = {j for _, js in plan for j in js} - set(sim.env.joker_keys())
@@ -83,6 +83,10 @@ def next_run(sim, plan=()):
     opts, rec = sim.env.save_options(), sim.env.progress_record()
     all_decks = sim.env.deck_keys()
     gold = {d for d in all_decks if rec["decks"].get(d, 0) >= GOLD}
+    if len(gold) == len(all_decks) and stickers:
+        if not saves.needs_sticker(sim) - saves.locked_jokers(sim):
+            return None, "every unlocked joker has a Gold sticker"
+        return (stickers, GOLD), None
     if len(gold) == len(all_decks):
         return None, f"Completionist+: Gold wins on all {len(all_decks)} decks"
     open_decks = [d for d in sorted(opts["decks"]) if d not in gold]
@@ -115,6 +119,13 @@ def main():
                     "one save-and-continue at its first autosave (unlocks Throwback); 0 = never")
     ap.add_argument("--unlock-plan", default="", help="deck:joker+joker,deck:joker ...: play at White on the first "
                     "deck with a joker of its own still locked; stop when all are unlocked")
+    ap.add_argument("--stickers", default="", help="after Completionist+ play on at Gold with this deck (b_blue) until "
+                    "every unlocked joker has a Gold sticker (docs/hypotheses-cplusplus.md, algorithm 1)")
+    ap.add_argument("--past-cplus", type=int, default=0, help="with --stickers: stop after this many runs past Completionist+")
+    ap.add_argument("--rehearse", action="store_true", help="with --stickers: choose the final jokers of those runs by "
+                    "rehearsing the last boss (algorithm 2, train/rehearse.py)")
+    ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
+                    "can be given the same ones")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
                     "way); by default the player goes there after every run, where the game checks career unlocks")
     a = ap.parse_args()
@@ -123,8 +134,13 @@ def main():
     torch.set_num_threads(1)
     from common import rand_seed
     from rewards import REWARDS
+    from rehearse import Rehearser
     from train import play_games
     plan = parse_plan(a.unlock_plan)
+    if (a.past_cplus or a.rehearse) and not a.stickers:
+        raise SystemExit("--past-cplus and --rehearse go with --stickers")
+    if a.rehearse and a.temp:
+        raise SystemExit("--rehearse plays its copies at temperature 0, so the run must be too")
     args, sim, model, it = load(a)
     state = model.state_dict()
 
@@ -135,19 +151,24 @@ def main():
         saves.replay(a.src, played, sim=sim, strict=True, say=lambda m: print(m, flush=True))
         print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
-    name = os.path.basename(a.save)
+    name = a.seed_name or os.path.basename(a.save)
     for _ in range(a.runs):
         if a.last_run and len(played) >= a.last_run:
             print(f"STOP: {len(played)} runs (--last-run)", flush=True)
             break
-        nxt, why = next_run(sim, plan)
+        cplus = saves.cplus_run(played) if a.stickers else None
+        if a.past_cplus and cplus and len(played) - cplus >= a.past_cplus:
+            print(f"STOP: {a.past_cplus} runs past Completionist+ (run {cplus})", flush=True)
+            break
+        nxt, why = next_run(sim, plan, a.stickers)
         if nxt is None:
             print(f"STOP: {why}", flush=True)
             break
         args.back, args.stake = nxt
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
         saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
-        locked, t0 = saves.locked_jokers(sim), time.time()
+        args.chooser = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus else None
+        locked, needed, t0 = saves.locked_jokers(sim), saves.needs_sticker(sim), time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
         assert (ep["back"], ep["stake"]) == nxt, f"played {ep['back']} stake {ep['stake']}, scheduled {nxt}"
         r = {"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "challenge": None,
@@ -162,12 +183,16 @@ def main():
         if r["menu_after"]:
             sim.env.main_menu()
         r["unlocked_jokers"] = sorted(locked - saves.locked_jokers(sim))      # in the run or at the menu after it
+        r["new_stickers"] = sorted(needed - saves.needs_sticker(sim))
+        if args.chooser:
+            r["rehearsed"] = args.chooser.log
         with open(a.save, "a") as f:
             f.write(json.dumps(r) + "\n")
         played.append(r)
         out = "WON" if r["progress"]["won"] else (f"abandoned ({r['abandoned']})" if r["abandoned"] else "lost")
         print(f"run {r['run']}: {r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
-              f"({r['seconds']} s)" + (f"; unlocked {', '.join(r['unlocked_jokers'])}" if r["unlocked_jokers"] else ""),
+              f"({r['seconds']} s)" + (f"; unlocked {', '.join(r['unlocked_jokers'])}" if r["unlocked_jokers"] else "")
+              + (f"; new stickers {', '.join(r['new_stickers'])}" if r["new_stickers"] else ""),
               flush=True)
         if r["run"] % 25 == 0:
             print(f"  {summary(sim, played)}", flush=True)

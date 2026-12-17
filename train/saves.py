@@ -49,8 +49,14 @@ def outcome(progress, like):
 def replay_run(sim, run, watch=None):
     """Plays one saved run again on the sim's profile, and the main-menu visit after it. Returns what differs ([] = same)."""
     set_moves(sim, run.get("endless"), run.get("continue"))
-    prog, steps, final, problems = sim.replay(run["seed"], run["back"], run["stake"], run["acts"], run["desc"],
-                                              run.get("challenge"), watch)
+    # the policy's own inputs (offer and play values, phi_build) aren't part of a replay: without them it takes half the time
+    kept = sim.build_phi, sim.offer_values, sim.play_values
+    sim.build_phi = sim.offer_values = sim.play_values = False
+    try:
+        prog, steps, final, problems = sim.replay(run["seed"], run["back"], run["stake"], run["acts"], run["desc"],
+                                                  run.get("challenge"), watch)
+    finally:
+        sim.build_phi, sim.offer_values, sim.play_values = kept
     if not problems:
         saved = run["progress"]
         if steps != run["n"]:
@@ -87,6 +93,23 @@ def replay(src, runs, fast=True, sim=None, strict=False, each=None, say=None):
         if say and i % 100 == 0:
             say(f"{i} of {len(runs)} replayed")
     return sim, {"mismatches": bad, "unselectable": locked}
+
+
+def cplus_run(runs, decks=15):
+    """The run (from 1) that brought Completionist+, the last deck's first Gold win, by the list itself. None: not yet."""
+    gold = set()
+    for i, r in enumerate(runs, 1):
+        if r["stake"] == GOLD and r["progress"]["won"]:
+            gold.add(r["back"])
+            if len(gold) == decks:
+                return i
+    return None
+
+
+def needs_sticker(sim):
+    """Jokers without a Gold sticker in the game's own record on this profile."""
+    rec = sim.env.progress_record()["jokers"]
+    return {j for j in sim.env.joker_keys() if rec.get(j, 0) < GOLD}
 
 
 def locked_jokers(sim):

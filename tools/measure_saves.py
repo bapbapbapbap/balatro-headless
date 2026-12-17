@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+sys.path.insert(0, os.path.join(ROOT, "train"))
+import saves  # noqa: E402
 from play_saves import paths  # noqa: E402
 
 
@@ -27,6 +29,30 @@ def spread(v, digits):
     out = {"mean": st.mean(v), "median": st.median(v), "least": min(v), "most": max(v), "sd": sd,
            "low95": st.mean(v) - half, "high95": st.mean(v) + half}
     return {k: round(x, digits) for k, x in out.items()}
+
+
+def past_cplus(runs, every=100):
+    """What a save earned past Completionist+: jokers with a Gold sticker at it and after every `every` runs, from the list itself."""
+    cplus = saves.cplus_run(runs)
+    held, curve = set(), []
+    for i, r in enumerate(runs, 1):
+        if r["stake"] == saves.GOLD and r["progress"]["won"]:
+            held |= set(r.get("jokers_held") or [])
+        if i >= cplus and (i - cplus) % every == 0:
+            curve.append(len(held))
+    after = runs[cplus:]
+    return {"runs": len(after), "won": sum(bool(r["progress"]["won"]) for r in after), "at_cplus": curve[0], "at_end": len(held),
+            "curve": curve, "hours": sum(r.get("seconds") or 0 for r in after) / 3600}
+
+
+def combine_past(each, every=100):
+    runs = sum(p["runs"] for p in each)
+    new = [p["at_end"] - p["at_cplus"] for p in each]
+    return {"runs_per_save": round(runs / len(each), 1), "stickers_at_cplus": spread([p["at_cplus"] for p in each], 1),
+            "stickers_at_end": spread([p["at_end"] for p in each], 1), "new_stickers": spread(new, 1),
+            "new_per_100_runs": round(100 * sum(new) / max(runs, 1), 2), "won": round(sum(p["won"] for p in each) / max(runs, 1), 4),
+            "hours_per_save": round(sum(p["hours"] for p in each) / len(each), 3),
+            f"mean_after_every_{every}_runs": [round(st.mean(c), 1) for c in zip(*(p["curve"] for p in each))]}
 
 
 def combine(each, n, last_run=0):
@@ -55,6 +81,8 @@ def main():
     ap.add_argument("--saves", type=int, required=True)
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--last-run", type=int, default=0)
+    ap.add_argument("--past-cplus", type=int, default=0, help="the saves were played on this many runs past Completionist+: "
+                    "also what they earned there")
     a = ap.parse_args()
     files = [p for p in paths(a.dir, a.name, a.saves) if os.path.exists(p)]
     if not files:
@@ -72,7 +100,12 @@ def main():
 
     with ThreadPoolExecutor(a.workers) as pool:
         each = list(pool.map(one, files))
-    print(json.dumps(combine(each, a.saves, a.last_run)), flush=True)
+    out = combine(each, a.saves, a.last_run)
+    if a.past_cplus:
+        past = [past_cplus(saves.read(p)) for p in files]
+        out["past_cplus"] = combine_past(past)
+        out["finished"] = out["finished"] and all(p["runs"] >= a.past_cplus or p["at_end"] == 150 for p in past)
+    print(json.dumps(out), flush=True)
 
 
 if __name__ == "__main__":

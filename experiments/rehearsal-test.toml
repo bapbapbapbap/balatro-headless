@@ -1,0 +1,50 @@
+# Does rehearsing the last boss earn more new Gold stickers a game? 600 fresh seeds, each played with it and without.
+# Run: python3 tools/experiment.py run rehearsal-test --work <work folder>
+
+question = "At Gold on Blue Deck, does v7xs-add7 earn more new stickers per 100 games when it rehearses the last boss to choose its final jokers?"
+why = """This is algorithm 2's registered test (S1-S3, 2026-12-17), moved from the cloud to chud's laptop because it needs more games than two \
+cores can play. If S1 holds, the same thing is tried on whole saves past Completionist+. If it doesn't, the search is dropped."""
+by = "The sticker goal and the hypothesis are chud's; the algorithm, the test and these predictions are Claude's, reviewed by chud."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "48 games in the cloud, 29 used while writing the code and 19 of a 200-game test stopped for time (no setting was changed after seeing them): 7 new stickers without, 14 with; 7 wins each. Extra per 100 games 14.6 [0.3, 28.9].",
+  "S1-S3 and their confidences were registered before the code and before any of those games, and stay as they were.",
+]
+limits = [
+  "Every game starts from the same 30 stickers, so this is the rate at the start of the sticker phase. It falls as a save fills up.",
+  "Everything is discovered here, unlike on a real save, so a few skip tags differ.",
+  "It costs time: about 40 s a game more in the cloud. Fewer games is the aim; hours are reported beside it.",
+]
+checks = ["repo", "experiment", "rehearse"]
+
+[[step]]
+name = "play"
+what = """Play 600 fresh seeds on Blue Deck at Gold at temperature 0, each twice: as add7 plays, and with the final jokers rehearsed. \
+cplus2u's 10 locked jokers are locked and its 30 Gold stickers count as already earned. No seed is chosen or skipped."""
+cmd = ["{python}", "tools/rehearsal_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--profile", "{work}/saves/cplus2u_profile.json", "--games", "600", "--workers", "12", "--seed-set", "s2-2026-12-17",
+       "--out", "{out}/games.jsonl"]
+
+[measure]
+cmd = ["{python}", "tools/rehearsal_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--profile", "{work}/saves/cplus2u_profile.json", "--games", "600", "--workers", "1", "--seed-set", "s2-2026-12-17",
+       "--out", "{out}/games.jsonl"]
+
+[[prediction]]
+id = "S1"
+says = "More new stickers per 100 games with rehearsal than without, on the same seeds"
+when = [["extra_stickers_per_100_games.mean", ">", 0]]
+confidence = 0.85
+
+[[prediction]]
+id = "S2"
+says = "At least 1.25 times as many new stickers"
+when = [["times_as_many", ">=", 1.25]]
+confidence = 0.6
+
+[[prediction]]
+id = "S3"
+says = "The Gold win rate drops by no more than 2 points"
+when = [["win_rate_change_points.mean", ">=", -2]]
+confidence = 0.75
