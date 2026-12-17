@@ -1068,3 +1068,30 @@ Polychrome, Negative, Rare) are only dealt once their item is discovered, so the
 worker played before it. Two of v7xs-noent's wins end with a different skip tag when replayed alone; each matches exactly
 with the right discoveries set. It touches v7xs-unlock, v7xs-fresh, v7xs-noent and v7xs-winonly. It also means the
 one-off-error retry, which starts from a new game, may not deal exactly the same games. A real save is right as it is.
+
+## Added 2026-12-16, after chud's 17:53 CST message: making the sim faster without changing a game; committed before the code
+
+Claude's, reviewed by chud. Goes into the same PR as the what-if template, so main takes both at once.
+
+**Where the time goes** (5 Gold wins, 1,308 moves, 46.3 ms a move in the cloud, observing included): playing the move 53%,
+play values 19%, offer values 18%, encoding 9%.
+- Playing a move: a third of the instructions are `boot.lua`'s own layout function, run for 358 objects a frame. 94% of
+  those calls change no position. 194 of the 358 are UI elements and about 60 are card shadows.
+- Pricing: 30% of the instructions put state back between plays, and the game's hand detection runs up to three times on
+  the same cards.
+- The JIT gives almost nothing: with it off the sim is 4% slower. It drops all its code about 30 times a game.
+
+**Changes, all in `harness/`:**
+1. Objects nothing reads (sprites, text, particles, card shadows) leave the list the game walks every frame. UI elements
+   leave it too, and are laid out only when something attached to them needs them.
+2. The layout function does the same arithmetic with fewer table reads.
+3. `what_if.lua` puts state back from a flat list, and a play's hand is detected once and reused.
+4. The JIT's limits, or turning it off, whichever the measurements favour. Off would also remove one of the two suspects
+   left for the nil `G` crash.
+
+**Not changed:** what the game does, frames per move, and what the policy sees.
+
+**Checks, for the total:** the same text at all 16,109 decisions recorded from main before any of this; the fast sim against
+the untouched game (`diff_check`, complete state after every action) on every deck at White and Gold and on every
+challenge (`tests/run_coverage_checks.sh`); `cplus2` with 0 mismatches; the launch checks. A change that fails one is
+dropped. No prediction about the size of the gain; it is reported as measured.
