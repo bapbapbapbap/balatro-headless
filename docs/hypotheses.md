@@ -142,3 +142,4 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 4: rehearsing a sale in the last boss; committed before the code](hypotheses-v7.md#added-2026-12-18-after-chuds-1015-cst-message-the-unlock-search-part-4-rehearsing-a-sale-in-the-last-boss-committed-before-the-code) | v7 |
 | [Added 2026-12-18, after chud's 10:15 CST message: unlock-search, registered before its data](hypotheses-v7.md#added-2026-12-18-after-chuds-1015-cst-message-unlock-search-registered-before-its-data) | v7 |
 | [Correction 2026-12-18 to part 3's checks, written before any data of the test](hypotheses-v7.md#correction-2026-12-18-to-part-3s-checks-written-before-any-data-of-the-test) | v7 |
+| [Correction 2026-12-18 to unlock-search's registration, before its data](hypotheses-v7.md#correction-2026-12-18-to-unlock-searchs-registration-before-its-data) | v7 |

@@ -1373,3 +1373,16 @@ Wee Joker unlocked the rehearsal still weighed two blinds and skipped one. The c
 with no joker locked, nothing is rehearsed. The design is unchanged. All of the file's checks pass on the branch, as does the Endless
 Mode check (pressed at the win, it matches Endless Mode set from the start, frame for frame, 257 moves); the runs the replay check
 played with the rehearsal were both lost, so Endless chosen inside a real search run is first checked by the test's own replay (F10).
+
+## Correction 2026-12-18 to unlock-search's registration, before its data
+
+Claude's. Written before the test has run; the form is corrected to match, so the run fixes these versions.
+- **More jokers are locked at C+ than the ten.** The registration took `cplus2u`'s ten locked jokers for the base saves'. A smoke replay
+  of base-012 shows 14 locked at C+: also Arrowhead, Bloodstone, Certificate and Throwback. The saves were never played for unlocks;
+  `cplus2u` was, in `unlock-run`.
+- **F5 measured the wrong thing.** Its metric, `unlocks.events_not_feats`, counted every unlock outside the four feats, and these four
+  extra jokers would have counted too. Arrowhead and Bloodstone opened at White on Checkered Deck in `unlock-run`, and the unlock runs play
+  Checkered every 15th run. F5 is now decided per joker: Merry Andy, Wee Joker, Stuntman and Astronomer each unlock on at most 1 save,
+  70%. Onyx Agate and Rough Gem are dropped from it: Claude has no count to rest them on.
+- Added to "seen": base-012's locks, and the smoke run of the whole search on base-012. Three unlock runs (64, 27 and 11 s, all lost)
+  and one Gold run; nothing unlocked; the 663 runs replay with 0 mismatches.
