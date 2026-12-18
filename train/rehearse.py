@@ -80,6 +80,8 @@ def in_a_copy(fn):
 
 
 class Rehearser:
+    name = "last_boss"
+
     def __init__(self, needs, screen=SCREEN, confirm=CONFIRM, keep=KEEP, rerolls=REROLLS, tag="rehearsal"):
         self.needs, self.screen, self.confirm, self.keep, self.rerolls, self.tag = needs, screen, confirm, keep, rerolls, tag
         self.run, self.plan, self.rolled, self.shops, self.log = None, [], 0, 0, []

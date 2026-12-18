@@ -149,6 +149,8 @@ def main():
     ap.add_argument("--past-cplus", type=int, default=0, help="with --stickers: stop after this many runs past Completionist+")
     ap.add_argument("--rehearse", action="store_true", help="with --stickers: choose the final jokers of those runs by "
                     "rehearsing the last boss (algorithm 2, train/rehearse.py)")
+    ap.add_argument("--feats", action="store_true", help="at every hand of every run, take a play or discard that the game's own "
+                    "check says unlocks a joker (train/unlock_search.py FeatCheck; docs/hypotheses-v7.md 2026-12-18, part 2)")
     ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
                     "can be given the same ones")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
@@ -160,6 +162,7 @@ def main():
     from common import rand_seed
     from rewards import REWARDS
     from rehearse import Rehearser
+    from unlock_search import Chain, FeatCheck
     from train import play_games
     plan = parse_plan(a.unlock_plan)
     if (a.past_cplus or a.rehearse) and not a.stickers:
@@ -201,7 +204,9 @@ def main():
         args.back, args.stake = nxt
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
         saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
-        args.chooser = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus else None
+        boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus else None
+        parts = [FeatCheck() if a.feats else None, boss]
+        args.chooser = Chain(parts) if any(parts) else None
         locked, needed, t0 = saves.locked_jokers(sim), saves.needs_sticker(sim), time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
         assert (ep["back"], ep["stake"]) == nxt, f"played {ep['back']} stake {ep['stake']}, scheduled {nxt}"
@@ -212,14 +217,17 @@ def main():
                           ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
-             "reopen_before": reopen, "menu_after": not a.no_menu, "endless": a.endless, "continue": sim.env.continue_next,
+             "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
+             "continue": sim.env.continue_next,
              "continued": sim.env.continued}
         if r["menu_after"]:
             sim.env.main_menu()
         r["unlocked_jokers"] = sorted(locked - saves.locked_jokers(sim))      # in the run or at the menu after it
         r["new_stickers"] = sorted(needed - saves.needs_sticker(sim))
+        if boss:
+            r["rehearsed"] = boss.log
         if args.chooser:
-            r["rehearsed"] = args.chooser.log
+            r["search"] = {k: v for k, v in args.chooser.log.items() if v and not (boss and k == boss.name)}
         with open(a.save, "a") as f:
             f.write(json.dumps(r) + "\n")
         played.append(r)

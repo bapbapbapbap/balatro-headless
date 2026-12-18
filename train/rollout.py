@@ -117,6 +117,23 @@ def greedy_move(sim, model, args, o):
         return int(model(*collate([o]))[0][0].argmax())
 
 
+class Policy:
+    """The policy at temperature 0, for a chooser (rehearse.py, unlock_search.py): policy(o) is its most likely move,
+    policy.ranked(o) every move from most to least likely."""
+
+    def __init__(self, sim, model, args):
+        self.sim, self.model, self.args = sim, model, args
+
+    def __call__(self, o):
+        return greedy_move(self.sim, self.model, self.args, o)
+
+    def ranked(self, o):
+        if getattr(self.args, "phase_split", False):
+            o["member"] = phase_member(self.sim.H.state_name())
+        with torch.no_grad():
+            return [int(i) for i in torch.argsort(self.model(*collate([o]))[0][0], descending=True)]
+
+
 def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
         # mode: "train" (sampled, steps kept for PPO), "eval" (sampled with a fixed RNG per seed, so
         # scores are comparable between rounds), "greedy" (most likely action; can loop forever
@@ -248,7 +265,7 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                     a = min(a, len(p) - 1)
                     logp = float(math.log(max(p[a], 1e-30)))
                 if chooser is not None:
-                    a = chooser.choose(sim, lambda x: greedy_move(sim, model, args, x), o, a)
+                    a = chooser.choose(sim, Policy(sim, model, args), o, a)
                     logp = float(math.log(max(p[a], 1e-30)))
                 if mode != "train" and sim.steps >= args.max_steps - 30:
                     tail.append((sim.H.state_name(), int(o["act"][a][0]), int(o["act"][a][1]),
@@ -302,6 +319,10 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                             # another play-out from the same handoff state: same moves up to here, its
                             # own sampling after (each rollout shares its RNG across experts)
                             srng = random.Random(f"eval-{seed}-rollout{ro}")
+                if done and chooser is not None and hasattr(chooser, "after_win") and sim.H.game_won \
+                        and not sim.H.endless_entered and chooser.after_win(sim, Policy(sim, model, args)):
+                    sim.go_endless()        # the win screen's Endless Mode, chosen at the win (unlock_search.py)
+                    done = False
                 if not done:
                     o = sim.observe()
                     if pst is not None:

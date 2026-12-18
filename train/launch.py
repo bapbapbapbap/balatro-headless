@@ -73,6 +73,8 @@ CHECKS = {
                  ["tests/rehearse_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "experiment": ("experiments: predictions fixed at the start, steps resume, every outcome scored by its own bound",
                    ["tests/experiment_check.py"], "", "ALL PASS"),
+    "unlock-search": ("the unlock search: the real game untouched, built hands found and unlocked, choices rehearsed, runs replay",
+                      ["tests/unlock_search_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "deal-order": ("practice games on a save's profile deal the same game in any order; a planted discovery is put back",
                    ["tests/deal_order_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/cplus2u_profile.json"],
                    "", "ALL PASS"),

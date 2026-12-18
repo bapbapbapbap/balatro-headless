@@ -307,6 +307,12 @@ class Sim:
         prev, self._prog = self._prog, p
         return prev, p, bool(done)
 
+    def go_endless(self):
+        """At the win screen (the step that won returned done): press Endless Mode and play on (boot.lua H.go_endless). The run's
+        record then says endless, and its replay sets Endless Mode from the start, which presses the button at the same frame."""
+        if self.H.go_endless() < 0:
+            raise RuntimeError("game never settled after Endless Mode")
+
     @property
     def progress(self):
         return dict(self._prog)

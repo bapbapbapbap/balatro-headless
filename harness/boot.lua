@@ -235,6 +235,17 @@ function H.settle(max_steps)
   return -max_steps   -- negative: never settled
 end
 
+-- The win screen's Endless Mode, pressed when settle() has returned at the win screen (a choice made at the win; train/unlock_search.py).
+-- settle() returns there after the same quiet frames at which, with H.endless set before the run, it presses the button and
+-- goes on, so the game sees the same frames either way, and a replay with H.endless set from the start matches.
+function H.go_endless()
+  assert(H.game_won and G.OVERLAY_MENU and G.STATE ~= G.STATES.GAME_OVER and not H.endless_entered, "not at the win screen")
+  H.endless = true
+  G.FUNCS.exit_overlay_menu()
+  H.endless_entered = true
+  return H.settle()
+end
+
 -- challenge: a challenge id from G.CHALLENGES. Started the way the game's challenge menu does
 -- (G.FUNCS.start_challenge_run): stake 1, the challenge passed to start_run, which applies its
 -- deck, rules, starting jokers and bans.
