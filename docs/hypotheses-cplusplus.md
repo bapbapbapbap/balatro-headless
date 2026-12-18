@@ -71,3 +71,50 @@ The sticker goal and the hypothesis are chud's; the algorithm, the test and thes
 - Every game starts from the same 30 stickers, so this is the rate at the start of the sticker phase. It falls as a save fills up.
 - Everything is discovered here, unlike on a real save, so a few skip tags differ.
 - It costs time: about 40 s a game more in the cloud. Fewer games is the aim; hours are reported beside it.
+
+## Results 2026-12-17: rehearsal-test (S1, S2, S3 all hit)
+
+Claude's, reviewed by chud. For the section registered after chud's 13:24 message. Run on chud's laptop, finished 17:07 CST, 0.67 h in all.
+
+- 600 seeds, Blue Deck at Gold, `cplus2u`'s record; 596 scored. New stickers: 93 without rehearsal, 138 with (1.48 times). Extra per 100 games +7.55
+  [4.69, 10.41]. Different jokers stickered: 30 without, 57 with.
+- Gold wins 68 without, 64 with: -0.67 points [-1.6, +0.26].
+- S1 hit, S2 hit, S3 hit; Brier score 0.082.
+- Cost: 37.2 s a game with rehearsal, 4.1 s without.
+- **4 games failed, all in the rehearsed arm** (GKVPHQP6, NH6K1SAI, R5J55Z5C, G2TIY3YE): a rehearsal copy ran with garbage collection stopped and hit
+  LuaJIT 2.0's memory ceiling. The tool drops a failed seed from both arms. Even the worst case for those 4 leaves S1 and S3 as hits; S2 would fall below
+  1.25 only if plain won all 4 with 5 new stickers each and rehearsal lost all 4. Fixed after the run: the copies collect garbage as usual.
+- **The 4 replayed with the fix, in the cloud (not part of the scored result):** all finish. Plain won 4 with 4 new stickers; rehearsal won 2 with 4.
+  Counted in, the totals would be 97 and 142 new stickers (1.46 times) and 72 and 66 wins (-1.0 points): the same three outcomes.
+
+## Added 2026-12-17, after chud's 20:38 CST message: cplusplus-baseline, registered before its data
+
+The hypothesis that C++ can take fewer games is chud's (13:15), reviewed by Claude. The schedule past C+, rehearsal, this test and these predictions are Claude's, reviewed by chud. chud gave no numbers of his own. Form: `experiments/cplusplus-baseline.toml`.
+
+**Question.** From the same 12 saves at Completionist+ and on the same seeds, how many new Gold stickers does add7 earn in 500 runs on Blue Deck at Gold, as it plays and with the last boss rehearsed?
+
+**Why.** The paper's claim is C++ from a new save in as few runs as possible (chud, 2026-12-17). This is the number a faster way has to beat, and the first test of rehearsal on real saves, where the stickers already earned grow as the save goes on.
+
+**Steps**
+1. Copy base-001 to base-012 up to their Completionist+ run, and play each on 500 runs on Blue Deck at Gold at temperature 0, as add7 plays. Seeds come from the name past, the same for both steps.
+2. The same 12 saves and seeds, with the final jokers of each Gold run chosen by rehearsing the last boss (train/rehearse.py).
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {work}/saves/past-reh --name reh --saves 12 --workers 12 --past-cplus 500 --against {work}/saves/past-plain plain`
+
+**Already seen, so not predictions**
+- rehearsal-test (600 seeds, every game from cplus2u's 30 stickers): new stickers 93 without, 138 with; Gold wins 68 and 64; 37.2 s a game with rehearsal, 4.1 s without.
+- The same 596 games put in random order, as one save playing 500 of them with its stickers growing (400 orders): about 28 new stickers without (25 to 30), about 52 with (47 to 55), 1.83 times as many (1.67 to 2.07). Plain play keeps winning with the same jokers, so it runs out sooner. In that test the rehearsal aimed at a fixed list; here it aims at what the save still lacks.
+- save-baseline's 33 saves that finished first: 756 runs to C+ on average. Their stickers at C+ are not counted yet.
+
+**Predictions**
+- C1: Rehearsal earns more new stickers than plain play, save for save: 92%. Decided by `paired.extra_new_stickers.mean > 0`.
+- C2: At least 1.5 times as many new stickers with rehearsal: 70%. Decided by `paired.times_as_many >= 1.5`.
+- C3: Plain play earns 18 to 40 new stickers a save in the 500 runs: 70%. Decided by `against.past_cplus.new_stickers.mean >= 18` and `against.past_cplus.new_stickers.mean <= 40`.
+- C4: Rehearsal earns 38 to 70 new stickers a save in the 500 runs: 65%. Decided by `past_cplus.new_stickers.mean >= 38` and `past_cplus.new_stickers.mean <= 70`.
+- C5: Rehearsal costs no more than 2 points of Gold win rate: 75%. Decided by `paired.win_rate_change_points.mean >= -2`.
+- C6: All 24 saves replay on new profiles, every run the same: 90%. Decided by `mismatches == 0` and `against.mismatches == 0` and `unselectable == 0` and `against.unselectable == 0`.
+
+**Limits**
+- 12 of the 36 saves: base-001 to base-012, picked by number before any was played on.
+- A fixed 500 runs past C+, not to C++. The ten jokers still locked on these saves are not attempted.
+- One deck, Blue. Hours include the time rehearsals take, with 12 saves side by side on chud's laptop.

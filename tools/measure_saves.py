@@ -6,6 +6,10 @@ profile by tools/measure_save.py, then one JSON line says what a save takes, in 
 finished: all the saves are there and the game's own record has Completionist+ on every one (or each holds --last-run
 runs). low95 and high95 are the 95% interval of the mean. Hours are play with this many saves going side by side on one
 machine, so they compare only with a set played the same way; runs compare with any.
+
+--past-cplus N: the saves were played on N runs past Completionist+ (play_saves.py --start-from); also reports the Gold stickers
+they earned there. --against DIR NAME: a second such set from the same saves with the same seeds, measured too and compared save
+by save under "paired".
 """
 import argparse
 import json
@@ -55,6 +59,15 @@ def combine_past(each, every=100):
             f"mean_after_every_{every}_runs": [round(st.mean(c), 1) for c in zip(*(p["curve"] for p in each))]}
 
 
+def paired(past, other):
+    """Save by save, this set against another played on from the same saves with the same seeds."""
+    new = [p["at_end"] - p["at_cplus"] for p in past]
+    new2 = [p["at_end"] - p["at_cplus"] for p in other]
+    won = [100 * (p["won"] / max(p["runs"], 1) - q["won"] / max(q["runs"], 1)) for p, q in zip(past, other)]
+    return {"saves": len(past), "extra_new_stickers": spread([x - y for x, y in zip(new, new2)], 2),
+            "times_as_many": round(sum(new) / max(sum(new2), 1), 3), "win_rate_change_points": spread(won, 2)}
+
+
 def combine(each, n, last_run=0):
     """each: measure_save.py's results, one per save."""
     stakes = sorted({s for m in each for s in m["by_stake"]}, key=int)
@@ -83,10 +96,11 @@ def main():
     ap.add_argument("--last-run", type=int, default=0)
     ap.add_argument("--past-cplus", type=int, default=0, help="the saves were played on this many runs past Completionist+: "
                     "also what they earned there")
+    ap.add_argument("--against", nargs=2, metavar=("DIR", "NAME"), help="with --past-cplus: a second set played on from the same "
+                    "saves with the same seeds; reported beside this one, save by save")
     a = ap.parse_args()
-    files = [p for p in paths(a.dir, a.name, a.saves) if os.path.exists(p)]
-    if not files:
-        raise SystemExit(f"no saves named {a.name} in {a.dir}")
+    if a.against and not a.past_cplus:
+        raise SystemExit("--against goes with --past-cplus")
 
     def one(path):
         p = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "measure_save.py"), "--src", a.src, "--save", path],
@@ -98,13 +112,26 @@ def main():
               f"{m['mismatches']} mismatches", flush=True)
         return m
 
-    with ThreadPoolExecutor(a.workers) as pool:
-        each = list(pool.map(one, files))
-    out = combine(each, a.saves, a.last_run)
-    if a.past_cplus:
-        past = [past_cplus(saves.read(p)) for p in files]
-        out["past_cplus"] = combine_past(past)
-        out["finished"] = out["finished"] and all(p["runs"] >= a.past_cplus or p["at_end"] == 150 for p in past)
+    def measure(folder, name):
+        files = [p for p in paths(folder, name, a.saves) if os.path.exists(p)]
+        if not files:
+            raise SystemExit(f"no saves named {name} in {folder}")
+        with ThreadPoolExecutor(a.workers) as pool:
+            each = list(pool.map(one, files))
+        got = combine(each, a.saves, a.last_run)
+        past = []
+        if a.past_cplus:
+            past = [past_cplus(saves.read(p)) for p in files]
+            got["past_cplus"] = combine_past(past)
+            got["finished"] = got["finished"] and all(p["runs"] >= a.past_cplus or p["at_end"] == 150 for p in past)
+        return got, past
+
+    out, past = measure(a.dir, a.name)
+    if a.against:
+        other, past2 = measure(*a.against)
+        out["against"] = other
+        out["finished"] = out["finished"] and other["finished"] and len(past) == len(past2)
+        out["paired"] = paired(past, past2)
     print(json.dumps(out), flush=True)
 
 

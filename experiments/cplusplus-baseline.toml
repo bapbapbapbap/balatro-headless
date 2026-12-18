@@ -1,0 +1,75 @@
+# The first C++ baseline: 12 finished saves played on 500 runs past Completionist+, as add7 plays and with the last boss rehearsed.
+# Run after save-baseline has finished all 36 saves: python3 tools/experiment.py run cplusplus-baseline --work <work folder>
+
+question = "From the same 12 saves at Completionist+ and on the same seeds, how many new Gold stickers does add7 earn in 500 runs on Blue Deck at Gold, as it plays and with the last boss rehearsed?"
+why = """The paper's claim is C++ from a new save in as few runs as possible (chud, 2026-12-17). This is the number a faster way has to beat, and the first \
+test of rehearsal on real saves, where the stickers already earned grow as the save goes on."""
+by = "The hypothesis that C++ can take fewer games is chud's (13:15), reviewed by Claude. The schedule past C+, rehearsal, this test and these predictions are Claude's, reviewed by chud. chud gave no numbers of his own."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "rehearsal-test (600 seeds, every game from cplus2u's 30 stickers): new stickers 93 without, 138 with; Gold wins 68 and 64; 37.2 s a game with rehearsal, 4.1 s without.",
+  "The same 596 games put in random order, as one save playing 500 of them with its stickers growing (400 orders): about 28 new stickers without (25 to 30), about 52 with (47 to 55), 1.83 times as many (1.67 to 2.07). Plain play keeps winning with the same jokers, so it runs out sooner. In that test the rehearsal aimed at a fixed list; here it aims at what the save still lacks.",
+  "save-baseline's 33 saves that finished first: 756 runs to C+ on average. Their stickers at C+ are not counted yet.",
+]
+limits = [
+  "12 of the 36 saves: base-001 to base-012, picked by number before any was played on.",
+  "A fixed 500 runs past C+, not to C++. The ten jokers still locked on these saves are not attempted.",
+  "One deck, Blue. Hours include the time rehearsals take, with 12 saves side by side on chud's laptop.",
+]
+checks = ["repo", "experiment", "save-loop", "reopen", "rehearse"]
+
+[[step]]
+name = "plain"
+what = """Copy base-001 to base-012 up to their Completionist+ run, and play each on 500 runs on Blue Deck at Gold at temperature 0, as add7 plays. \
+Seeds come from the name past, the same for both steps."""
+cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{work}/saves/past-plain",
+       "--name", "plain", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
+       "--past-cplus", "500", "--seed-name", "past"]
+
+[[step]]
+name = "rehearsed"
+what = """The same 12 saves and seeds, with the final jokers of each Gold run chosen by rehearsing the last boss (train/rehearse.py)."""
+cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{work}/saves/past-reh",
+       "--name", "reh", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
+       "--past-cplus", "500", "--seed-name", "past", "--rehearse"]
+
+[measure]
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{work}/saves/past-reh", "--name", "reh", "--saves", "12",
+       "--workers", "12", "--past-cplus", "500", "--against", "{work}/saves/past-plain", "plain"]
+
+[[prediction]]
+id = "C1"
+says = "Rehearsal earns more new stickers than plain play, save for save"
+when = [["paired.extra_new_stickers.mean", ">", 0]]
+confidence = 0.92
+
+[[prediction]]
+id = "C2"
+says = "At least 1.5 times as many new stickers with rehearsal"
+when = [["paired.times_as_many", ">=", 1.5]]
+confidence = 0.7
+
+[[prediction]]
+id = "C3"
+says = "Plain play earns 18 to 40 new stickers a save in the 500 runs"
+when = [["against.past_cplus.new_stickers.mean", ">=", 18], ["against.past_cplus.new_stickers.mean", "<=", 40]]
+confidence = 0.7
+
+[[prediction]]
+id = "C4"
+says = "Rehearsal earns 38 to 70 new stickers a save in the 500 runs"
+when = [["past_cplus.new_stickers.mean", ">=", 38], ["past_cplus.new_stickers.mean", "<=", 70]]
+confidence = 0.65
+
+[[prediction]]
+id = "C5"
+says = "Rehearsal costs no more than 2 points of Gold win rate"
+when = [["paired.win_rate_change_points.mean", ">=", -2]]
+confidence = 0.75
+
+[[prediction]]
+id = "C6"
+says = "All 24 saves replay on new profiles, every run the same"
+when = [["mismatches", "==", 0], ["against.mismatches", "==", 0], ["unselectable", "==", 0], ["against.unselectable", "==", 0]]
+confidence = 0.9

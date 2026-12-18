@@ -120,7 +120,8 @@ class Rehearser:
         """New stickers this run earns if `moves` are played, then the policy to the end, in one re-dealt future. None: a move
         isn't offered."""
         def play():
-            sim.env.lua.execute('collectgarbage("stop")')       # the copy is thrown away: a sixth faster
+            # Garbage is collected as usual: with it stopped, a long rehearsal hit LuaJIT 2.0's memory ceiling (4 of 596 rehearsal-test
+            # games, 2026-12-17).
             sim.H.redeal(seed)
             sim.build_phi = False
             o = sim.observe()
