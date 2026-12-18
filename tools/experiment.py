@@ -53,6 +53,8 @@ def problems_in(form):
         out.append("measure needs cmd (a list)")
     for p in form["prediction"]:
         c = p.get("confidence")
+        if p.get("no_confidence") and c is None:     # its owner gave none (docs/experiments.md): scored, left out of the Brier score
+            c = 0.5
         if not p.get("says") or not isinstance(c, (int, float)) or not 0.5 <= c < 1:
             out.append(f"prediction {p.get('id')}: needs says, and a confidence from 0.5 to under 1 (below 0.5, predict the opposite)")
         if not p.get("when"):
@@ -106,13 +108,18 @@ def score(form, results):
     rows = []
     for p in form["prediction"]:
         hit = holds(results, p["when"])
-        rows.append({"id": p["id"], "says": p["says"], "confidence": p["confidence"],
+        rows.append({"id": p["id"], "says": p["says"], "confidence": p.get("confidence"),
                      "outcome": ("HIT" if hit else "MISS") if results["finished"] else "OPEN",
                      "got": {w[0]: metric(results, w[0]) for w in p["when"]}})
     brier = None
     if results["finished"]:
-        brier = round(sum((r["confidence"] - (r["outcome"] == "HIT")) ** 2 for r in rows) / len(rows), 3)
+        rated = [r for r in rows if r["confidence"] is not None]
+        brier = round(sum((r["confidence"] - (r["outcome"] == "HIT")) ** 2 for r in rated) / len(rated), 3) if rated else None
     return rows, brier
+
+
+def conf(c):
+    return "none given" if c is None else f"{c:.0%}"
 
 
 def show(v):
@@ -127,10 +134,10 @@ def report(name, form, results, state):
            f"Hours in all, checks and replays included: {wall:.2f}.**"
            + ("" if results["finished"] else " Not finished: every prediction is open."), "",
            "| | Prediction | Confidence | Outcome | Measured |", "|---|---|---|---|---|"]
-    out += [f"| {r['id']} | {r['says']} | {r['confidence']:.0%} | {r['outcome']} | "
+    out += [f"| {r['id']} | {r['says']} | {conf(r['confidence'])} | {r['outcome']} | "
             + ", ".join(f"{k} {show(v)}" for k, v in r["got"].items()) + " |" for r in rows]
     if brier is not None:
-        out += ["", f"Brier score of the confidences: {brier} (0 is perfect, always saying 50% gives 0.25)."]
+        out += ["", f"Brier score of the confidences given: {brier} (0 is perfect, always saying 50% gives 0.25)."]
     if form.get("baseline"):
         b = {k: v for k, v in form["baseline"].items() if k != "name"}
         out += ["", f"Against {form['baseline'].get('name', 'the baseline')}:", "", "| Metric | Baseline | Now |", "|---|---|---|"]
@@ -150,7 +157,7 @@ def registration(name, form, date, after):
     if form.get("seen"):
         s += ["", "**Already seen, so not predictions**"] + [f"- {x}" for x in form["seen"]]
     s += ["", "**Predictions**"]
-    s += [f"- {p['id']}: {p['says']}: {p['confidence']:.0%}. Decided by "
+    s += [f"- {p['id']}: {p['says']}: {conf(p.get('confidence'))}. Decided by "
           + " and ".join(f"`{' '.join(str(x) for x in w)}`" for w in p["when"]) + "." for p in form["prediction"]]
     if form.get("limits"):
         s += ["", "**Limits**"] + [f"- {x}" for x in form["limits"]]

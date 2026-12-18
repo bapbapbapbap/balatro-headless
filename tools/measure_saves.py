@@ -68,6 +68,28 @@ def paired(past, other):
             "times_as_many": round(sum(new) / max(sum(new2), 1), 3), "win_rate_change_points": spread(won, 2)}
 
 
+FEATS = ("j_brainstorm", "j_hit_the_road", "j_seeing_double", "j_ticket")     # chud's prediction, docs/hypotheses-v7.md 2026-12-18
+
+
+def unlocks_past(runs, m):
+    """The jokers locked at Completionist+ and the run past it at which each unlocked (None: still locked), from the replay (m:
+    measure_save.py's result, whose unlocked_in counts from run 1)."""
+    cplus = saves.cplus_run(runs)
+    return {j: (r - cplus if r else None) for j, r in m["unlocked_in"].items()
+            if j in set(m["locked"]) or (r and r > cplus)}
+
+
+def combine_unlocks(each, by=300):
+    """Over the saves: locked at C+, unlocked past it, and per joker in how many saves it was locked, unlocked, and unlocked by run `by`."""
+    jokers = sorted({j for u in each for j in u})
+    per = {j: {"locked_at_cplus": sum(j in u for u in each), "unlocked": sum(u.get(j) is not None for u in each),
+               f"by_{by}": sum(u.get(j) is not None and u[j] <= by for u in each)} for j in jokers}
+    return {"locked_at_cplus": spread([len(u) for u in each], 2), "unlocked": spread([sum(v is not None for v in u.values()) for u in each], 2),
+            "still_locked": spread([sum(v is None for v in u.values()) for u in each], 2), "by_joker": per,
+            "saves_all_unlocked": sum(all(v is not None for v in u.values()) for u in each),
+            f"feats_missed_by_{by}": sum(per[j]["locked_at_cplus"] - per[j][f"by_{by}"] for j in FEATS if j in per)}
+
+
 def combine(each, n, last_run=0):
     """each: measure_save.py's results, one per save."""
     stakes = sorted({s for m in each for s in m["by_stake"]}, key=int)
@@ -121,8 +143,10 @@ def main():
         got = combine(each, a.saves, a.last_run)
         past = []
         if a.past_cplus:
-            past = [past_cplus(saves.read(p)) for p in files]
+            lists = [saves.read(p) for p in files]
+            past = [past_cplus(r) for r in lists]
             got["past_cplus"] = combine_past(past)
+            got["unlocks"] = combine_unlocks([unlocks_past(r, m) for r, m in zip(lists, each)])
             got["finished"] = got["finished"] and all(p["runs"] >= a.past_cplus or p["at_end"] == 150 for p in past)
         return got, past
 

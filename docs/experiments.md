@@ -35,6 +35,8 @@ prediction from changing after its data.
 3. Every prediction is scored by its own metric and bound: HIT, MISS, or OPEN while the experiment isn't finished. A metric
    the results don't have is an error, not a MISS.
 4. Confidence is scored too (Brier: the mean squared gap between confidence and outcome; always saying 50% gives 0.25).
+   A prediction whose owner gave no confidence says `no_confidence = "why"` instead: it is scored HIT or MISS and left out of
+   the Brier score (added 2026-12-18, for chud's prediction on the feats).
 5. Every report gives **runs and hours** (chud, 2026-12-16): runs played, hours of play, and the hours the whole
    experiment took, checks and replays included.
 
