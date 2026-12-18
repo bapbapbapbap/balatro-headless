@@ -1181,3 +1181,35 @@ chud's go; Claude's design. It changes how three saves of `save-baseline` finish
 **Limits**
 - The move is made when the save is stuck, not on a schedule. A player who restarts the game every day would have had Ghost sooner and climbed it in between; the count differs by about the Red runs at White, one or two a stuck save.
 - The same drop can hit a joker or a voucher, which doesn't stop a save short of Completionist+ and so wouldn't show. Before C++ work, later experiments should reopen after every run, or check `H.dropped_locks()` on each save.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search (roadmap step 5), part 1: practice games no longer carry discoveries from one to the next; committed before the code
+
+chud's order (build the unlock search, this part first); Claude's design, reviewed by chud. Parts 2 to 4 are registered in their own
+sections, each before its code; the test on whole saves is registered last, before its data.
+
+**The fault** (found 12-16 by #173's chat, `Results 2026-12-16: the what-if template`). A game played on a save's profile
+(`Sim(unlock_profile=...)`: training, `tools/unlock_test.py`, `eval_ladder.py --profile`) gets the profile's locks put back before it
+starts (`boot.lua` H.apply_locked), and nothing else. What it discovered stays for the worker's next game. Five skip tags are dealt
+only once the thing they need is discovered (`game.lua`: Rare needs Blueprint, Negative, Foil, Holographic and Polychrome need their
+edition; `common_events.lua` get_current_pool), so the tags a seed deals depend on the games played before it. Read from the code,
+the same goes for the profile's own table (career stats, deck wins, joker and voucher use): an unlock that reads a career stat
+(Troubadour's single-hand streak, Mr. Bones' losses ...) can fire in one order and not in another, and an unlock changes what the
+shop deals from then on.
+
+**The fix.** A profile is what the game itself keeps between sessions: for every card, blind and tag whether it is unlocked and
+discovered (the game's meta file), and the profile table (`G.PROFILES[n]`). `tools/save_profile.py` writes all of it, the table
+in the game's own packing (`STR_PACK`). A practice game starts from that, every time: the first game on a profile takes a copy of
+the whole state after the profile is put on, and every later game puts that copy back first, as a new process would. A profile
+written before today (locks only) gets the same treatment from what a new profile has, so it is order-free too, just not the save's
+own discoveries. Real saves (`play_save.py`) never use a profile and don't change.
+
+**`cplus2u`'s profile is rebuilt** from its 891 runs with the new fields (`saves/cplus2u_profile.json`).
+
+**Check** (`tests/deal_order_check.py`, a launch check): on `cplus2u`'s profile, add7 at temperature 0 plays a few seeds in one order
+on one sim and in the opposite order on a new sim; every seed must give the same moves, the same end and the same unlocks. A planted
+fault must be caught: a discovery made by hand between two games (Foil) is undone before the next one, and with the fix switched off
+the same plant changes that game.
+
+**What it touches, not redone.** v7xs-unlock, -fresh, -noent, -winonly trained with the leak, and `unlock_test.py`'s 1,000-seed tests
+compared policies on it. Claude's guess: a little noise, no tilt. The one-off-error retry starts a new game from the profile, so it now
+deals exactly the same games.
