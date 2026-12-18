@@ -83,10 +83,13 @@ def combine_unlocks(each, by=300):
     """Over the saves: locked at C+, unlocked past it, and per joker in how many saves it was locked, unlocked, and unlocked by run `by`."""
     jokers = sorted({j for u in each for j in u})
     per = {j: {"locked_at_cplus": sum(j in u for u in each), "unlocked": sum(u.get(j) is not None for u in each),
-               f"by_{by}": sum(u.get(j) is not None and u[j] <= by for u in each)} for j in jokers}
+               f"by_{by}": sum(u.get(j) is not None and u[j] <= by for u in each),
+               "still_locked": sum(j in u and u[j] is None for u in each)} for j in jokers}
+    events = sum(v["unlocked"] for v in per.values())
     return {"locked_at_cplus": spread([len(u) for u in each], 2), "unlocked": spread([sum(v is not None for v in u.values()) for u in each], 2),
             "still_locked": spread([sum(v is None for v in u.values()) for u in each], 2), "by_joker": per,
-            "saves_all_unlocked": sum(all(v is not None for v in u.values()) for u in each),
+            "saves_all_unlocked": sum(all(v is not None for v in u.values()) for u in each), "events": events,
+            "events_not_feats": events - sum(per[j]["unlocked"] for j in FEATS if j in per),
             f"feats_missed_by_{by}": sum(per[j]["locked_at_cplus"] - per[j][f"by_{by}"] for j in FEATS if j in per)}
 
 
