@@ -2,10 +2,18 @@
 F1. the feat check leaves the game's complete state as it was;
 F2. a hand built to hold the cards (five Jacks, a Royal Flush, four 7 of Clubs, five Gold Cards) gets the move found, and that move,
     played in the real game, unlocks the joker; F3. with no such cards, no move is changed;
+U1. rehearsing choices for unlocks leaves the real game's complete state as it was; U2. with the real game's hidden streams dealt
+    again, the same choices; U3. a skip is chosen while a win-in-few-rounds joker is locked, and nothing is rehearsed once no joker is locked;
+U4. Endless Mode pressed at the win matches Endless Mode set from the start, frame for frame; U5. a run played with the unlock search
+    (Endless chosen at the win included) replays move for move on a new profile from its record;
+B1. rehearsing a sale in the last boss leaves the state as it was, and with the hidden streams dealt again chooses the same;
+B2. a sale of a joker that has its sticker, outside the last boss or below Gold changes nothing; B3. once keep is chosen the joker isn't
+    sold in that boss; B4. Gold runs played with both rehearsals replay move for move.
 
   python3 tests/unlock_search_check.py <game source> <weights>
 """
 import os
+import random
 import sys
 from argparse import Namespace
 
@@ -103,8 +111,180 @@ def main():
         check(f"F2 {key}: the {kind} is found ({found and found['move']}), the state is untouched, and in the real game it unlocks",
               ok and same and locked and G.P_CENTERS[key].unlocked is True,
               f"found {found}, same state {same}, locked before {locked}, after {G.P_CENTERS[key].unlocked}")
+    part3(src, args, model, check)
+    part4(src, args, model, check)
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}")
     sys.exit(1 if fails else 0)
+
+
+def run_args(args, **kw):
+    a = Namespace(**vars(args))
+    a.__dict__.update(verify_wins=False, save_games="none", eval_temp=0.0, survive=0, shun_stickers=0, no_skip=0, backs=[], stakes=[],
+                      challenges=[], stuck_ends=True, chooser=None, **kw)
+    return a
+
+
+def play(sim, model, a, seed):
+    import rollout
+    from rewards import REWARDS
+    return rollout.play_games(sim, model, REWARDS[a.reward], random.Random(0), a, 0, (model.state_dict(), [seed], "eval", 0, 0), set())[0]
+
+
+def part3(src, args, model, check):
+    import diff_check
+    import saves
+    from rehearse import in_a_copy
+    from rollout import Policy
+    from sim import Sim, sim_kwargs
+    from unlock_search import UnlockRehearser
+
+    def new():
+        s = Sim(src, args.mods, mode=args.actions, enc=args.enc, save_mode=True, **sim_kwargs(args))
+        s.env.lua.execute(diff_check.DUMP, s.H)
+        return s
+    seen = {"n": 0, "same_state": 0, "same_choice": 0, "picks": []}
+
+    class Checked(UnlockRehearser):
+        def weigh(self, sim, choices, mine, horizon, at):
+            def again():
+                sim.H.redeal("another hidden future")
+                return UnlockRehearser.weigh(self, sim, choices, mine, horizon, at)
+            before, n, log = sim.H.state_dump(), self.n, list(self.log)
+            got = UnlockRehearser.weigh(self, sim, choices, mine, horizon, at)
+            after = self.n, list(self.log)
+            self.n, self.log = n, log
+            seen["same_choice"] += in_a_copy(again) == got
+            self.n, self.log = after
+            seen["n"] += 1
+            seen["same_state"] += sim.H.state_dump() == before
+            seen["picks"].append(" ".join(choices[got]))
+            return got
+
+    # U4: Endless pressed at the win = Endless from the start
+    a = run_args(args, back="b_red", stake=1)
+    sim = new()
+    policy = Policy(sim, model, a)
+    won = None
+    for seed in ("ENDLSS01", "ENDLSS02", "ENDLSS03", "ENDLSS04"):
+        o, done = sim.reset(seed, "b_red", 1), False
+        while not done and sim.steps < 3000:
+            _, _, done = sim.step(policy(o))
+            if not done:
+                o = sim.observe()
+        if sim.H.game_won:
+            won = seed
+            break
+    if won is None:
+        check("U4 a won run to press Endless Mode in", False)
+    else:
+        sim.go_endless()
+        for _ in range(60):
+            o = sim.observe()
+            if not len(o["act"]):
+                break
+            _, _, done = sim.step(policy(o))
+            if done:
+                break
+        acts, desc, end = list(sim.route), list(sim.desc), sim.H.state_dump()
+        b = new()
+        b.env.endless = True
+        b.reset(won, "b_red", 1)
+        ok = True
+        for i, d in zip(acts, desc):
+            b.observe()
+            ok &= str(b.H.action_desc(i + 1)) == d
+            b.step(i)
+        check(f"U4 Endless Mode pressed at the win ({won}) matches Endless Mode from the start, {len(acts)} moves",
+              ok and b.H.state_dump() == end)
+
+    # U1-U3, U5: a run with the unlock search on a new save; then the same run replayed on another new save from its record
+    sim = new()
+    a.chooser = Checked(futures=1, keep=1)
+    played = []
+    for seed in ("UNLKSRC1", "UNLKSRC2"):
+        ep = play(sim, model, a, seed)
+        played.append({"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "acts": ep["acts"], "desc": ep["desc"],
+                       "final": ep["final"], "n": ep["n"], "progress": ep["progress"], "endless": bool(sim.H.endless_entered),
+                       "actions": args.actions, "enc": args.enc})
+        if ep["progress"]["won"]:
+            break
+    n = seen["n"]
+    check(f"U1 {n} rehearsals leave the real game's complete state as it was", n >= 3 and seen["same_state"] == n, str(seen))
+    check("U2 with the hidden streams dealt again, the same choices", seen["same_choice"] == n, str(seen))
+    check("U3 a skip is chosen while Merry Andy and Wee Joker are locked", "skip_blind" in seen["picks"], str(seen["picks"][:20]))
+    other = new()
+    problems = [(i, saves.replay_run(other, r)) for i, r in enumerate(played, 1)]
+    problems = [x for x in problems if x[1]]
+    check(f"U5 the runs ({', '.join(('won' if r['progress']['won'] else 'lost') + (' in Endless' if r['endless'] else '') for r in played)})"
+          " replay move for move, in order, on a new save", not problems, str(problems[:2]))
+    G = sim.env.lua.globals().G
+    for k in sim.env.joker_keys():
+        G.P_CENTERS[k].unlocked = True
+    a.chooser = UnlockRehearser(futures=1, keep=1)
+    ep = play(sim, model, a, "UNLKSRC3")
+    check("U3 with no joker locked, nothing is rehearsed", not a.chooser.log, str(a.chooser.log[:2]))
+
+
+def part4(src, args, model, check):
+    import diff_check
+    from rehearse import in_a_copy
+    from rollout import Policy
+    from sim import Sim, sim_kwargs
+    from unlock_search import BossSells, Chain, load_lua
+    from rehearse import Rehearser
+    sim = Sim(src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
+    sim.env.lua.execute(diff_check.DUMP, sim.H)
+    a = run_args(args, back="b_blue", stake=8)
+    policy = Policy(sim, model, a)
+    load_lua(sim)
+    everything = set(sim.env.joker_keys())
+    found = None
+    for seed in ("P15GGBHW", "1GGBXA2I", "GVMW37YB"):          # tests/rehearse_check.py's: each reaches the last shop
+        o, done = sim.reset(seed, "b_blue", 8), False
+        while not done and sim.steps < 3000 and not sim.H.in_last_boss():
+            _, _, done = sim.step(policy(o))
+            if not done:
+                o = sim.observe()
+        sells = [i for i in range(len(o["act"])) if str(sim.H.action_desc(i + 1)).startswith("sell_joker")] if not done else []
+        if sells:
+            found = (seed, o, sells[0])
+            break
+    if found is None:
+        check("B1 a last boss with a joker to sell", False)
+        return
+    seed, o, sell = found
+    b = BossSells(lambda: everything, futures=6)
+    b.start("t")
+    before = sim.H.state_dump()
+    got = b.choose(sim, policy, o, sell)
+    same = sim.H.state_dump() == before
+
+    def again():
+        sim.H.redeal("another hidden future")
+        c = BossSells(lambda: everything, futures=6)
+        c.start("t")
+        return c.choose(sim, policy, o, sell)
+    check(f"B1 {seed}: the sale rehearsed ({b.log[-1] if b.log else None}); state as it was; same choice with the streams dealt again",
+          bool(b.log) and same and in_a_copy(again) == got)
+    held = sim.env.jokers_held()
+    key = BossSells.sold(sim, sell, held)
+    none = BossSells(lambda: everything - {key})
+    none.start("t")
+    sim.stake = 1
+    low = BossSells(lambda: everything).choose(sim, policy, o, sell)
+    sim.stake = 8
+    check("B2 a joker with its sticker, or a run below Gold: the sale stands", none.choose(sim, policy, o, sell) == sell and low == sell
+          and not none.log)
+    b.kept.add(key)
+    check("B3 once keep is chosen, the joker isn't sold in that boss", BossSells.sold(sim, b.choose(sim, policy, o, sell), held) != key)
+    eps, again = [], []
+    for s in ("P15GGBHW", "1GGBXA2I"):
+        a.chooser = Chain([Rehearser(lambda: everything, screen=2, confirm=3, keep=2, rerolls=0), BossSells(lambda: everything, futures=4)])
+        e = play(sim, model, a, s)
+        eps.append(e)
+        again.append(sim.replay(e["seed"], e["back"], e["stake"], e["acts"], e["desc"]))
+    check("B4 Gold runs with both rehearsals replay move for move", all(not p and f == e["final"] for (_, _, f, p), e in zip(again, eps)),
+          str([p for *_, p in again]))
 
 
 if __name__ == "__main__":

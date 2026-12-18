@@ -151,6 +151,11 @@ def main():
                     "rehearsing the last boss (algorithm 2, train/rehearse.py)")
     ap.add_argument("--feats", action="store_true", help="at every hand of every run, take a play or discard that the game's own "
                     "check says unlocks a joker (train/unlock_search.py FeatCheck; docs/hypotheses-v7.md 2026-12-18, part 2)")
+    ap.add_argument("--unlock-runs", type=int, default=0, help="with --stickers: first play up to this many runs past Completionist+ "
+                    "for the jokers still locked, at White on the 15 decks in turn, with choices rehearsed for unlocks "
+                    "(train/unlock_search.py UnlockRehearser; docs/hypotheses-v7.md 2026-12-18, part 3), then the sticker runs")
+    ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
+                    "joker that still needs a sticker against keeping it (train/unlock_search.py BossSells; part 4)")
     ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
                     "can be given the same ones")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
@@ -162,11 +167,13 @@ def main():
     from common import rand_seed
     from rewards import REWARDS
     from rehearse import Rehearser
-    from unlock_search import Chain, FeatCheck
+    from unlock_search import BossSells, Chain, FeatCheck, UnlockRehearser
     from train import play_games
     plan = parse_plan(a.unlock_plan)
-    if (a.past_cplus or a.rehearse) and not a.stickers:
-        raise SystemExit("--past-cplus and --rehearse go with --stickers")
+    if (a.past_cplus or a.rehearse or a.unlock_runs) and not a.stickers:
+        raise SystemExit("--past-cplus, --rehearse and --unlock-runs go with --stickers")
+    if a.boss_sells and not a.rehearse:
+        raise SystemExit("--boss-sells goes with --rehearse")
     if a.rehearse and a.temp:
         raise SystemExit("--rehearse plays its copies at temperature 0, so the run must be too")
     args, sim, model, it = load(a)
@@ -188,7 +195,12 @@ def main():
         if a.past_cplus and cplus and len(played) - cplus >= a.past_cplus:
             print(f"STOP: {a.past_cplus} runs past Completionist+ (run {cplus})", flush=True)
             break
-        nxt, why = next_run(sim, plan, a.stickers)
+        unlocking = bool(a.unlock_runs and cplus and len(played) - cplus < a.unlock_runs and saves.locked_jokers(sim))
+        if unlocking:       # part 3: White, the 15 decks in turn by run number, losses allowed
+            decks = sorted(sim.env.deck_keys())
+            nxt, why = (decks[len(played) % len(decks)], 1), None
+        else:
+            nxt, why = next_run(sim, plan, a.stickers)
         reopen = None
         if nxt is None and not plan and why.startswith("every unlocked deck has a Gold win"):
             got, stop = unstick(sim, played)
@@ -204,8 +216,9 @@ def main():
         args.back, args.stake = nxt
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
         saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
-        boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus else None
-        parts = [FeatCheck() if a.feats else None, boss]
+        boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus and not unlocking else None
+        parts = [FeatCheck() if a.feats else None, UnlockRehearser() if unlocking else None, boss,
+                 BossSells(lambda: saves.needs_sticker(sim)) if boss and a.boss_sells else None]
         args.chooser = Chain(parts) if any(parts) else None
         locked, needed, t0 = saves.locked_jokers(sim), saves.needs_sticker(sim), time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
@@ -219,7 +232,7 @@ def main():
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
              "continue": sim.env.continue_next,
-             "continued": sim.env.continued}
+             "continued": sim.env.continued, "phase": "unlocks" if unlocking else None}
         if r["menu_after"]:
             sim.env.main_menu()
         r["unlocked_jokers"] = sorted(locked - saves.locked_jokers(sim))      # in the run or at the menu after it
