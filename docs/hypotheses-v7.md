@@ -1213,3 +1213,42 @@ the same plant changes that game.
 **What it touches, not redone.** v7xs-unlock, -fresh, -noent, -winonly trained with the leak, and `unlock_test.py`'s 1,000-seed tests
 compared policies on it. Claude's guess: a little noise, no tilt. The one-off-error retry starts a new game from the profile, so it now
 deals exactly the same games.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 2: the feat check at every hand; committed before the code
+
+chud's design (at each hand decision, test whether any offered play or discard fires an unlock, and take it), written up by Claude.
+
+**Why.** Four of the ten jokers still locked on `cplus2u` unlock on the cards of one play or one discard, checked by the game as it
+happens (`state_events.lua`: a play calls `check_for_unlock{type = 'hand_contents', cards = G.play.cards}`, a discard
+`{type = 'discard_custom', cards = <the discarded cards>}`; `common_events.lua`):
+
+| Joker | The game's test |
+|---|---|
+| Golden Ticket | a play with 5 or more Gold Cards |
+| Seeing Double | a play with 4 or more 7 of Clubs |
+| Hit the Road | a discard with 5 or more Jacks |
+| Brainstorm | a discard that the game's hand evaluation calls a Straight Flush, lowest rank 10 (a Royal Flush) |
+
+The policy never aims at these: it doesn't know they exist. When the cards for one are in hand it plays what wins.
+
+**What it does.** At every hand decision of every run of the save (any deck, any stake), while the game's lock list holds a joker
+whose condition is checked on a play or a discard: for each play and each discard on offer, the game's own `check_for_unlock` is run
+with those cards against a copy of its lock list, with `unlock_card` recording instead of unlocking. Nothing in the game changes; the
+check reads only the cards. If any move fires an unlock: the policy's own move if it is one, otherwise the firing move the policy
+ranks highest. Otherwise the policy's move stands. No joker is named; the game's condition types pick which checks run. The move is
+an ordinary move, so the run replays on the untouched game as before. The run's record lists the moves the check took.
+
+**Checks** (`tests/unlock_search_check.py`, a launch check): the game's complete state is the same before and after the check; a hand
+built to hold the cards (five Jacks; a Royal Flush) is found and, played in the real game, unlocks the joker; without such cards no
+move is changed; the run replays move for move.
+
+**chud's prediction** (his words, 10:15): on the 12 base saves, Hit the Road, Seeing Double, Golden Ticket and Brainstorm unlock
+within the first 300 runs wherever they're locked. He gave no confidence, so it is scored HIT or MISS and left out of the Brier
+score. Decided in the test on whole saves (registered last): for each of the four, every save of base-001 to base-012 that has it
+locked at Completionist+ unlocks it by run 300 past Completionist+.
+
+**Claude's review.** A deck as dealt has 4 Jacks and one 7 of Clubs, and no Gold Cards. So Hit the Road needs a fifth Jack, Seeing
+Double three more 7s of Clubs and Golden Ticket five Gold Cards, all in hand at once; only Brainstorm can come from a deck as dealt.
+The check alone fires only when play has already put such cards in the deck. Getting them there is what part 3 searches for (tarot
+and pack choices), so the prediction is a test of parts 2 and 3 together. Claude's own predictions, with confidences, come with the
+test's registration, from a count over games already on record.
