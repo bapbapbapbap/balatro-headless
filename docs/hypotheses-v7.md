@@ -1302,3 +1302,27 @@ on a new profile with the run's record (Endless Mode from the start presses the 
 
 **Not done here.** Buying in the shop for unlocks (a Planet for Astronomer, a Tarot for the deck's suits) and the Spectral cards. The
 policy's own shop choices stand. Whether that leaves Astronomer, Onyx Agate or Rough Gem out of reach is part of what the test shows.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 4: rehearsing a sale in the last boss; committed before the code
+
+The idea is in STATUS from 12-17 (Claude's, noted while reading `rehearsal-test`'s games); chud's order to build it now. Design
+Claude's, reviewed by chud.
+
+**Why.** A joker earns its Gold sticker by being held when a Gold run is won. The last-boss rehearsal (`train/rehearse.py`) acts only in
+the shop before the ante 8 boss. In the boss itself the policy sometimes sells a joker that still needs its sticker, and the sticker is
+lost with it whether the sale helped win or not.
+
+**What it does.** In the sticker runs (Gold, past Completionist+, with `--rehearse`), during the ante 8 Boss Blind: when the policy's move
+sells a joker that still has no Gold sticker, two choices are played out by the policy in copies with re-dealt random streams, to the
+end of the run:
+1. the sale, as the policy chose it;
+2. keep: the policy's highest-ranked move that doesn't sell that joker, and for the rest of the boss any later sale of it is replaced
+   the same way.
+
+Worth: the new stickers held at the win, 0 if the run is lost (the last-boss rehearsal's measure). 20 futures each (that rehearsal's
+confirming count), the same made-up seeds for both choices. Keep wins only if it is worth more; a tie goes to the sale. If keep is
+chosen, the real run holds the joker through the boss by the same rule. Each decision is recorded with both worths.
+
+**Checks** (`tests/unlock_search_check.py`): the real game's complete state is the same after the rehearsal; with every hidden stream
+of the real game dealt again, the choice is the same; a sale of a joker that has its sticker, or outside the last boss, or at any stake
+below Gold, changes nothing; once keep is chosen the joker isn't sold in that boss; the run replays move for move.
