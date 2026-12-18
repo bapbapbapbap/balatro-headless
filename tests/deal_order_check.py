@@ -1,7 +1,8 @@
 """Practice games on a save's profile deal the same game whatever was played before (docs/hypotheses-v7.md, 2026-12-18 10:15
 section, part 1). On the profile, add7 at temperature 0:
-D1. plays some seeds in one order on one sim and in the opposite order on a new sim: every seed, the same moves, end and unlocks;
-D2. a discovery flipped by hand between two games (Foil's edition, which the Foil Tag needs) is put back before the next game;
+D1. plays some seeds in one order on one sim and in the opposite order on a new sim: every seed, the same screen at every decision
+    (skip tags included), the same moves, end and unlocks;
+D2. discoveries flipped by hand between two games (what the five skip tags need) are put back before the next game;
 D3. with the fix switched off, the same plant changes that game (so D2 can fail);
 D4. the profile's discoveries and table are what the game holds after the first game is set up.
 
@@ -46,12 +47,14 @@ def main():
     model.eval()
 
     def play(sim, seed, back, stake):
-        o, done = sim.reset(seed, back, stake), False
+        """The game as a player sees it: what is on screen at every decision (skip tags included), the moves, the end, the unlocks."""
+        o, done, seen = sim.reset(seed, back, stake), False, []
         while not done and sim.steps < MAX_STEPS and len(o["act"]):
+            seen.append(sim.final_hash())
             _, _, done = sim.step(greedy_move(sim, model, args, o))
             if not done:
                 o = sim.observe()
-        return {"desc": list(sim.desc), "final": sim.final_hash(), "won": sim.progress["won"],
+        return {"desc": list(sim.desc), "seen": seen, "final": sim.final_hash(), "won": sim.progress["won"],
                 "unlocked": sim.progress.get("unlocked_keys")}
 
     games = list(zip(SEEDS, GAMES))
@@ -71,17 +74,21 @@ def main():
         a.env.H.restore_profile()
         now = a.env.discovered_keys()
         check("D4 the profile's discoveries are on the game", all(sorted(now[k]) == sorted(prof["discovered"][k]) for k in now))
-    # Plant: flip the discovery of something a skip tag needs (Foil's edition), as another game's discovery would
-    plant = "e_foil"
-    flag = not G.P_CENTERS[plant].discovered
+    # Plant: flip the discovery of everything a skip tag needs (Rare: Blueprint; Negative, Foil, Holographic, Polychrome: their
+    # edition), as other games' discoveries would
+    plant = ["j_blueprint", "e_negative", "e_foil", "e_holo", "e_polychrome"]
     seed, game = games[0]
-    G.P_CENTERS[plant].discovered = flag
+
+    def flip(G):
+        for k in plant:
+            G.P_CENTERS[k].discovered = not G.P_CENTERS[k].discovered
+    flip(G)
     planted = play(a, seed, *game)
-    check(f"D2 {plant} discovered={flag} by hand between games: the next game is as without it", planted == forward[seed])
+    check("D2 the tags' discoveries flipped by hand between games: the next game is as without it", planted == forward[seed])
     c = new_sim()
     play(c, games[1][0], *games[1][1])
     c.env.H.restore_profile = c.env.H.snapshot_profile         # the fix switched off: nothing is put back
-    c.env.lua.globals().G.P_CENTERS[plant].discovered = flag
+    flip(c.env.lua.globals().G)
     unfixed = play(c, seed, *game)
     check("D3 without the fix the same plant changes the game", unfixed != forward[seed])
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}")
