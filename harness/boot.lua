@@ -388,6 +388,56 @@ function H.main_menu_checks()
   set_profile_progress()
 end
 
+-- The player closes the game and opens it again (docs/hypotheses-v7.md, 2026-12-17 16:29 section). A save's profile is
+-- read back as it was written, so the one thing start-up changes is G.P_LOCKED, the list the game's unlock check walks: it
+-- is built again from every center still locked, as game.lua init_item_prototypes builds it. This matters because the
+-- check can drop a card from that list while it is still locked: an unlock inside the walk (a deck that unlocks is
+-- discovered, and the discovery count can unlock another deck) shifts the list under it, and the outer walk then removes
+-- the next card. Until the game is opened again, that card can't unlock. Then the game opens at the main menu.
+function H.reopen()
+  if G.STAGE == G.STAGES.RUN then G:delete_run() end
+  G.P_LOCKED = {}
+  for k, v in pairs(G.P_CENTERS) do
+    if not v.wip and not v.demo and not v.unlocked
+       and (string.find(k, '^j_') or string.find(k, '^b_') or string.find(k, '^v_')) then
+      G.P_LOCKED[#G.P_LOCKED + 1] = v
+    end
+  end
+  table.sort(G.P_LOCKED, function(a, b) return not a.order or not b.order or a.order < b.order end)
+  H.main_menu_checks()
+end
+
+-- Keys of the centers that are locked but missing from G.P_LOCKED, so no unlock check can reach them (read only; for tests).
+function H.dropped_locks()
+  local listed, out = {}, {}
+  for _, v in ipairs(G.P_LOCKED or {}) do listed[v] = true end
+  for k, v in pairs(G.P_CENTERS) do
+    if not v.wip and not v.demo and v.unlocked == false and not listed[v]
+       and (string.find(k, '^j_') or string.find(k, '^b_') or string.find(k, '^v_')) then
+      out[#out + 1] = k
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Locked decks whose unlock the game's own record already earns, on a condition the next win checks again (state_events.lua
+-- win_game: win_deck and win_stake). A deck here is one the game dropped from G.P_LOCKED (H.reopen). Read only.
+function H.decks_due()
+  local out = {}
+  for k, v in pairs(G.P_CENTERS) do
+    local u = v.unlock_condition
+    if v.set == 'Back' and v.unlocked == false and not v.wip and not v.demo and u then
+      if (u.type == 'win_deck' and u.deck and get_deck_win_stake(u.deck) > 0)
+         or (u.type == 'win_stake' and u.stake and get_deck_win_stake() >= u.stake) then
+        out[#out + 1] = k
+      end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
 -- Keys of every center the profile still marks locked, by set (a save's profile: tools/save_profile.py).
 function H.locked_keys()
   local out = {}

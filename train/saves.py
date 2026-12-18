@@ -3,7 +3,8 @@ runs, one JSON line each, as tools/play_save.py writes them. This is the one pla
 play, prove, profile or measure a save all go through it.
 
 A run is reproduced when it was selectable on the profile as it stood, makes the player's moves outside the run
-(Endless Mode, save-and-continue, the main menu after it), plays the same moves, and ends in the same state and outcome.
+(closing and opening the game before it, Endless Mode, save-and-continue, the main menu after it), plays the same moves, and
+ends in the same state and outcome.
 """
 import json
 import os
@@ -33,6 +34,12 @@ def set_moves(sim, endless=False, continue_run=False):
     sim.env.endless, sim.env.continue_next = bool(endless), bool(continue_run)
 
 
+def before_run(sim, run):
+    """The player's move before a run: the game closed and opened again (reopen_before; boot.lua H.reopen)."""
+    if run.get("reopen_before"):
+        sim.env.reopen()
+
+
 def selectable(sim, run):
     """The game would let a player pick this deck and stake (or challenge) on the profile as it stands."""
     opts = sim.env.save_options()
@@ -46,8 +53,11 @@ def outcome(progress, like):
     return {k: progress.get(k) for k in like if k not in NOT_REPLAYED}
 
 
-def replay_run(sim, run, watch=None):
-    """Plays one saved run again on the sim's profile, and the main-menu visit after it. Returns what differs ([] = same)."""
+def replay_run(sim, run, watch=None, before=True):
+    """Plays one saved run again on the sim's profile, with the player's move before it (before=False: already made) and the
+    main-menu visit after it. Returns what differs ([] = same)."""
+    if before:
+        before_run(sim, run)
     set_moves(sim, run.get("endless"), run.get("continue"))
     # the policy's own inputs (offer and play values, phi_build) aren't part of a replay: without them it takes half the time
     kept = sim.build_phi, sim.offer_values, sim.play_values
@@ -81,9 +91,10 @@ def replay(src, runs, fast=True, sim=None, strict=False, each=None, say=None):
     for i, r in enumerate(runs, 1):
         if kind(r) != kind(runs[0]):
             raise SystemExit(f"run {i}: another action list or encoding than run 1's; one save is played with one")
+        before_run(sim, r)
         if not selectable(sim, r):
             locked.append(i)
-        problems = replay_run(sim, r)
+        problems = replay_run(sim, r, before=False)
         if problems:
             bad.append((i, problems))
             if strict:

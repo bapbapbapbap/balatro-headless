@@ -16,7 +16,13 @@ After each run the player goes to the main menu (unless --no-menu), where the ga
 (Game:main_menu); the run's record says so (menu_after), and every replay makes the same visit.
 
 Stops when every deck has a Gold win (Completionist+), when every unlocked deck has one and a deck is still
-locked, after --runs runs this launch, or when a run doesn't replay. A relaunch replays the file first, so the
+locked that no win can open, after --runs runs this launch, or when a run doesn't replay.
+
+The game can drop a deck from the list its unlock check walks while the deck is still locked (boot.lua H.reopen), and then
+it stays locked until the game is closed and opened again. So when every unlocked deck has a Gold win and a locked deck's
+unlock is already earned by the record, the player closes the game and opens it again before the next run (the run's
+record says so: reopen_before), and plays the game's first deck at its first stake until a win runs the check again
+(docs/hypotheses-v7.md, 2026-12-17 16:29 section). A relaunch replays the file first, so the
 profile is rebuilt exactly, then continues.
 
 With --unlock-plan (docs/hypotheses-v7.md, 2026-12-16 12:03 section) the next run is at White instead, on the deck of
@@ -97,6 +103,25 @@ def next_run(sim, plan=(), stickers=""):
     return (deck, opts["decks"][deck]), None
 
 
+FIRST = ("b_red", 1)     # the game's first deck at its first stake: any win runs the unlock check that opens a due deck
+
+
+def unstick(sim, played):
+    """Every unlocked deck has a Gold win and a deck is still locked. If the game's record already earns that deck, its
+    unlock was dropped (boot.lua H.reopen): returns ((deck, stake), reopen), reopen being the decks the game is closed and
+    opened again for, or None if it was already done for them. Returns (None, reason) when nothing will open it: no locked
+    deck is earned, or the game was opened again for it and a run has been won since."""
+    due = sim.env.decks_due()
+    if not due:
+        return None, None
+    last = max((i for i, r in enumerate(played) if r.get("reopen_before")), default=None)
+    if last is not None and set(due) <= set(played[last]["reopen_before"]):
+        if any(r["progress"]["won"] for r in played[last:]):
+            return None, f"the game was opened again for {', '.join(due)} at run {last + 1} and a run was won since; still locked"
+        return (FIRST, None), None
+    return (FIRST, due), None
+
+
 def summary(sim, played):
     rec, t = saves.record(sim), saves.totals(played)
     return (f"{t['runs']} runs in {t['hours']:.2f} h of play ({t['won']} won, "
@@ -161,9 +186,18 @@ def main():
             print(f"STOP: {a.past_cplus} runs past Completionist+ (run {cplus})", flush=True)
             break
         nxt, why = next_run(sim, plan, a.stickers)
+        reopen = None
+        if nxt is None and not plan and why.startswith("every unlocked deck has a Gold win"):
+            got, stop = unstick(sim, played)
+            if got:
+                nxt, reopen = got
+            elif stop:
+                why = stop
         if nxt is None:
             print(f"STOP: {why}", flush=True)
             break
+        if reopen:
+            sim.env.reopen()
         args.back, args.stake = nxt
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
         saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
@@ -178,7 +212,7 @@ def main():
                           ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
-             "menu_after": not a.no_menu, "endless": a.endless, "continue": sim.env.continue_next,
+             "reopen_before": reopen, "menu_after": not a.no_menu, "endless": a.endless, "continue": sim.env.continue_next,
              "continued": sim.env.continued}
         if r["menu_after"]:
             sim.env.main_menu()
@@ -190,7 +224,8 @@ def main():
             f.write(json.dumps(r) + "\n")
         played.append(r)
         out = "WON" if r["progress"]["won"] else (f"abandoned ({r['abandoned']})" if r["abandoned"] else "lost")
-        print(f"run {r['run']}: {r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
+        print((f"closed and opened the game again ({', '.join(reopen)} still locked though earned)\n" if reopen else "")
+              + f"run {r['run']}: {r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
               f"({r['seconds']} s)" + (f"; unlocked {', '.join(r['unlocked_jokers'])}" if r["unlocked_jokers"] else "")
               + (f"; new stickers {', '.join(r['new_stickers'])}" if r["new_stickers"] else ""),
               flush=True)
