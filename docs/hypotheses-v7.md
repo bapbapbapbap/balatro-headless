@@ -1326,3 +1326,50 @@ chosen, the real run holds the joker through the boss by the same rule. Each dec
 **Checks** (`tests/unlock_search_check.py`): the real game's complete state is the same after the rehearsal; with every hidden stream
 of the real game dealt again, the choice is the same; a sale of a joker that has its sticker, or outside the last boss, or at any stake
 below Gold, changes nothing; once keep is chosen the joker isn't sold in that boss; the run replays move for move.
+
+## Added 2026-12-18, after chud's 10:15 CST message: unlock-search, registered before its data
+
+The unlock search and its parts are chud's design (10:15), written up and built by Claude. F0 is chud's prediction; F1 to F10 are Claude's, reviewed by chud. Form: `experiments/unlock-search.toml`.
+
+**Question.** From the same 12 saves at Completionist+ and on the same seeds, how many of the jokers still locked does the unlock search open in 500 runs, and what does it cost in Gold stickers and hours against playing on with the last boss rehearsed?
+
+**Why.** C++ needs all 150 jokers unlocked, and ten have stayed locked on every save so far: the policy never aims at them. If the search opens some, it is the method for the save's tail; the ones it doesn't open say what to build next (shop choices for unlocks, the deck chosen for a joker). Its cost in stickers and hours says whether to run it before the sticker runs, as the roadmap has it, or alongside them.
+
+**Steps**
+1. Copy base-001 to base-012 up to their Completionist+ run. Play each on 500 runs past it: first up to 100 runs for the locked jokers (White Stake, the 15 decks in turn, losses allowed, choices rehearsed for unlocks: skip or play at the Small and Big Blind, pack picks, Tarot uses, Endless Mode at a win), stopping early if none is left; then the sticker runs on Blue Deck at Gold with the last boss rehearsed and sales in the last boss rehearsed. The feat check is on in every run. Seeds come from the name past, as in cplusplus-baseline.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {work}/saves/past-unlock --name unl --saves 12 --workers 12 --past-cplus 500 --against {work}/saves/past-reh reh`
+
+**Already seen, so not predictions**
+- At C+ on base-001 to base-012 (from the files' own unlock lists, not replayed): Golden Ticket was unlocked in ordinary play on 4 saves (base-001 run 90, -003 run 353, -010 run 394, -011 run 240), so it is locked at C+ on 8; none of the other nine (Astronomer, Brainstorm, Hit the Road, Merry Andy, Onyx Agate, Rough Gem, Seeing Double, Stuntman, Wee Joker) was unlocked on any.
+- base-001's 1,072 recorded runs, replayed in the cloud with the feat check counting at every hand, changing nothing (0 mismatches): a move that would unlock Brainstorm was on offer in 15 runs (18 hands; 9 of the runs at Gold), Hit the Road in 2 (stakes 7 and 8), Golden Ticket in 2 (stakes 2 and 4, before its unlock at run 90), Seeing Double in none.
+- cplusplus-baseline's rehearsed set (the comparison): 66.2 new Gold stickers a save in 500 runs [62.7, 69.7], 4.73 h of play a save; stickers held after every 100 runs 30, 50, 65, 77, 88, 96. Its unlocks are not counted yet.
+- Cloud timing, 7 unlock runs on cplus2u's profile (rebuilt with discoveries), 4 futures, another job sharing the core: 28 to 225 s a run, 92 s on average; all 7 lost, at antes 2 to 8; of the 68 blinds it weighed, the rehearsal skipped 50. No joker unlocked.
+
+**Predictions**
+- F0: chud's: Hit the Road, Seeing Double, Golden Ticket and Brainstorm unlock within the first 300 runs past C+ wherever they're locked: none given. Decided by `unlocks.feats_missed_by_300 == 0`.
+- F1: Every save unlocks at least one joker: 85%. Decided by `unlocks.unlocked.least >= 1`.
+- F2: Brainstorm unlocks on every save where it is locked: 80%. Decided by `unlocks.by_joker.j_brainstorm.still_locked == 0`.
+- F3: Hit the Road unlocks on 3 to 11 saves: 70%. Decided by `unlocks.by_joker.j_hit_the_road.unlocked >= 3` and `unlocks.by_joker.j_hit_the_road.unlocked <= 11`.
+- F4: Seeing Double unlocks on at most 1 save: 90%. Decided by `unlocks.by_joker.j_seeing_double.unlocked <= 1`.
+- F5: The jokers the rehearsal aims at and the feat check doesn't (Merry Andy, Wee Joker, Onyx Agate, Rough Gem, Stuntman, Astronomer) unlock at most 3 times in all 12 saves: 70%. Decided by `unlocks.events_not_feats <= 3`.
+- F6: No save unlocks all of its locked jokers: 95%. Decided by `unlocks.saves_all_unlocked == 0`.
+- F7: Fewer new Gold stickers than the rehearsed set, save for save (up to 100 runs go to unlocks): 80%. Decided by `paired.extra_new_stickers.mean < 0`.
+- F8: More hours of play past C+ a save than the rehearsed set's 4.73: 75%. Decided by `past_cplus.hours_per_save > 4.73`.
+- F9: The rehearsed set, played without the search, unlocks at most 3 jokers past C+ in all: 80%. Decided by `against.unlocks.events <= 3`.
+- F10: All 24 saves replay on new profiles, every run the same and selectable: 85%. Decided by `mismatches == 0` and `against.mismatches == 0` and `unselectable == 0` and `against.unselectable == 0`.
+
+**Limits**
+- The same 12 saves as cplusplus-baseline, base-001 to base-012; the comparison set was played before this code, on the same seeds by run number. In the search set a seed can fall on another deck and stake.
+- 100 unlock runs a save, at most: enough to see which jokers the search reaches, not how many runs each needs at the most.
+- One base policy (add7) and one deck order (the 15 in turn). Shop buys and Spectral cards are not searched.
+- Hours include the rehearsals, with 12 saves side by side on chud's laptop; they compare with cplusplus-baseline's, played the same way.
+
+## Correction 2026-12-18 to part 3's checks, written before any data of the test
+
+Claude's. Part 3's section says a check shows "a skip is chosen while a `win`/`n_rounds` joker is locked and not once it isn't". The
+second half doesn't follow from the design: a skip tag can move other progress at once (money, a pack's cards), so with Merry Andy and
+Wee Joker unlocked the rehearsal still weighed two blinds and skipped one. The check run instead (`tests/unlock_search_check.py` U3):
+with no joker locked, nothing is rehearsed. The design is unchanged. All of the file's checks pass on the branch, as does the Endless
+Mode check (pressed at the win, it matches Endless Mode set from the start, frame for frame, 257 moves); the runs the replay check
+played with the rehearsal were both lost, so Endless chosen inside a real search run is first checked by the test's own replay (F10).
