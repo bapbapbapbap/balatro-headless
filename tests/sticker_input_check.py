@@ -114,7 +114,9 @@ def main():
 
     # 3: the reward's count against the game's own record
     save = Sim(a.src, sticker_input=True, save_mode=True, mode="ordered-capped", enc=4)
-    save.env.set_locked([])                    # everything unlocked, as when these routes were won
+    # everything unlocked, as when these routes were won, once: the profile then goes on from game to game as a real save's does
+    # (set_locked would put the profile back before every game, as practice games do since 2026-12-18)
+    save.H.apply_locked(save.env.lua.table_from([]))
     agree, added, pays, wins = True, 0, True, 0
     args = SimpleNamespace(sticker_bonus=1.0)
     for r in routes:
