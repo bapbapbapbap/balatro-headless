@@ -1252,3 +1252,53 @@ Double three more 7s of Clubs and Golden Ticket five Gold Cards, all in hand at 
 The check alone fires only when play has already put such cards in the deck. Getting them there is what part 3 searches for (tarot
 and pack choices), so the prediction is a test of parts 2 and 3 together. Claude's own predictions, with confidences, come with the
 test's registration, from a count over games already on record.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 3: rehearsing choices for unlocks; committed before the code
+
+chud's design (extend the rehearsal: its objective is unlocks fired plus the progress from `H.unlock_progress()`; it adds skip
+versus play at the Small and Big Blinds, Tarot and pack choices, and Endless Mode; White Stake, losses allowed), written up by Claude.
+
+**Read from the game's source first** (1.0.1o, as chud asked):
+- **How `n_rounds` counts.** Merry Andy and Wee Joker have `unlock_condition = {type = 'win', n_rounds = 12}` and `18`. The check
+  runs once, in `win_game` (`check_for_unlock{type = 'win'}`), and unlocks when `n_rounds >= G.GAME.round`. `G.GAME.round` starts at
+  0 and goes up by 1 only when a blind is selected (`G.FUNCS.select_blind` -> `ease_round(1)`); skipping (`G.FUNCS.skip_blind`) adds
+  to `G.GAME.skips` and not to the round. A win plays 24 blinds less the skips, and only the Small and Big Blinds can be skipped
+  (16 in a run). So Merry Andy needs a win with at least 12 skips, Wee Joker one with at least 6. Endless Mode doesn't help: `win_game`
+  runs once. `H.unlock_progress` already reads it this way (skips over 24 - `n_rounds`).
+- **How the secret Planets are discovered.** Astronomer needs `planet_count = 12`: all twelve Planets discovered, counted by
+  `set_discover_tallies`, which runs the check after every discovery. Planet X, Ceres and Eris (Five of a Kind, Flush House, Flush
+  Five) have `softlock = true`: `get_current_pool` leaves them out of the shop, Celestial Packs and every other Planet draw until their
+  hand has been played in this run (`G.GAME.hands[hand].played > 0`). A Planet is discovered when it is bought (`Card:add_to_deck`),
+  used, picked from a pack (`G.FUNCS.use_card`), or made by a Blue Seal (which makes the Planet of the last hand played, secret ones
+  included). Discoveries are kept by the profile, so this progress outlives a lost run; nothing else on `H.unlock_progress` does (it
+  reads the deck, the hand, money, this run's best hand and its skips).
+
+**When.** After Completionist+, before the sticker runs (the roadmap's call: a joker unlocked first is in the shop for every sticker
+run after it). Runs at White Stake, losses allowed, on the 15 decks in turn (the next one by run number), while any joker is locked and
+for at most a number of runs the test's registration fixes. The feat check (part 2) is on in these runs too. No joker is named and no
+deck is picked for a joker.
+
+**What a future is worth.** The jokers the game unlocks in it, plus, for every joker still locked at its end, the progress
+`H.unlock_progress()` reads there. Progress that a lost run takes with it counts 0; the Planets discovered count either way.
+
+**Which choices.**
+1. At the Small and Big Blind: play it or skip it.
+2. In an open pack: each pick on offer, and Skip.
+3. A Tarot held in the consumable slots: each use on offer, against the policy's move.
+4. At a win: stop, or go on in Endless Mode. Stopping ends the run, so it is worth the unlocks and the progress that outlive it; going
+   on is played out like any other choice.
+
+**How.** First a screen: each choice's move is made in a copy, with no future, and its worth read at once. If none differs from the
+policy's own move, the policy's move stands and nothing is rehearsed (most decisions: nothing a choice can change is on the list).
+Otherwise each choice is played out by the policy in copies whose random streams are dealt again from made-up seeds (as in the last-boss
+rehearsal: a copy knows what a player knows), to the end of the ante (the next ante's first blind), a loss, or a cap of moves; the
+choice with the best mean wins, ties to the policy's move. In Endless Mode the horizon is the end of the next ante. The run's record
+lists each rehearsed decision with its choices' worth.
+
+**Checks** (`tests/unlock_search_check.py`): the real game's complete state is the same after a rehearsal; with every hidden stream of
+the real game dealt again, the choice is the same; a run with skips, pack picks and Endless Mode chosen at the win replays move for move
+on a new profile with the run's record (Endless Mode from the start presses the button at the same frame); a skip is chosen while a
+`win`/`n_rounds` joker is locked and not once it isn't.
+
+**Not done here.** Buying in the shop for unlocks (a Planet for Astronomer, a Tarot for the deck's suits) and the Spectral cards. The
+policy's own shop choices stand. Whether that leaves Astronomer, Onyx Agate or Rough Gem out of reach is part of what the test shows.
