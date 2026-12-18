@@ -148,9 +148,9 @@ class Sim:
         self.unlock_profile, self.unlock_set = unlock_profile, None
         if unlock_profile:
             with open(unlock_profile) as f:
-                locked = json.load(f)["locked"]
-            self.env.set_locked(k for keys in locked.values() for k in keys)
-            self.unlock_set = sorted(locked.get("Joker", []))
+                prof = json.load(f)
+            self.env.set_profile(prof)
+            self.unlock_set = sorted(prof["locked"].get("Joker", []))
 
         self.sticker_input, self.sticker_start = bool(sticker_input), None
         assert self.sticker_input or not sticker_profile, "a sticker profile is only read by the sticker input"
