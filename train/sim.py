@@ -148,9 +148,9 @@ class Sim:
         self.unlock_profile, self.unlock_set = unlock_profile, None
         if unlock_profile:
             with open(unlock_profile) as f:
-                locked = json.load(f)["locked"]
-            self.env.set_locked(k for keys in locked.values() for k in keys)
-            self.unlock_set = sorted(locked.get("Joker", []))
+                prof = json.load(f)
+            self.env.set_profile(prof)
+            self.unlock_set = sorted(prof["locked"].get("Joker", []))
 
         self.sticker_input, self.sticker_start = bool(sticker_input), None
         assert self.sticker_input or not sticker_profile, "a sticker profile is only read by the sticker input"
@@ -306,6 +306,12 @@ class Sim:
         self._last_state = state
         prev, self._prog = self._prog, p
         return prev, p, bool(done)
+
+    def go_endless(self):
+        """At the win screen (the step that won returned done): press Endless Mode and play on (boot.lua H.go_endless). The run's
+        record then says endless, and its replay sets Endless Mode from the start, which presses the button at the same frame."""
+        if self.H.go_endless() < 0:
+            raise RuntimeError("game never settled after Endless Mode")
 
     @property
     def progress(self):

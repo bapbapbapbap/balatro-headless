@@ -1,0 +1,106 @@
+# The unlock search (roadmap step 5) on whole saves past Completionist+, against the same saves played on without it (cplusplus-baseline's
+# rehearsed set). Run after the PR is merged: python3 tools/experiment.py run unlock-search --work <work folder>
+
+question = "From the same 12 saves at Completionist+ and on the same seeds, how many of the jokers still locked does the unlock search open in 500 runs, and what does it cost in Gold stickers and hours against playing on with the last boss rehearsed?"
+why = """C++ needs all 150 jokers unlocked, and ten have stayed locked on every save so far: the policy never aims at them. If the search opens \
+some, it is the method for the save's tail; the ones it doesn't open say what to build next (shop choices for unlocks, the deck chosen for a \
+joker). Its cost in stickers and hours says whether to run it before the sticker runs, as the roadmap has it, or alongside them."""
+by = "The unlock search and its parts are chud's design (10:15), written up and built by Claude. F0 is chud's prediction; F1 to F10 are Claude's, reviewed by chud."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "At C+ on base-001 to base-012 (from the files' own unlock lists, not replayed): Golden Ticket was unlocked in ordinary play on 4 saves (base-001 run 90, -003 run 353, -010 run 394, -011 run 240), so it is locked at C+ on 8; none of nine others (Astronomer, Brainstorm, Hit the Road, Merry Andy, Onyx Agate, Rough Gem, Seeing Double, Stuntman, Wee Joker) was unlocked on any.",
+  "base-012 at C+, replayed in the cloud for a smoke run: 14 jokers locked, the ten above less Golden Ticket's case plus Arrowhead, Bloodstone, Certificate and Throwback (save-and-continue, which this test never makes). unlock-run opened Arrowhead and Bloodstone at White on Checkered Deck, which the unlock runs play every 15th run.",
+  "Smoke run of the search on base-012 (3 unlock runs on Zodiac, Abandoned and Anaglyph at White, 64, 27 and 11 s, all lost; 1 Blue Gold run): no joker unlocked; the 663 runs replay with 0 mismatches.",
+  "base-001's 1,072 recorded runs, replayed in the cloud with the feat check counting at every hand, changing nothing (0 mismatches): a move that would unlock Brainstorm was on offer in 15 runs (18 hands; 9 of the runs at Gold), Hit the Road in 2 (stakes 7 and 8), Golden Ticket in 2 (stakes 2 and 4, before its unlock at run 90), Seeing Double in none.",
+  "cplusplus-baseline's rehearsed set (the comparison): 66.2 new Gold stickers a save in 500 runs [62.7, 69.7], 4.73 h of play a save; stickers held after every 100 runs 30, 50, 65, 77, 88, 96. Its unlocks are not counted yet.",
+  "Cloud timing, 7 unlock runs on cplus2u's profile (rebuilt with discoveries), 4 futures, another job sharing the core: 28 to 225 s a run, 92 s on average; all 7 lost, at antes 2 to 8; of the 68 blinds it weighed, the rehearsal skipped 50. No joker unlocked.",
+]
+limits = [
+  "The same 12 saves as cplusplus-baseline, base-001 to base-012; the comparison set was played before this code, on the same seeds by run number. In the search set a seed can fall on another deck and stake.",
+  "100 unlock runs a save, at most: enough to see which jokers the search reaches, not how many runs each needs at the most.",
+  "One base policy (add7) and one deck order (the 15 in turn). Shop buys and Spectral cards are not searched.",
+  "Hours include the rehearsals, with 12 saves side by side on chud's laptop; they compare with cplusplus-baseline's, played the same way.",
+]
+checks = ["repo", "experiment", "save-loop", "reopen", "rehearse", "deal-order", "unlock-search"]
+
+[[step]]
+name = "search"
+what = """Copy base-001 to base-012 up to their Completionist+ run. Play each on 500 runs past it: first up to 100 runs for the locked jokers \
+(White Stake, the 15 decks in turn, losses allowed, choices rehearsed for unlocks: skip or play at the Small and Big Blind, pack picks, Tarot \
+uses, Endless Mode at a win), stopping early if none is left; then the sticker runs on Blue Deck at Gold with the last boss rehearsed and sales \
+in the last boss rehearsed. The feat check is on in every run. Seeds come from the name past, as in cplusplus-baseline."""
+cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{work}/saves/past-unlock",
+       "--name", "unl", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
+       "--past-cplus", "500", "--seed-name", "past", "--rehearse", "--feats", "--unlock-runs", "100", "--boss-sells"]
+
+[measure]
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{work}/saves/past-unlock", "--name", "unl", "--saves", "12",
+       "--workers", "12", "--past-cplus", "500", "--against", "{work}/saves/past-reh", "reh"]
+
+[[prediction]]
+id = "F0"
+says = "chud's: Hit the Road, Seeing Double, Golden Ticket and Brainstorm unlock within the first 300 runs past C+ wherever they're locked"
+when = [["unlocks.feats_missed_by_300", "==", 0]]
+no_confidence = "chud gave none"
+
+[[prediction]]
+id = "F1"
+says = "Every save unlocks at least one joker"
+when = [["unlocks.unlocked.least", ">=", 1]]
+confidence = 0.85
+
+[[prediction]]
+id = "F2"
+says = "Brainstorm unlocks on every save where it is locked"
+when = [["unlocks.by_joker.j_brainstorm.still_locked", "==", 0]]
+confidence = 0.8
+
+[[prediction]]
+id = "F3"
+says = "Hit the Road unlocks on 3 to 11 saves"
+when = [["unlocks.by_joker.j_hit_the_road.unlocked", ">=", 3], ["unlocks.by_joker.j_hit_the_road.unlocked", "<=", 11]]
+confidence = 0.7
+
+[[prediction]]
+id = "F4"
+says = "Seeing Double unlocks on at most 1 save"
+when = [["unlocks.by_joker.j_seeing_double.unlocked", "<=", 1]]
+confidence = 0.9
+
+[[prediction]]
+id = "F5"
+says = "Merry Andy, Wee Joker, Stuntman and Astronomer (a win with many skips, a 100-million-chip hand, every Planet) each unlock on at most 1 save"
+when = [["unlocks.by_joker.j_merry_andy.unlocked", "<=", 1], ["unlocks.by_joker.j_wee.unlocked", "<=", 1],
+        ["unlocks.by_joker.j_stuntman.unlocked", "<=", 1], ["unlocks.by_joker.j_astronomer.unlocked", "<=", 1]]
+confidence = 0.7
+
+[[prediction]]
+id = "F6"
+says = "No save unlocks all of its locked jokers"
+when = [["unlocks.saves_all_unlocked", "==", 0]]
+confidence = 0.95
+
+[[prediction]]
+id = "F7"
+says = "Fewer new Gold stickers than the rehearsed set, save for save (up to 100 runs go to unlocks)"
+when = [["paired.extra_new_stickers.mean", "<", 0]]
+confidence = 0.8
+
+[[prediction]]
+id = "F8"
+says = "More hours of play past C+ a save than the rehearsed set's 4.73"
+when = [["past_cplus.hours_per_save", ">", 4.73]]
+confidence = 0.75
+
+[[prediction]]
+id = "F9"
+says = "The rehearsed set, played without the search, unlocks at most 3 jokers past C+ in all"
+when = [["against.unlocks.events", "<=", 3]]
+confidence = 0.8
+
+[[prediction]]
+id = "F10"
+says = "All 24 saves replay on new profiles, every run the same and selectable"
+when = [["mismatches", "==", 0], ["against.mismatches", "==", 0], ["unselectable", "==", 0], ["against.unselectable", "==", 0]]
+confidence = 0.85

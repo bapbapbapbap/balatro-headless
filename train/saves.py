@@ -155,7 +155,9 @@ def profile(sim, path, runs):
             "jokers_gold": sorted(j for j in jokers if rec["jokers"].get(j, 0) >= GOLD),
             "jokers_no_gold_unlocked": sorted(j for j in jokers if rec["jokers"].get(j, 0) < GOLD
                                               and j not in set(locked.get("Joker", []))),
-            "decks": rec["decks"], "save_options": sim.env.save_options()}
+            "decks": rec["decks"], "save_options": sim.env.save_options(),
+            # the rest of what the game keeps between sessions, so a practice game starts from exactly this (2026-12-18, part 1)
+            "discovered": sim.env.discovered_keys(), "profile_pack": str(sim.H.profile_pack())}
 
 
 def totals(runs):

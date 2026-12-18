@@ -69,6 +69,9 @@ def main():
     ap.add_argument("--past-cplus", type=int, default=0, help="with --start-from: runs to play past Completionist+")
     ap.add_argument("--rehearse", action="store_true", help="with --start-from: rehearse the last boss (train/rehearse.py)")
     ap.add_argument("--seed-name", default="", help="with --start-from: deal seeds from this name, not --name")
+    ap.add_argument("--feats", action="store_true", help="the feat check at every hand (play_save.py)")
+    ap.add_argument("--unlock-runs", type=int, default=0, help="with --start-from: runs for the locked jokers first (play_save.py)")
+    ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: rehearse sales in the last boss (play_save.py)")
     a = ap.parse_args()
     if bool(a.start_from) != bool(a.stickers and a.past_cplus):
         raise SystemExit("--start-from goes with --stickers and --past-cplus")
@@ -81,7 +84,10 @@ def main():
         for i, (source, p) in enumerate(zip(paths(*a.start_from, a.saves), every), 1):
             copy_start(source, p)
             more[p] = ["--stickers", a.stickers, "--past-cplus", str(a.past_cplus), "--seed-name",
-                       f"{a.seed_name or a.name}-{i:03d}"] + (["--rehearse"] if a.rehearse else [])
+                       f"{a.seed_name or a.name}-{i:03d}"] + (["--rehearse"] if a.rehearse else []) \
+                + (["--unlock-runs", str(a.unlock_runs)] if a.unlock_runs else []) + (["--boss-sells"] if a.boss_sells else [])
+            if a.feats:
+                more[p] = more[p] + ["--feats"]
     todo = [p for p in every if not finished(p, a.last_run, a.past_cplus)]
     print(f"{a.saves} saves, {a.saves - len(todo)} finished before, {a.workers} side by side", flush=True)
     lock, failed, left = threading.Lock(), [], [len(todo)]

@@ -131,6 +131,11 @@ def main():
         check("refused: predictions changed after the start, even if committed",
               "changed after the run" in (stops(run) or "") and "isn't the one" in (stops(score) or ""))
         check("a metric the results don't have is an error", "no metric 'in.c'" in (stops(lambda: X.holds(RESULTS, [["in.c", "never"]])) or ""))
+    mixed = {"prediction": [{"id": "A", "says": "a", "when": [["runs", ">", 1]], "confidence": 0.8},
+                            {"id": "B", "says": "b", "when": [["runs", "<", 1]], "no_confidence": "its owner gave none"}]}
+    rows, brier = X.score(mixed, {"finished": True, "runs": 5})
+    check("a prediction with no confidence given is scored and left out of the Brier score",
+          [r["outcome"] for r in rows] == ["HIT", "MISS"] and abs(brier - 0.04) < 1e-9 and rows[1]["confidence"] is None)
     print("ALL PASS" if not fails else f"{len(fails)} FAILED")
     sys.exit(bool(fails))
 

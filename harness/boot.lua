@@ -235,6 +235,17 @@ function H.settle(max_steps)
   return -max_steps   -- negative: never settled
 end
 
+-- The win screen's Endless Mode, pressed when settle() has returned at the win screen (a choice made at the win; train/unlock_search.py).
+-- settle() returns there after the same quiet frames at which, with H.endless set before the run, it presses the button and
+-- goes on, so the game sees the same frames either way, and a replay with H.endless set from the start matches.
+function H.go_endless()
+  assert(H.game_won and G.OVERLAY_MENU and G.STATE ~= G.STATES.GAME_OVER and not H.endless_entered, "not at the win screen")
+  H.endless = true
+  G.FUNCS.exit_overlay_menu()
+  H.endless_entered = true
+  return H.settle()
+end
+
 -- challenge: a challenge id from G.CHALLENGES. Started the way the game's challenge menu does
 -- (G.FUNCS.start_challenge_run): stake 1, the challenge passed to start_run, which applies its
 -- deck, rules, starting jokers and bans.
@@ -470,6 +481,78 @@ function H.apply_locked(keys)
     end
   end
   table.sort(G.P_LOCKED, function(a, b) return not a.order or not b.order or a.order < b.order end)
+end
+
+-- A profile as the game keeps it between sessions (docs/hypotheses-v7.md, 2026-12-18 10:15 section, part 1): for every card,
+-- blind and tag whether it is unlocked and discovered (the game's meta file), and the profile table (G.PROFILES[n], profile.jkr).
+local POOLS = { centers = "P_CENTERS", blinds = "P_BLINDS", tags = "P_TAGS" }
+
+-- The discovery tallies, counted again from the flags without running the unlock check that set_discover_tallies ends with.
+local function quiet_tallies()
+  local check = check_for_unlock
+  check_for_unlock = nil
+  set_discover_tallies()
+  check_for_unlock = check
+end
+
+-- G.P_LOCKED as start-up builds it for this runtime's locks (as H.apply_locked).
+local function build_p_locked()
+  G.P_LOCKED = {}
+  for k, v in pairs(G.P_CENTERS) do
+    if not v.unlocked and (string.find(k, '^j_') or string.find(k, '^b_') or string.find(k, '^v_')) then
+      G.P_LOCKED[#G.P_LOCKED + 1] = v
+    end
+  end
+  table.sort(G.P_LOCKED, function(a, b) return not a.order or not b.order or a.order < b.order end)
+end
+
+-- {centers = {keys}, blinds = {keys}, tags = {keys}}: what the profile has discovered. Read only.
+function H.discovered_keys()
+  local out = {}
+  for name, pool in pairs(POOLS) do
+    local t = {}
+    for k, v in pairs(G[pool]) do if v.discovered then t[#t + 1] = k end end
+    table.sort(t)
+    out[name] = t
+  end
+  return out
+end
+
+-- The profile table in the game's own packing (what it writes to profile.jkr). Read only.
+function H.profile_pack() return STR_PACK(G.PROFILES[G.SETTINGS.profile]) end
+
+-- Put a recorded profile's discoveries (H.discovered_keys) and table (H.profile_pack) on this runtime.
+function H.apply_discovered(lists)
+  for name, pool in pairs(POOLS) do
+    local set = {}
+    for _, k in ipairs(lists[name] or {}) do set[k] = true end
+    for k, v in pairs(G[pool]) do v.discovered = set[k] or false end
+  end
+  quiet_tallies()
+end
+function H.apply_profile_pack(text)
+  G.PROFILES[G.SETTINGS.profile] = STR_UNPACK(text)
+  quiet_tallies()
+end
+
+-- A copy of everything a profile holds, taken once it is put on (BalatroEnv.reset), and put back before every later game, so a
+-- practice game starts from the profile and not from what the games before it unlocked, discovered or counted.
+function H.snapshot_profile()
+  local meta = {}
+  for _, pool in pairs(POOLS) do
+    for _, v in pairs(G[pool]) do meta[#meta + 1] = { v, v.unlocked, v.discovered, v.alerted } end
+  end
+  local backs = {}
+  for i, v in ipairs(G.P_CENTER_POOLS["Back"]) do backs[i] = v end
+  H._profile_snap = { meta = meta, pack = STR_PACK(G.PROFILES[G.SETTINGS.profile]), backs = backs }
+end
+function H.restore_profile()
+  local s = H._profile_snap
+  for _, m in ipairs(s.meta) do m[1].unlocked, m[1].discovered, m[1].alerted = m[2], m[3], m[4] end
+  G.PROFILES[G.SETTINGS.profile] = STR_UNPACK(s.pack)
+  build_p_locked()
+  for i, v in ipairs(s.backs) do G.P_CENTER_POOLS["Back"][i] = v end     -- unlock_card sorts this pool
+  quiet_tallies()
 end
 
 -- Keys of the jokers held right now, in slot order (what earns a joker its win sticker).

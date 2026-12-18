@@ -57,6 +57,7 @@ class BalatroEnv:
         self.frames = 0
         self.steps = 0
         self.locked = None      # set_locked(): a save profile's locked centers, re-applied before every run
+        self.discovered, self.pack, self.snapped = None, None, False    # set_profile(): the rest of the profile
         self.endless = False    # keep playing after a win (the win screen's Endless Mode), from the next reset
         self.continue_next = False  # the next run makes one save-and-continue (boot.lua H.save_continue)
 
@@ -68,7 +69,18 @@ class BalatroEnv:
             G.delete_run(G)
         self.H._drags = 0
         if self.locked is not None:
-            self.H.apply_locked(self.lua.table_from(self.locked))
+            # The first game puts the profile on and copies it; every later one puts that copy back, so no game starts from
+            # what the games before it unlocked, discovered or counted (docs/hypotheses-v7.md 2026-12-18 10:15, part 1).
+            if self.snapped:
+                self.H.restore_profile()
+            else:
+                self.H.apply_locked(self.lua.table_from(self.locked))
+                if self.discovered is not None:
+                    self.H.apply_discovered(self.lua.table_from({k: self.lua.table_from(v) for k, v in self.discovered.items()}))
+                if self.pack is not None:
+                    self.H.apply_profile_pack(self.pack)
+                self.H.snapshot_profile()
+                self.snapped = True
         self.H.endless = bool(self.endless)
         self.H.continue_pending = bool(self.continue_next)
         n = self.H.start_run(back, stake, seed, challenge)
@@ -132,8 +144,19 @@ class BalatroEnv:
         return {k: list(v) for k, v in (to_py(self.H.locked_keys()) or {}).items()}
 
     def set_locked(self, keys):
-        """Play as a save's profile would: these centers locked, every other unlocked, from the next reset on."""
-        self.locked = list(keys)
+        """Play as a save's profile would: these centers locked, every other unlocked, from the next reset on. Every game
+        starts from the same profile (reset)."""
+        self.locked, self.snapped = list(keys), False
+
+    def set_profile(self, prof):
+        """Play every game from a save's profile (tools/save_profile.py JSON): its locks, and where it has them its discoveries
+        and profile table. A profile written before 2026-12-18 has locks only; the rest is then what a new profile has."""
+        self.set_locked(k for keys in prof["locked"].values() for k in keys)
+        self.discovered, self.pack = prof.get("discovered"), prof.get("profile_pack")
+
+    def discovered_keys(self):
+        """{"centers"|"blinds"|"tags": [keys]} the profile has discovered (boot.lua H.discovered_keys)."""
+        return {k: list(v) for k, v in (to_py(self.H.discovered_keys()) or {}).items()}
 
     def jokers_held(self):
         return list(to_py(self.H.jokers_held()) or [])

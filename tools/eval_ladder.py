@@ -47,7 +47,7 @@ def build(a):
     if list(sim.vocab) != list(ck["vocab"]):
         raise SystemExit(f"{a.weights}: checkpoint vocabulary differs from this game's")
     if a.profile:                       # a save's unlock state (tools/save_profile.py), re-applied every game
-        sim.env.set_locked(k for keys in json.load(open(a.profile))["locked"].values() for k in keys)
+        sim.env.set_profile(json.load(open(a.profile)))
     if a.policy == "uniform":
         model = Uniform()
     else:

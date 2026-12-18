@@ -1181,3 +1181,208 @@ chud's go; Claude's design. It changes how three saves of `save-baseline` finish
 **Limits**
 - The move is made when the save is stuck, not on a schedule. A player who restarts the game every day would have had Ghost sooner and climbed it in between; the count differs by about the Red runs at White, one or two a stuck save.
 - The same drop can hit a joker or a voucher, which doesn't stop a save short of Completionist+ and so wouldn't show. Before C++ work, later experiments should reopen after every run, or check `H.dropped_locks()` on each save.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search (roadmap step 5), part 1: practice games no longer carry discoveries from one to the next; committed before the code
+
+chud's order (build the unlock search, this part first); Claude's design, reviewed by chud. Parts 2 to 4 are registered in their own
+sections, each before its code; the test on whole saves is registered last, before its data.
+
+**The fault** (found 12-16 by #173's chat, `Results 2026-12-16: the what-if template`). A game played on a save's profile
+(`Sim(unlock_profile=...)`: training, `tools/unlock_test.py`, `eval_ladder.py --profile`) gets the profile's locks put back before it
+starts (`boot.lua` H.apply_locked), and nothing else. What it discovered stays for the worker's next game. Five skip tags are dealt
+only once the thing they need is discovered (`game.lua`: Rare needs Blueprint, Negative, Foil, Holographic and Polychrome need their
+edition; `common_events.lua` get_current_pool), so the tags a seed deals depend on the games played before it. Read from the code,
+the same goes for the profile's own table (career stats, deck wins, joker and voucher use): an unlock that reads a career stat
+(Troubadour's single-hand streak, Mr. Bones' losses ...) can fire in one order and not in another, and an unlock changes what the
+shop deals from then on.
+
+**The fix.** A profile is what the game itself keeps between sessions: for every card, blind and tag whether it is unlocked and
+discovered (the game's meta file), and the profile table (`G.PROFILES[n]`). `tools/save_profile.py` writes all of it, the table
+in the game's own packing (`STR_PACK`). A practice game starts from that, every time: the first game on a profile takes a copy of
+the whole state after the profile is put on, and every later game puts that copy back first, as a new process would. A profile
+written before today (locks only) gets the same treatment from what a new profile has, so it is order-free too, just not the save's
+own discoveries. Real saves (`play_save.py`) never use a profile and don't change.
+
+**`cplus2u`'s profile is rebuilt** from its 891 runs with the new fields (`saves/cplus2u_profile.json`).
+
+**Check** (`tests/deal_order_check.py`, a launch check): on `cplus2u`'s profile, add7 at temperature 0 plays a few seeds in one order
+on one sim and in the opposite order on a new sim; every seed must give the same moves, the same end and the same unlocks. A planted
+fault must be caught: a discovery made by hand between two games (Foil) is undone before the next one, and with the fix switched off
+the same plant changes that game.
+
+**What it touches, not redone.** v7xs-unlock, -fresh, -noent, -winonly trained with the leak, and `unlock_test.py`'s 1,000-seed tests
+compared policies on it. Claude's guess: a little noise, no tilt. The one-off-error retry starts a new game from the profile, so it now
+deals exactly the same games.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 2: the feat check at every hand; committed before the code
+
+chud's design (at each hand decision, test whether any offered play or discard fires an unlock, and take it), written up by Claude.
+
+**Why.** Four of the ten jokers still locked on `cplus2u` unlock on the cards of one play or one discard, checked by the game as it
+happens (`state_events.lua`: a play calls `check_for_unlock{type = 'hand_contents', cards = G.play.cards}`, a discard
+`{type = 'discard_custom', cards = <the discarded cards>}`; `common_events.lua`):
+
+| Joker | The game's test |
+|---|---|
+| Golden Ticket | a play with 5 or more Gold Cards |
+| Seeing Double | a play with 4 or more 7 of Clubs |
+| Hit the Road | a discard with 5 or more Jacks |
+| Brainstorm | a discard that the game's hand evaluation calls a Straight Flush, lowest rank 10 (a Royal Flush) |
+
+The policy never aims at these: it doesn't know they exist. When the cards for one are in hand it plays what wins.
+
+**What it does.** At every hand decision of every run of the save (any deck, any stake), while the game's lock list holds a joker
+whose condition is checked on a play or a discard: for each play and each discard on offer, the game's own `check_for_unlock` is run
+with those cards against a copy of its lock list, with `unlock_card` recording instead of unlocking. Nothing in the game changes; the
+check reads only the cards. If any move fires an unlock: the policy's own move if it is one, otherwise the firing move the policy
+ranks highest. Otherwise the policy's move stands. No joker is named; the game's condition types pick which checks run. The move is
+an ordinary move, so the run replays on the untouched game as before. The run's record lists the moves the check took.
+
+**Checks** (`tests/unlock_search_check.py`, a launch check): the game's complete state is the same before and after the check; a hand
+built to hold the cards (five Jacks; a Royal Flush) is found and, played in the real game, unlocks the joker; without such cards no
+move is changed; the run replays move for move.
+
+**chud's prediction** (his words, 10:15): on the 12 base saves, Hit the Road, Seeing Double, Golden Ticket and Brainstorm unlock
+within the first 300 runs wherever they're locked. He gave no confidence, so it is scored HIT or MISS and left out of the Brier
+score. Decided in the test on whole saves (registered last): for each of the four, every save of base-001 to base-012 that has it
+locked at Completionist+ unlocks it by run 300 past Completionist+.
+
+**Claude's review.** A deck as dealt has 4 Jacks and one 7 of Clubs, and no Gold Cards. So Hit the Road needs a fifth Jack, Seeing
+Double three more 7s of Clubs and Golden Ticket five Gold Cards, all in hand at once; only Brainstorm can come from a deck as dealt.
+The check alone fires only when play has already put such cards in the deck. Getting them there is what part 3 searches for (tarot
+and pack choices), so the prediction is a test of parts 2 and 3 together. Claude's own predictions, with confidences, come with the
+test's registration, from a count over games already on record.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 3: rehearsing choices for unlocks; committed before the code
+
+chud's design (extend the rehearsal: its objective is unlocks fired plus the progress from `H.unlock_progress()`; it adds skip
+versus play at the Small and Big Blinds, Tarot and pack choices, and Endless Mode; White Stake, losses allowed), written up by Claude.
+
+**Read from the game's source first** (1.0.1o, as chud asked):
+- **How `n_rounds` counts.** Merry Andy and Wee Joker have `unlock_condition = {type = 'win', n_rounds = 12}` and `18`. The check
+  runs once, in `win_game` (`check_for_unlock{type = 'win'}`), and unlocks when `n_rounds >= G.GAME.round`. `G.GAME.round` starts at
+  0 and goes up by 1 only when a blind is selected (`G.FUNCS.select_blind` -> `ease_round(1)`); skipping (`G.FUNCS.skip_blind`) adds
+  to `G.GAME.skips` and not to the round. A win plays 24 blinds less the skips, and only the Small and Big Blinds can be skipped
+  (16 in a run). So Merry Andy needs a win with at least 12 skips, Wee Joker one with at least 6. Endless Mode doesn't help: `win_game`
+  runs once. `H.unlock_progress` already reads it this way (skips over 24 - `n_rounds`).
+- **How the secret Planets are discovered.** Astronomer needs `planet_count = 12`: all twelve Planets discovered, counted by
+  `set_discover_tallies`, which runs the check after every discovery. Planet X, Ceres and Eris (Five of a Kind, Flush House, Flush
+  Five) have `softlock = true`: `get_current_pool` leaves them out of the shop, Celestial Packs and every other Planet draw until their
+  hand has been played in this run (`G.GAME.hands[hand].played > 0`). A Planet is discovered when it is bought (`Card:add_to_deck`),
+  used, picked from a pack (`G.FUNCS.use_card`), or made by a Blue Seal (which makes the Planet of the last hand played, secret ones
+  included). Discoveries are kept by the profile, so this progress outlives a lost run; nothing else on `H.unlock_progress` does (it
+  reads the deck, the hand, money, this run's best hand and its skips).
+
+**When.** After Completionist+, before the sticker runs (the roadmap's call: a joker unlocked first is in the shop for every sticker
+run after it). Runs at White Stake, losses allowed, on the 15 decks in turn (the next one by run number), while any joker is locked and
+for at most a number of runs the test's registration fixes. The feat check (part 2) is on in these runs too. No joker is named and no
+deck is picked for a joker.
+
+**What a future is worth.** The jokers the game unlocks in it, plus, for every joker still locked at its end, the progress
+`H.unlock_progress()` reads there. Progress that a lost run takes with it counts 0; the Planets discovered count either way.
+
+**Which choices.**
+1. At the Small and Big Blind: play it or skip it.
+2. In an open pack: each pick on offer, and Skip.
+3. A Tarot held in the consumable slots: each use on offer, against the policy's move.
+4. At a win: stop, or go on in Endless Mode. Stopping ends the run, so it is worth the unlocks and the progress that outlive it; going
+   on is played out like any other choice.
+
+**How.** First a screen: each choice's move is made in a copy, with no future, and its worth read at once. If none differs from the
+policy's own move, the policy's move stands and nothing is rehearsed (most decisions: nothing a choice can change is on the list).
+Otherwise each choice is played out by the policy in copies whose random streams are dealt again from made-up seeds (as in the last-boss
+rehearsal: a copy knows what a player knows), to the end of the ante (the next ante's first blind), a loss, or a cap of moves; the
+choice with the best mean wins, ties to the policy's move. In Endless Mode the horizon is the end of the next ante. The run's record
+lists each rehearsed decision with its choices' worth.
+
+**Checks** (`tests/unlock_search_check.py`): the real game's complete state is the same after a rehearsal; with every hidden stream of
+the real game dealt again, the choice is the same; a run with skips, pack picks and Endless Mode chosen at the win replays move for move
+on a new profile with the run's record (Endless Mode from the start presses the button at the same frame); a skip is chosen while a
+`win`/`n_rounds` joker is locked and not once it isn't.
+
+**Not done here.** Buying in the shop for unlocks (a Planet for Astronomer, a Tarot for the deck's suits) and the Spectral cards. The
+policy's own shop choices stand. Whether that leaves Astronomer, Onyx Agate or Rough Gem out of reach is part of what the test shows.
+
+## Added 2026-12-18, after chud's 10:15 CST message: the unlock search, part 4: rehearsing a sale in the last boss; committed before the code
+
+The idea is in STATUS from 12-17 (Claude's, noted while reading `rehearsal-test`'s games); chud's order to build it now. Design
+Claude's, reviewed by chud.
+
+**Why.** A joker earns its Gold sticker by being held when a Gold run is won. The last-boss rehearsal (`train/rehearse.py`) acts only in
+the shop before the ante 8 boss. In the boss itself the policy sometimes sells a joker that still needs its sticker, and the sticker is
+lost with it whether the sale helped win or not.
+
+**What it does.** In the sticker runs (Gold, past Completionist+, with `--rehearse`), during the ante 8 Boss Blind: when the policy's move
+sells a joker that still has no Gold sticker, two choices are played out by the policy in copies with re-dealt random streams, to the
+end of the run:
+1. the sale, as the policy chose it;
+2. keep: the policy's highest-ranked move that doesn't sell that joker, and for the rest of the boss any later sale of it is replaced
+   the same way.
+
+Worth: the new stickers held at the win, 0 if the run is lost (the last-boss rehearsal's measure). 20 futures each (that rehearsal's
+confirming count), the same made-up seeds for both choices. Keep wins only if it is worth more; a tie goes to the sale. If keep is
+chosen, the real run holds the joker through the boss by the same rule. Each decision is recorded with both worths.
+
+**Checks** (`tests/unlock_search_check.py`): the real game's complete state is the same after the rehearsal; with every hidden stream
+of the real game dealt again, the choice is the same; a sale of a joker that has its sticker, or outside the last boss, or at any stake
+below Gold, changes nothing; once keep is chosen the joker isn't sold in that boss; the run replays move for move.
+
+## Added 2026-12-18, after chud's 10:15 CST message: unlock-search, registered before its data
+
+The unlock search and its parts are chud's design (10:15), written up and built by Claude. F0 is chud's prediction; F1 to F10 are Claude's, reviewed by chud. Form: `experiments/unlock-search.toml`.
+
+**Question.** From the same 12 saves at Completionist+ and on the same seeds, how many of the jokers still locked does the unlock search open in 500 runs, and what does it cost in Gold stickers and hours against playing on with the last boss rehearsed?
+
+**Why.** C++ needs all 150 jokers unlocked, and ten have stayed locked on every save so far: the policy never aims at them. If the search opens some, it is the method for the save's tail; the ones it doesn't open say what to build next (shop choices for unlocks, the deck chosen for a joker). Its cost in stickers and hours says whether to run it before the sticker runs, as the roadmap has it, or alongside them.
+
+**Steps**
+1. Copy base-001 to base-012 up to their Completionist+ run. Play each on 500 runs past it: first up to 100 runs for the locked jokers (White Stake, the 15 decks in turn, losses allowed, choices rehearsed for unlocks: skip or play at the Small and Big Blind, pack picks, Tarot uses, Endless Mode at a win), stopping early if none is left; then the sticker runs on Blue Deck at Gold with the last boss rehearsed and sales in the last boss rehearsed. The feat check is on in every run. Seeds come from the name past, as in cplusplus-baseline.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {work}/saves/past-unlock --name unl --saves 12 --workers 12 --past-cplus 500 --against {work}/saves/past-reh reh`
+
+**Already seen, so not predictions**
+- At C+ on base-001 to base-012 (from the files' own unlock lists, not replayed): Golden Ticket was unlocked in ordinary play on 4 saves (base-001 run 90, -003 run 353, -010 run 394, -011 run 240), so it is locked at C+ on 8; none of the other nine (Astronomer, Brainstorm, Hit the Road, Merry Andy, Onyx Agate, Rough Gem, Seeing Double, Stuntman, Wee Joker) was unlocked on any.
+- base-001's 1,072 recorded runs, replayed in the cloud with the feat check counting at every hand, changing nothing (0 mismatches): a move that would unlock Brainstorm was on offer in 15 runs (18 hands; 9 of the runs at Gold), Hit the Road in 2 (stakes 7 and 8), Golden Ticket in 2 (stakes 2 and 4, before its unlock at run 90), Seeing Double in none.
+- cplusplus-baseline's rehearsed set (the comparison): 66.2 new Gold stickers a save in 500 runs [62.7, 69.7], 4.73 h of play a save; stickers held after every 100 runs 30, 50, 65, 77, 88, 96. Its unlocks are not counted yet.
+- Cloud timing, 7 unlock runs on cplus2u's profile (rebuilt with discoveries), 4 futures, another job sharing the core: 28 to 225 s a run, 92 s on average; all 7 lost, at antes 2 to 8; of the 68 blinds it weighed, the rehearsal skipped 50. No joker unlocked.
+
+**Predictions**
+- F0: chud's: Hit the Road, Seeing Double, Golden Ticket and Brainstorm unlock within the first 300 runs past C+ wherever they're locked: none given. Decided by `unlocks.feats_missed_by_300 == 0`.
+- F1: Every save unlocks at least one joker: 85%. Decided by `unlocks.unlocked.least >= 1`.
+- F2: Brainstorm unlocks on every save where it is locked: 80%. Decided by `unlocks.by_joker.j_brainstorm.still_locked == 0`.
+- F3: Hit the Road unlocks on 3 to 11 saves: 70%. Decided by `unlocks.by_joker.j_hit_the_road.unlocked >= 3` and `unlocks.by_joker.j_hit_the_road.unlocked <= 11`.
+- F4: Seeing Double unlocks on at most 1 save: 90%. Decided by `unlocks.by_joker.j_seeing_double.unlocked <= 1`.
+- F5: The jokers the rehearsal aims at and the feat check doesn't (Merry Andy, Wee Joker, Onyx Agate, Rough Gem, Stuntman, Astronomer) unlock at most 3 times in all 12 saves: 70%. Decided by `unlocks.events_not_feats <= 3`.
+- F6: No save unlocks all of its locked jokers: 95%. Decided by `unlocks.saves_all_unlocked == 0`.
+- F7: Fewer new Gold stickers than the rehearsed set, save for save (up to 100 runs go to unlocks): 80%. Decided by `paired.extra_new_stickers.mean < 0`.
+- F8: More hours of play past C+ a save than the rehearsed set's 4.73: 75%. Decided by `past_cplus.hours_per_save > 4.73`.
+- F9: The rehearsed set, played without the search, unlocks at most 3 jokers past C+ in all: 80%. Decided by `against.unlocks.events <= 3`.
+- F10: All 24 saves replay on new profiles, every run the same and selectable: 85%. Decided by `mismatches == 0` and `against.mismatches == 0` and `unselectable == 0` and `against.unselectable == 0`.
+
+**Limits**
+- The same 12 saves as cplusplus-baseline, base-001 to base-012; the comparison set was played before this code, on the same seeds by run number. In the search set a seed can fall on another deck and stake.
+- 100 unlock runs a save, at most: enough to see which jokers the search reaches, not how many runs each needs at the most.
+- One base policy (add7) and one deck order (the 15 in turn). Shop buys and Spectral cards are not searched.
+- Hours include the rehearsals, with 12 saves side by side on chud's laptop; they compare with cplusplus-baseline's, played the same way.
+
+## Correction 2026-12-18 to part 3's checks, written before any data of the test
+
+Claude's. Part 3's section says a check shows "a skip is chosen while a `win`/`n_rounds` joker is locked and not once it isn't". The
+second half doesn't follow from the design: a skip tag can move other progress at once (money, a pack's cards), so with Merry Andy and
+Wee Joker unlocked the rehearsal still weighed two blinds and skipped one. The check run instead (`tests/unlock_search_check.py` U3):
+with no joker locked, nothing is rehearsed. The design is unchanged. All of the file's checks pass on the branch, as does the Endless
+Mode check (pressed at the win, it matches Endless Mode set from the start, frame for frame, 257 moves); the runs the replay check
+played with the rehearsal were both lost, so Endless chosen inside a real search run is first checked by the test's own replay (F10).
+
+## Correction 2026-12-18 to unlock-search's registration, before its data
+
+Claude's. Written before the test has run; the form is corrected to match, so the run fixes these versions.
+- **More jokers are locked at C+ than the ten.** The registration took `cplus2u`'s ten locked jokers for the base saves'. A smoke replay
+  of base-012 shows 14 locked at C+: also Arrowhead, Bloodstone, Certificate and Throwback. The saves were never played for unlocks;
+  `cplus2u` was, in `unlock-run`.
+- **F5 measured the wrong thing.** Its metric, `unlocks.events_not_feats`, counted every unlock outside the four feats, and these four
+  extra jokers would have counted too. Arrowhead and Bloodstone opened at White on Checkered Deck in `unlock-run`, and the unlock runs play
+  Checkered every 15th run. F5 is now decided per joker: Merry Andy, Wee Joker, Stuntman and Astronomer each unlock on at most 1 save,
+  70%. Onyx Agate and Rough Gem are dropped from it: Claude has no count to rest them on.
+- Added to "seen": base-012's locks, and the smoke run of the whole search on base-012. Three unlock runs (64, 27 and 11 s, all lost)
+  and one Gold run; nothing unlocked; the 663 runs replay with 0 mismatches.
