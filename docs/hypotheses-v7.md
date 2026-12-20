@@ -1386,3 +1386,36 @@ Claude's. Written before the test has run; the form is corrected to match, so th
   70%. Onyx Agate and Rough Gem are dropped from it: Claude has no count to rest them on.
 - Added to "seen": base-012's locks, and the smoke run of the whole search on base-012. Three unlock runs (64, 27 and 11 s, all lost)
   and one Gold run; nothing unlocked; the 663 runs replay with 0 mismatches.
+
+## Added 2026-12-20, after chud's message: challenge runs past Completionist+ (toward C+++, C++ plus all 20 challenges); committed before the code
+
+The challenge runs are chud's design (his 2026-12-20 message), written up and built by Claude.
+
+**What changes.** `tools/play_save.py` has played no challenge, by design (2026-12-13). The harness already starts one as the game's
+challenge menu does (`boot.lua` `H.start_run`: stake 1, the challenge's own deck and rules), offers them as the game does
+(`H.save_options`), replays them (`sim.replay` with the challenge) and counts them (`tools/save_progress.py`), and
+`tests/run_coverage_checks.sh` passes on all 20. add7 never trained on one.
+
+1. `play_save.py --challenge-runs N` (and `play_saves.py`, with `--start-from`). Once the save is at Completionist+ and after any
+   `--unlock-runs` runs, each run is a challenge: the first by id that the game offers on the profile as it stands and its own record
+   doesn't show as won (`train/saves.py` `next_challenge`). Losses count; the main-menu visit after each run is as for any run. The
+   phase ends when all 20 are won, when N challenge runs are played, or when the game offers none still to win, and then it is over
+   for that launch: it doesn't spin. Then the `--past-cplus` sticker runs go on as now; `--past-cplus` still counts every run past
+   C+, challenge runs too, as it counts the unlock runs. A challenge run's last boss isn't rehearsed for stickers (a challenge win
+   credits none: `state_events.lua` `win_game`).
+2. **The game's own condition for the challenge menu**, logged when it offers none: it opens at a deck win once the profile has a win
+   at White or above on `G.CHALLENGE_WINS` = 5 decks; from then on it offers the first min(20, challenges won + 5) of `G.CHALLENGES`,
+   recomputed at every deck and challenge win (`misc_functions.lua` `set_challenge_unlock`). A save at C+ has wins on all 15 decks,
+   so it is offered at least 5.
+3. `tools/measure_saves.py` reports, for any set, challenges won per save by the game's own record, runs per challenge won, each
+   challenge's runs and wins, the challenges no save won, and whether every save's record holds exactly the challenges its run
+   list shows won.
+4. `tools/eval_ladder.py --challenge ID` and `--challenges all` (or a comma list): add7, or any policy, on challenges outside a save,
+   every challenge on the same seeds, one file; `--summary FILE --json` gives the wins per challenge.
+5. A launch check, `challenge-loop` (`tests/challenge_loop_check.py`): base-012 copied up to its C+ run plays 10 challenge runs, then
+   the whole save replays on a new profile. Pass = 0 mismatches, every run selectable, the challenge field set on each new run; also
+   each run is the rule's pick, a second launch plays no more, the record holds exactly the challenges the list shows won, and a new
+   profile is offered none, with the game's reason.
+
+"Id order" is the ids sorted as text (`c_blast_off_1` first), as decks go by key; the game's menu lists them in `G.CHALLENGES` order.
+Either way the pick is among the challenges the game offers.
