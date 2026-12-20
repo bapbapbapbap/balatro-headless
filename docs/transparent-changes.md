@@ -11,8 +11,8 @@ say it before 2026-12-20.
 
 Kinds of entry: **A** results that are not in the record; **B** calls never graded; **C** calls superseded, replaced, withdrawn or closed before scoring; **D** results void as scored: both grades kept; **E** committed text edited in place (found in the git history); **F** registration details found by dating; **G** ids given by the audit to untagged calls; **H** rows in the ledger that are not counted as calls.
 
-Kind B lists the calls that were made and never graded, each with its reason. They are calls made, and the ledger
-counts them as such (`docs/ledger.md`).
+Kind B lists the predictions that were registered and never graded, each with its reason. They count as predictions
+made (`docs/ledger.md`).
 
 ## TC-001 (2026-12-20). save-baseline: scored on the laptop, never written into the record
 
@@ -102,7 +102,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-general.md#b-shaping-is-speed-not-values#B1` (line 8; registered c959012, 2026-11-01 20:25); chud's, no probability
 - **Statement:** "**B1.** Potential-based shaping changes how fast the bot learns, not what it ends up preferring: two runs identical except `--shaping 1` vs `--shaping 0`, given enough games, converge to the same blinds/game within noise …"
 - **Why ungraded:** Listed as still open (line 259-260; closed_hypotheses.md 'Still open').
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-general.md#b-shaping-is-speed-not-values#B1`)
 
 ## TC-011 (2026-12-20). general C1: never graded
@@ -111,7 +111,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-general.md#c-isolating-oughts-the-main-experiment#C1` (line 18; registered c959012, 2026-11-01 20:25); chud's, no probability
 - **Statement:** "**C1. Different oughts, different behavior.** Bots trained on `blinds`, `antes` and `win` play measurably differently on the same seeds: skip rate, reroll rate, money held, joker picks."
 - **Why ungraded:** Main-experiment C1 (not moe2's paired-run C1). Rule fixed later (line 280-282, Claude's choices at chud's request, 2026-11-09 ~18:40). Still open (line 259-260).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-general.md#c-isolating-oughts-the-main-experiment#C1`)
 
 ## TC-012 (2026-12-20). general C2: never graded
@@ -120,7 +120,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-general.md#c-isolating-oughts-the-main-experiment#C2` (line 21; registered c959012, 2026-11-01 20:25); chud's, no probability
 - **Statement:** "**C2. An ought that isn't the goal can beat the goal at the goal.** Judged on win rate, a bot trained on `blinds` or `antes` wins at least as often as one trained on `win` at the same compute."
 - **Why ungraded:** Main-experiment C2. Still open (line 259-260).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-general.md#c-isolating-oughts-the-main-experiment#C2`)
 
 ## TC-013 (2026-12-20). general C3: never graded
@@ -129,7 +129,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-general.md#c-isolating-oughts-the-main-experiment#C3` (line 24; registered c959012, 2026-11-01 20:25); chud's, no probability
 - **Statement:** "**C3. Bot vs chud.** On held-out paired seeds (Ghost Deck, Purple Stake, modded 1.0.1o), the bot's win rate is compared with chud's: McNemar test on per-seed outcomes. Direction not predicted."
 - **Why ungraded:** Non-directional registered test. Size/split/level fixed line 284-292 (Claude's at chud's request). Still open.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-general.md#c-isolating-oughts-the-main-experiment#C3`)
 
 ## TC-014 (2026-12-20). v1 E1: never graded
@@ -138,7 +138,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v1.md#added-2026-11-01-2030-cst#E1` (line 41; registered 32d1e5b, 2026-11-01 20:28); chud's, no probability
 - **Statement:** "**Claim:** Hanging Chad ranks first, with its confidence interval clear of second place."
 - **Why ungraded:** Heading at line 34 '**E1. Hanging Chad is the best common joker**'; claim at L41. Listed 'Still open' in closed_hypotheses.md L67; no result in any audit file found. Precondition (L43) needs a play-order-controlling player.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v1.md#added-2026-11-01-2030-cst#E1`)
 
 ## TC-015 (2026-12-20). moe I1: never graded
@@ -147,7 +147,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-moe.md#added-2026-11-03-1700-cst-i-strategy-specialists-design-registered-before-any-specialist-exists#I1` (line 42; registered 6f6da14, 2026-11-03 17:00); chud's, no probability
 - **Statement:** "The generalist-plus-specialists bot has a higher win rate than the best bot design so far (model 1.0: 24.4 fresh-seed wins per 1,000 training games in the H window; 5 of 200 on the eval seeds)."
 - **Why ungraded:** Test never registered (moe line 188-189, 215-216, 260; moe2 line 263 'still unregistered'; general line 186 'not scored yet'). closed_hypotheses.md: closed unscored, MoE line replaced by v4.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-moe.md#added-2026-11-03-1700-cst-i-strategy-specialists-design-registered-before-any-specialist-exists#I1`)
 
 ## TC-016 (2026-12-20). v4 W1: never graded
@@ -156,7 +156,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-05-2301-cst-model-v4-registered-before-any-of-its-code-section-j#W1` (line 67; registered f2da069, 2026-11-05 23:01); Claude's, stated 0.7
 - **Statement:** "**W1. v4 wins ≥ 4% of `v4-test`, more than `pins0.pt` (one-sided exact McNemar, p < 0.05). (70%)**"
 - **Why ungraded:** v4 stopped on its stall rule at round 620 (line 280); no scoring of this in the file. closed_hypotheses.md line 50: closed, v4 stopped, tests carried to v4b's best.pt (hypotheses-v4b.md line 39). Claude's odds revised to 75% at line 160.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-05-2301-cst-model-v4-registered-before-any-of-its-code-section-j#W1`)
 
 ## TC-017 (2026-12-20). v4 W2: never graded
@@ -165,7 +165,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-05-2301-cst-model-v4-registered-before-any-of-its-code-section-j#W2` (line 68; registered f2da069, 2026-11-05 23:01); Claude's, stated 0.35
 - **Statement:** "**W2. v4 wins ≥ 10%. (35%)**"
 - **Why ungraded:** v4 stopped on its stall rule at round 620 (line 280); no scoring of this in the file. closed_hypotheses.md line 50: closed, v4 stopped, tests carried to v4b's best.pt (hypotheses-v4b.md line 39). Odds revised to 40% at line 160.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-05-2301-cst-model-v4-registered-before-any-of-its-code-section-j#W2`)
 
 ## TC-018 (2026-12-20). v4 W3: never graded
@@ -174,7 +174,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-05-2301-cst-model-v4-registered-before-any-of-its-code-section-j#W3` (line 70; registered f2da069, 2026-11-05 23:01); Claude's, stated 0.7
 - **Statement:** "**W3. Mechanism: v4 reaches ante 7 in more games than `pins0.pt` and dies less in antes 4–6 (paired, p < 0.05). (70%)**"
 - **Why ungraded:** v4 stopped on its stall rule at round 620 (line 280); no scoring of this in the file. closed_hypotheses.md line 50: closed, v4 stopped, tests carried to v4b's best.pt (hypotheses-v4b.md line 39). Odds restated 70% at lines 160, 273.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-05-2301-cst-model-v4-registered-before-any-of-its-code-section-j#W3`)
 
 ## TC-019 (2026-12-20). v4 W4a: never graded
@@ -183,7 +183,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-09-1200-cst-v4-amended-before-any-of-its-code-section-j#W4a` (line 145; registered 945259d, 2026-11-09 11:52); chud's, stated 0.5
 - **Statement:** "**W4a, play cost.** On the 2,000 `v4-test` seeds, each model playing each seed once on the same machine and worker count, wins per sim-hour (wins / summed per-game play seconds): v4 at least 2× `pins0.pt`."
 - **Why ungraded:** Hypothesis chud's; probability is Claude's odds (line 161: met 50%, met strongly 35%), revised at line 269 to met 35%, met strongly 20%. v4 stopped on its stall rule at round 620 (line 280); no scoring of this in the file. closed_hypotheses.md line 50: closed, v4 stopped, tests carried to v4b's best.pt (hypotheses-v4b.md line 39).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-09-1200-cst-v4-amended-before-any-of-its-code-section-j#W4a`)
 
 ## TC-020 (2026-12-20). v4 W4b: never graded
@@ -192,7 +192,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-09-1200-cst-v4-amended-before-any-of-its-code-section-j#W4b` (line 149; registered 945259d, 2026-11-09 11:52); chud's, stated 0.35
 - **Statement:** "v4's 600-seed eval win rate at the first eval where its own compute reaches pins0's must be at least 2× pins0's pins-zero eval (9/600)."
 - **Why ungraded:** Hypothesis chud's; probability is Claude's odds (line 161: met 35%, met strongly 25%), revised at line 270 to met 15%, strongly 7%. Rule from line 264 (W4b target 16.71 h). closed_hypotheses.md line 50: W4b's 16.71 h never reached by v4.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-09-1200-cst-v4-amended-before-any-of-its-code-section-j#W4b`)
 
 ## TC-021 (2026-12-20). v4 U-v4-L160: never graded
@@ -201,7 +201,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-09-1200-cst-v4-amended-before-any-of-its-code-section-j#U-v4-L160` (line 160; registered 945259d, 2026-11-09 11:52); Claude's, stated 0.15
 - **Statement:** "≥20% (10×): 15%."
 - **Why ungraded:** v4 wins ≥ 20% of v4-test (from the odds list in 'Odds (Claude's, 2026-11-09 ...)'). Never scored. v4 stopped on its stall rule at round 620 (line 280); no scoring of this in the file. closed_hypotheses.md line 50: closed, v4 stopped, tests carried to v4b's best.pt (hypotheses-v4b.md line 39).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-09-1200-cst-v4-amended-before-any-of-its-code-section-j#U-v4-L160`)
 
 ## TC-022 (2026-12-20). v4 U-v4-L274: never graded
@@ -210,7 +210,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4.md#added-2026-11-09-1548-cst-w4bs-compute-target-fixed-and-claudes-odds-after-the-measured-costs-section-j#U-v4-L274` (line 274; registered 9fedd1e, 2026-11-09 15:48); Claude's, stated 0.25
 - **Statement:** "**New: aim 1's precondition** (v4's best 600-seed eval reaches ante 7 in ≥ 25% of games, within the 168-hour run): **25%**."
 - **Why ungraded:** Threshold originally a proposal at line 78. Not scored for v4 (best eval 4.68 blinds/game, line 280). closed_hypotheses.md line 50 closes it with v4's stop; carried to v4b (hypotheses-v4b.md line 41, 5%).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4.md#added-2026-11-09-1548-cst-w4bs-compute-target-fixed-and-claudes-odds-after-the-measured-costs-section-j#U-v4-L274`)
 
 ## TC-023 (2026-12-20). v4b W1: never graded
@@ -219,7 +219,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W1` (line 39; registered b472014, 2026-11-10 10:30); Claude's, stated 0.25
 - **Statement:** "W1-W4 apply to v4b's `best.pt` as registered for v4 (same tests, seeds and thresholds; W4b's 16.71 h on v4b's own play + update time)."
 - **Why ungraded:** Re-application of v4's W1 to v4b; odds 'W1 25%'. Line 67 (at the round-280 stop): 'W1-W4 and aim 1's precondition: not run.' v4b continued afterwards; closed_hypotheses.md 'Still open' lists W1-W4 and aim 1's precondition as open. Probability from line 40.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W1`)
 
 ## TC-024 (2026-12-20). v4b W2: never graded
@@ -228,7 +228,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W2` (line 39; registered b472014, 2026-11-10 10:30); Claude's, stated 0.08
 - **Statement:** "W1-W4 apply to v4b's `best.pt` as registered for v4 (same tests, seeds and thresholds; W4b's 16.71 h on v4b's own play + update time)."
 - **Why ungraded:** Re-application of v4's W2 to v4b; odds 'W2 8%'. Line 67 (at the round-280 stop): 'W1-W4 and aim 1's precondition: not run.' v4b continued afterwards; closed_hypotheses.md 'Still open' lists W1-W4 and aim 1's precondition as open. Probability from line 40.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W2`)
 
 ## TC-025 (2026-12-20). v4b W3: never graded
@@ -237,7 +237,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W3` (line 39; registered b472014, 2026-11-10 10:30); Claude's, stated 0.25
 - **Statement:** "W1-W4 apply to v4b's `best.pt` as registered for v4 (same tests, seeds and thresholds; W4b's 16.71 h on v4b's own play + update time)."
 - **Why ungraded:** Re-application of v4's W3 to v4b; odds 'W3 25%'. Line 67 (at the round-280 stop): 'W1-W4 and aim 1's precondition: not run.' v4b continued afterwards; closed_hypotheses.md 'Still open' lists W1-W4 and aim 1's precondition as open. Probability from line 40.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W3`)
 
 ## TC-026 (2026-12-20). v4b W4a: never graded
@@ -246,7 +246,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W4a` (line 39; registered b472014, 2026-11-10 10:30); Claude's, stated 0.1
 - **Statement:** "W1-W4 apply to v4b's `best.pt` as registered for v4 (same tests, seeds and thresholds; W4b's 16.71 h on v4b's own play + update time)."
 - **Why ungraded:** Re-application of v4's W4a to v4b; odds 'W4a met 10%'. Line 67 (at the round-280 stop): 'W1-W4 and aim 1's precondition: not run.' v4b continued afterwards; closed_hypotheses.md 'Still open' lists W1-W4 and aim 1's precondition as open. Probability from line 40.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W4a`)
 
 ## TC-027 (2026-12-20). v4b W4b: never graded
@@ -255,7 +255,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W4b` (line 39; registered b472014, 2026-11-10 10:30); Claude's, stated 0.05
 - **Statement:** "W1-W4 apply to v4b's `best.pt` as registered for v4 (same tests, seeds and thresholds; W4b's 16.71 h on v4b's own play + update time)."
 - **Why ungraded:** Re-application of v4's W4b to v4b; odds 'W4b met 5%'. Line 67 (at the round-280 stop): 'W1-W4 and aim 1's precondition: not run.' v4b continued afterwards; closed_hypotheses.md 'Still open' lists W1-W4 and aim 1's precondition as open. Probability from line 40.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#W4b`)
 
 ## TC-028 (2026-12-20). v4b U-v4b-L40: never graded
@@ -264,7 +264,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#U-v4b-L40` (line 40; registered b472014, 2026-11-10 10:30); Claude's, stated 0.05
 - **Statement:** "Claude's odds after v4: W1 25%, W2 8%, W3 25%, W4a met 10%, W4b met 5%, aim 1's precondition 5%."
 - **Why ungraded:** Aim 1's precondition (ante 7 in >= 25% of eval games) applied to v4b. Line 67 (at the round-280 stop): 'W1-W4 and aim 1's precondition: not run.' v4b continued afterwards; closed_hypotheses.md 'Still open' lists W1-W4 and aim 1's precondition as open. Probability from line 40.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-10-1030-cst-model-v4b-registered-before-any-of-its-code-section-j#U-v4b-L40`)
 
 ## TC-029 (2026-12-20). v4b T1: never graded
@@ -273,7 +273,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-11-0925-cst-v4b-continues-from-round-280-with-the-sell-stop-off-registered-before-its-config-changes#T1` (line 158; registered 97d80cc, 2026-11-11 09:25); Claude's, stated 0.5
 - **Statement:** "**T1. The selling was a transient:** every eval from 340 to 400 has under 1.5 joker sells per game. **50%.**"
 - **Why ungraded:** No result in hypotheses-v4b.md; closed_hypotheses.md line 60 lists T1-T3 under 'Still open'. Not the same T1 as hypotheses-reproduce.md's T1.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-11-0925-cst-v4b-continues-from-round-280-with-the-sell-stop-off-registered-before-its-config-changes#T1`)
 
 ## TC-030 (2026-12-20). v4b T2: never graded
@@ -282,7 +282,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-11-0925-cst-v4b-continues-from-round-280-with-the-sell-stop-off-registered-before-its-config-changes#T2` (line 159; registered 97d80cc, 2026-11-11 09:25); Claude's, stated 0.45
 - **Statement:** "**T2. It keeps growing:** an eval from 300 to 400 is above 8.31 blinds/game. **45%.**"
 - **Why ungraded:** No result in hypotheses-v4b.md; closed_hypotheses.md line 60 lists T1-T3 under 'Still open'. Not the same T1 as hypotheses-reproduce.md's T1. hypotheses-v5.md line 13 says v4b's best.pt is round 1840 at 13.40 blinds/game, so an eval above 8.31 happened at some point, but no T2 scoring is recorded.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-11-0925-cst-v4b-continues-from-round-280-with-the-sell-stop-off-registered-before-its-config-changes#T2`)
 
 ## TC-031 (2026-12-20). v4b T3: never graded
@@ -291,7 +291,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v4b.md#added-2026-11-11-0925-cst-v4b-continues-from-round-280-with-the-sell-stop-off-registered-before-its-config-changes#T3` (line 160; registered 97d80cc, 2026-11-11 09:25); Claude's, stated 0.8
 - **Statement:** "**T3. The two go together:** the first eval above 8.31 has fewer free-slot sells per game than eval 280's 1.91 (`analysis/v4b_drop.py` on that eval's games). **80%, given T2.**"
 - **Why ungraded:** Probability is conditional on T2. No result in hypotheses-v4b.md; closed_hypotheses.md line 60 lists T1-T3 under 'Still open'. Not the same T1 as hypotheses-reproduce.md's T1.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v4b.md#added-2026-11-11-0925-cst-v4b-continues-from-round-280-with-the-sell-stop-off-registered-before-its-config-changes#T3`)
 
 ## TC-032 (2026-12-20). v6 W3: never graded
@@ -300,7 +300,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W3` (line 64; registered 2f71c86, 2026-11-16 11:32); Claude's, stated 0.6
 - **Statement:** "W3: stage 2's best student wins at least 60 of 600 (10%; the record is 22). 60%."
 - **Why ungraded:** Line 87: W3 and W4 'score the best student before stage 3'. Never explicitly scored in this file.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W3`)
 
 ## TC-033 (2026-12-20). v6 W4: never graded
@@ -309,7 +309,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W4` (line 65; registered 2f71c86, 2026-11-16 11:32); Claude's, stated 0.25
 - **Statement:** "W4: stage 2's best student wins at least 210 of 600 (35%). 25%."
 - **Why ungraded:** Never explicitly scored in this file (see line 87).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W4`)
 
 ## TC-034 (2026-12-20). v6 W5: never graded
@@ -318,7 +318,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W5` (line 66; registered 2f71c86, 2026-11-16 11:32); Claude's, stated 0.45
 - **Statement:** "W5: stage 3's best eval wins more than stage 2's best. 45%."
 - **Why ungraded:** Stage 3 ran as v6g at Gold (line 816ff); W5 never explicitly scored in this file.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W5`)
 
 ## TC-035 (2026-12-20). v6 W6: never graded
@@ -327,7 +327,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W6` (line 67; registered 2f71c86, 2026-11-16 11:32); Claude's, stated 0.6
 - **Statement:** "W6: at stage 3's end, agreement with the teacher within 10 points of stage 2's best student's. 60%."
 - **Why ungraded:** Never explicitly scored; the related v6g G6 is also still owed (line 1042).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-16-after-chuds-1130-cst-message-v6-registered-before-any-of-its-code#W6`)
 
 ## TC-036 (2026-12-20). v6 F1a: never graded
@@ -336,7 +336,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-19-after-chuds-1142-cst-message-where-the-teachers-4-points-go-registered-before-the-fix-and-the-run#F1a` (line 201; registered 6611fb4, 2026-11-19 11:45); Claude's, stated 0.85
 - **Statement:** "F1a: on teacher games whose last round is against the Bell (cloud, stock LuaJIT), unmapped moves in that round go from all of them to 0. 85%."
 - **Why ungraded:** Never labeled hit/miss. Line 227-229: F1 alone took VGV5MD36 from 5 to 0 but DNM59TTX kept 8 (led to F1b).
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-19-after-chuds-1142-cst-message-where-the-teachers-4-points-go-registered-before-the-fix-and-the-run#F1a`)
 
 ## TC-037 (2026-12-20). v6 R1: never graded
@@ -345,7 +345,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-21-after-chuds-1609-cst-message-step-2-scored-the-round-margin-input-and-a-fourth-teacher-run-registered-before-their-code-and-data#R1` (line 568; registered 3c7db15, 2026-11-21 16:10); Claude's, stated 0.6
 - **Statement:** "R1: v6f at temperature 0 loses at most 18 games in ante 1 (v6e: 29). 60%."
 - **Why ungraded:** v6f (round-margin input) never reported as run in this file; next section (line 574ff) moved to DAgger. ID R1-R3 reused at lines 1400-1402.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-21-after-chuds-1609-cst-message-step-2-scored-the-round-margin-input-and-a-fourth-teacher-run-registered-before-their-code-and-data#R1`)
 
 ## TC-038 (2026-12-20). v6 R2: never graded
@@ -354,7 +354,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-21-after-chuds-1609-cst-message-step-2-scored-the-round-margin-input-and-a-fourth-teacher-run-registered-before-their-code-and-data#R2` (line 569; registered 3c7db15, 2026-11-21 16:10); Claude's, stated 0.55
 - **Statement:** "R2: v6f at temperature 0 wins at least 15 more than v6e (269+), counted on the same data size if run 4 is not done (then against a v6e-recipe twin without the input, trained alongside). 55%."
 - **Why ungraded:** v6f (round-margin input) never reported as run in this file; next section (line 574ff) moved to DAgger. ID R1-R3 reused at lines 1400-1402.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-21-after-chuds-1609-cst-message-step-2-scored-the-round-margin-input-and-a-fourth-teacher-run-registered-before-their-code-and-data#R2`)
 
 ## TC-039 (2026-12-20). v6 R3: never graded
@@ -363,7 +363,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-21-after-chuds-1609-cst-message-step-2-scored-the-round-margin-input-and-a-fourth-teacher-run-registered-before-their-code-and-data#R3` (line 571; registered 3c7db15, 2026-11-21 16:10); Claude's, stated 0.6
 - **Statement:** "R3: in v6f's temperature-0 losses, rounds with two or more single-card plays are lost at most half as often as v6e's (replay count, as in the 15:13 finding). 60%."
 - **Why ungraded:** v6f (round-margin input) never reported as run in this file; next section (line 574ff) moved to DAgger. ID R1-R3 reused at lines 1400-1402.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-21-after-chuds-1609-cst-message-step-2-scored-the-round-margin-input-and-a-fourth-teacher-run-registered-before-their-code-and-data#R3`)
 
 ## TC-040 (2026-12-20). v6 G1: never graded
@@ -372,7 +372,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G1` (line 854; registered f840886, 2026-11-22 19:38); Claude's, stated 0.7
 - **Statement:** "G1: the value loss of critic round 9 is at most half of critic round 0's. 70%."
 - **Why ungraded:** Line 918: 'G1-G3 and G6 are scored from the run's logs in a later section'; line 1042: still owed. No score in this file.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G1`)
 
 ## TC-041 (2026-12-20). v6 G2: never graded
@@ -381,7 +381,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G2` (line 855; registered f840886, 2026-11-22 19:38); Claude's, stated 0.5
 - **Statement:** "G2: no eval in rounds 20-120 falls more than 10% below round 0's eval (blinds/game), i.e. the warm-start dip of v4c and v5 does not recur at that size. 50%."
 - **Why ungraded:** Line 918: 'G1-G3 and G6 are scored from the run's logs in a later section'; line 1042: still owed. No score in this file.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G2`)
 
 ## TC-042 (2026-12-20). v6 G3: never graded
@@ -390,7 +390,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G3` (line 857; registered f840886, 2026-11-22 19:38); Claude's, stated 0.55
 - **Statement:** "G3: v6g's best in-run eval beats round 0's by at least 1.0 blinds/game. 55%."
 - **Why ungraded:** Line 918: 'G1-G3 and G6 are scored from the run's logs in a later section'; line 1042: still owed. No score in this file.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G3`)
 
 ## TC-043 (2026-12-20). v6 G6: never graded
@@ -399,7 +399,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G6` (line 861; registered f840886, 2026-11-22 19:38); Claude's, stated 0.6
 - **Statement:** "G6: agreement with the teacher at v6g's best eval is at least 5 points below round 0's. 60%."
 - **Why ungraded:** Line 918: 'G1-G3 and G6 are scored from the run's logs in a later section'; line 1042: still owed. No score in this file. Line 949 mentions agreement fell 75% -> 53%, not presented as G6's score.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v6.md#added-2026-11-22-after-chuds-1936-cst-message-stage-3-at-gold-run-v6g-registered-before-its-code#G6`)
 
 ## TC-044 (2026-12-20). reproduce Z0: never graded
@@ -408,7 +408,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-reproduce.md#added-2026-11-27-after-chuds-2057-cst-message-the-commits-time-is-the-record-antezeros-simulator-what-is-already-measured-and-tests-z1-z2-registered-before-their-code#Z0` (line 183; registered 0afd81d, 2026-11-27 21:06); Claude's, stated 0.85
 - **Statement:** "Outcome: games matched / games. Z0: >= 99%. Claude 85%."
 - **Why ungraded:** Not run at scale: moved to the laptop (line 226); cloud partial 19/19 games of one cell matched (lines 227, 267). Z1-Z3 results section heading says 'Z0 still to run'. No Z0 result in other audit files.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-reproduce.md#added-2026-11-27-after-chuds-2057-cst-message-the-commits-time-is-the-record-antezeros-simulator-what-is-already-measured-and-tests-z1-z2-registered-before-their-code#Z0`)
 
 ## TC-045 (2026-12-20). v7 U-v7-L547: never graded
@@ -417,7 +417,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v7.md#added-2026-12-14-after-chuds-1602-cst-message-two-player-moves-for-a-save-registered-before-their-code#U-v7-L547` (line 547; registered cd2fd98, 2026-12-14 16:04); Claude's, no probability
 - **Statement:** "both checks pass on their first run on chud's machine."
 - **Why ungraded:** tools/check_moves.py checks (endless, save-and-continue); no result recorded in this file
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v7.md#added-2026-12-14-after-chuds-1602-cst-message-two-player-moves-for-a-save-registered-before-their-code#U-v7-L547`)
 
 ## TC-046 (2026-12-20). cplusplus U-cplusplus-L7: never graded
@@ -426,7 +426,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-cplusplus.md#added-2026-12-17-after-chuds-1315-and-1324-cst-messages-two-algorithms-that-need-no-training-registered-before-their-code#U-cplusplus-L7` (line 7; registered 1b94f86, 2026-12-17 13:26); chud's, no probability
 - **Statement:** "chud's hypothesis (13:15): gains can be made in how many games it takes the bot to reach C++."
 - **Why ungraded:** Broad hypothesis, no test or threshold of its own; restated L92. Ungraded.
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-cplusplus.md#added-2026-12-17-after-chuds-1315-and-1324-cst-messages-two-algorithms-that-need-no-training-registered-before-their-code#U-cplusplus-L7`)
 
 ## TC-047 (2026-12-20). v7 U-v7-L1214: never graded
@@ -435,7 +435,7 @@ counts them as such (`docs/ledger.md`).
 - **Registered:** `docs/hypotheses-v7.md#added-2026-12-18-after-chuds-1015-cst-message-the-unlock-search-roadmap-step-5-part-1-practice-games-no-longer-carry-discoveries-from-one-to-the-next-committed-before-the-code#U-v7-L1214` (line 1214; registered b1b46ad, 2026-12-18 10:22); Claude's, no probability
 - **Statement:** "Claude's guess: a little noise, no tilt."
 - **Why ungraded:** guess about the discovery leak's effect on earlier PPO runs/tests; 'not redone', no test registered
-- **Effect:** A call made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
+- **Effect:** A prediction made, counted as one; outside the hit rate and the Brier score until its test is run as registered.
 - **Ledger rows:** 1 (`docs/hypotheses-v7.md#added-2026-12-18-after-chuds-1015-cst-message-the-unlock-search-roadmap-step-5-part-1-practice-games-no-longer-carry-discoveries-from-one-to-the-next-committed-before-the-code#U-v7-L1214`)
 
 ## TC-048 (2026-12-20). unlock-search F5 corrected before its data
