@@ -10,6 +10,9 @@ machine, so they compare only with a set played the same way; runs compare with 
 --past-cplus N: the saves were played on N runs past Completionist+ (play_saves.py --start-from); also reports the Gold stickers
 they earned there. --against DIR NAME: a second such set from the same saves with the same seeds, measured too and compared save
 by save under "paired".
+
+Always reported under "challenges" (play_save.py --challenge-runs): challenges won per save by the game's own record, runs per
+challenge won, each challenge's runs and wins, and the challenges no save won.
 """
 import argparse
 import json
@@ -93,6 +96,25 @@ def combine_unlocks(each, by=300):
             f"feats_missed_by_{by}": sum(per[j]["locked_at_cplus"] - per[j][f"by_{by}"] for j in FEATS if j in per)}
 
 
+def combine_challenges(lists, each):
+    """Challenges over the saves (play_save.py --challenge-runs): won per save by the game's own record, runs per challenge
+    won, per challenge its runs, wins and the saves that won it, and the challenges no save won. record_agrees: every save's
+    record holds exactly the challenges its run list shows won."""
+    ids = sorted({c for m in each for c in m["challenge_ids"]})
+    played = [[r for r in runs if r.get("challenge")] for runs in lists]
+    done = [set(m["challenges_done"]) for m in each]
+    runs, won = sum(len(p) for p in played), sum(bool(r["progress"]["won"]) for p in played for r in p)
+    per = {c: {"runs": sum(r["challenge"] == c for p in played for r in p),
+               "won": sum(r["challenge"] == c and bool(r["progress"]["won"]) for p in played for r in p),
+               "saves_won": sum(c in d for d in done)} for c in ids}
+    return {"won_per_save": spread([len(d) for d in done], 2), "runs": runs, "won": won,
+            "runs_per_save": round(runs / len(lists), 1), "runs_per_win": round(runs / won, 2) if won else None,
+            "saves_all_won": sum(len(d) == len(ids) for d in done), "by_challenge": per,
+            "won_by_no_save": [c for c in ids if not per[c]["saves_won"]],
+            "record_agrees": all({r["challenge"] for r in p if r["progress"]["won"]} == d for p, d in zip(played, done)),
+            "hours": round(sum(r.get("seconds") or 0 for p in played for r in p) / 3600, 3)}
+
+
 def combine(each, n, last_run=0):
     """each: measure_save.py's results, one per save."""
     stakes = sorted({s for m in each for s in m["by_stake"]}, key=int)
@@ -144,9 +166,10 @@ def main():
         with ThreadPoolExecutor(a.workers) as pool:
             each = list(pool.map(one, files))
         got = combine(each, a.saves, a.last_run)
+        lists = [saves.read(p) for p in files]
+        got["challenges"] = combine_challenges(lists, each)
         past = []
         if a.past_cplus:
-            lists = [saves.read(p) for p in files]
             past = [past_cplus(r) for r in lists]
             got["past_cplus"] = combine_past(past)
             got["unlocks"] = combine_unlocks([unlocks_past(r, m) for r, m in zip(lists, each)])

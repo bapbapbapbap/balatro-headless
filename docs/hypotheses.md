@@ -216,3 +216,6 @@ Their sections, in the order they were added (rows as the index had them on 2026
 | [2026-11-15: implementation, checks and smoke (before launch)](hypotheses-v5.md#2026-11-15-implementation-checks-and-smoke-before-launch) | v5 |
 | [2026-11-15: correction to the section above](hypotheses-v5.md#2026-11-15-correction-to-the-section-above) | v5 |
 | [Added 2026-11-16, after chud's 11:19 CST message: v5 stopped by chud; V1-V3 and chud's prediction scored](hypotheses-v5.md#added-2026-11-16-after-chuds-1119-cst-message-v5-stopped-by-chud-v1-v3-and-chuds-prediction-scored) | v5 |
+| [Added 2026-12-20, after chud's message: challenge runs past Completionist+ (toward C+++, C++ plus all 20 challenges); committed before the code](hypotheses-v7.md#added-2026-12-20-after-chuds-message-challenge-runs-past-completionist-toward-c-c-plus-all-20-challenges-committed-before-the-code) | v7 |
+| [Added 2026-12-20, after chud's message (the challenge-loop task): challenge-loop, registered before its data](hypotheses-v7.md#added-2026-12-20-after-chuds-message-the-challenge-loop-task-challenge-loop-registered-before-its-data) | v7 |
+| [Added 2026-12-20, after chud's message (the challenge-loop task): challenge-baseline, registered before its data](hypotheses-v7.md#added-2026-12-20-after-chuds-message-the-challenge-loop-task-challenge-baseline-registered-before-its-data) | v7 |

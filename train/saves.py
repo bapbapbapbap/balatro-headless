@@ -160,6 +160,29 @@ def profile(sim, path, runs):
             "discovered": sim.env.discovered_keys(), "profile_pack": str(sim.H.profile_pack())}
 
 
+def no_challenges(sim):
+    """Why the game offers no challenge on this profile, by its own condition: the challenge menu opens once the profile has a
+    win at White or above on G.CHALLENGE_WINS decks (5), counted when a deck run is won (misc_functions.lua set_challenge_unlock);
+    from then on it offers the first min(20, challenges won + 5) of G.CHALLENGES."""
+    G = sim.env.lua.globals().G
+    p, rec = G.PROFILES[G.SETTINGS.profile], sim.env.progress_record()
+    decks = sum(1 for s in rec["decks"].values() if s > 0)
+    if p.challenges_unlocked is None:
+        return (f"the game offers no challenge: its menu opens at a deck win once {G.CHALLENGE_WINS} decks have a win "
+                f"(set_challenge_unlock); this profile has wins on {decks} and the menu isn't open")
+    return f"the game offers {p.challenges_unlocked} challenges (challenges_unlocked) and every one is won"
+
+
+def next_challenge(sim):
+    """(challenge id, None) for the next challenge run: the first by id that the game offers and its record doesn't show as won.
+    (None, reason) when every challenge is won or the game offers none still to win."""
+    ids, won = sim.env.challenge_ids(), set(sim.env.progress_record()["challenges"])
+    if set(ids) <= won:
+        return None, f"every challenge is won ({len(ids)})"
+    todo = sorted(c for c in sim.env.save_options()["challenges"] if c not in won)
+    return (todo[0], None) if todo else (None, no_challenges(sim))
+
+
 def totals(runs):
     """Runs and hours, whole and by stake and deck. Hours are play: the time each run took, not checks or replays."""
     def one(rs):

@@ -1386,3 +1386,98 @@ Claude's. Written before the test has run; the form is corrected to match, so th
   70%. Onyx Agate and Rough Gem are dropped from it: Claude has no count to rest them on.
 - Added to "seen": base-012's locks, and the smoke run of the whole search on base-012. Three unlock runs (64, 27 and 11 s, all lost)
   and one Gold run; nothing unlocked; the 663 runs replay with 0 mismatches.
+
+## Added 2026-12-20, after chud's message: challenge runs past Completionist+ (toward C+++, C++ plus all 20 challenges); committed before the code
+
+The challenge runs are chud's design (his 2026-12-20 message), written up and built by Claude.
+
+**What changes.** `tools/play_save.py` has played no challenge, by design (2026-12-13). The harness already starts one as the game's
+challenge menu does (`boot.lua` `H.start_run`: stake 1, the challenge's own deck and rules), offers them as the game does
+(`H.save_options`), replays them (`sim.replay` with the challenge) and counts them (`tools/save_progress.py`), and
+`tests/run_coverage_checks.sh` passes on all 20. add7 never trained on one.
+
+1. `play_save.py --challenge-runs N` (and `play_saves.py`, with `--start-from`). Once the save is at Completionist+ and after any
+   `--unlock-runs` runs, each run is a challenge: the first by id that the game offers on the profile as it stands and its own record
+   doesn't show as won (`train/saves.py` `next_challenge`). Losses count; the main-menu visit after each run is as for any run. The
+   phase ends when all 20 are won, when N challenge runs are played, or when the game offers none still to win, and then it is over
+   for that launch: it doesn't spin. Then the `--past-cplus` sticker runs go on as now; `--past-cplus` still counts every run past
+   C+, challenge runs too, as it counts the unlock runs. A challenge run's last boss isn't rehearsed for stickers (a challenge win
+   credits none: `state_events.lua` `win_game`).
+2. **The game's own condition for the challenge menu**, logged when it offers none: it opens at a deck win once the profile has a win
+   at White or above on `G.CHALLENGE_WINS` = 5 decks; from then on it offers the first min(20, challenges won + 5) of `G.CHALLENGES`,
+   recomputed at every deck and challenge win (`misc_functions.lua` `set_challenge_unlock`). A save at C+ has wins on all 15 decks,
+   so it is offered at least 5.
+3. `tools/measure_saves.py` reports, for any set, challenges won per save by the game's own record, runs per challenge won, each
+   challenge's runs and wins, the challenges no save won, and whether every save's record holds exactly the challenges its run
+   list shows won.
+4. `tools/eval_ladder.py --challenge ID` and `--challenges all` (or a comma list): add7, or any policy, on challenges outside a save,
+   every challenge on the same seeds, one file; `--summary FILE --json` gives the wins per challenge.
+5. A launch check, `challenge-loop` (`tests/challenge_loop_check.py`): base-012 copied up to its C+ run plays 10 challenge runs, then
+   the whole save replays on a new profile. Pass = 0 mismatches, every run selectable, the challenge field set on each new run; also
+   each run is the rule's pick, a second launch plays no more, the record holds exactly the challenges the list shows won, and a new
+   profile is offered none, with the game's reason.
+
+"Id order" is the ids sorted as text (`c_blast_off_1` first), as decks go by key; the game's menu lists them in `G.CHALLENGES` order.
+Either way the pick is among the challenges the game offers.
+
+## Added 2026-12-20, after chud's message (the challenge-loop task): challenge-loop, registered before its data
+
+The challenge runs are chud's design (2026-12-20), written up and built by Claude. L1 to L4 are Claude's, reviewed by chud; chud gave none. Form: `experiments/challenge-loop.toml`.
+
+**Question.** Does a save at Completionist+ play challenge runs as the game's challenge menu would, each one the rule's pick, and replay them exactly on a new profile?
+
+**Why.** C+++ is C++ plus all 20 challenges, and until now no save has played one. If the loop replays exactly and picks as the rule says, challenge runs can go into the saves; if not, the mismatch says what to fix in the harness before any save is played for them.
+
+**Steps**
+1. The challenge-loop launch check (tests/challenge_loop_check.py), keeping its save in this experiment's folder: base-012 copied up to its Completionist+ run plays 10 challenge runs (play_save.py --challenge-runs 10), each the first challenge by id that the game offers and hasn't recorded as won, with the main-menu visit after each; it is started again and must play no more; then the whole save replays on a new profile.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {out} --name chloop --saves 1 --workers 1 --past-cplus 10`
+
+**Already seen, so not predictions**
+- base-012 reached Completionist+ at its last run, 659 (0.71 h of play): Gold on all 15 decks, 0 of 20 challenges won.
+- tests/run_coverage_checks.sh passes on all 20 challenges (fast sim against the untouched game, 2 games each, before this branch).
+- Smoke run of tools/eval_ladder.py --challenges, add7 at temperature 0, 2 seeds each: 15 Minute City won 1 of 2 (the other lost at ante 4), Jokerless lost both, at antes 2 and 3.
+
+**Predictions**
+- L1: The save replays on a new profile with 0 mismatches and every run selectable: 90%. Decided by `mismatches == 0` and `unselectable == 0`.
+- L2: All 10 runs past C+ are challenge runs, and the game's record holds exactly the challenges the run list shows won: 90%. Decided by `challenges.runs == 10` and `challenges.record_agrees == True`.
+- L3: At least one of the 10 challenge runs is won: 65%. Decided by `challenges.won >= 1`.
+- L4: At most 4 challenges won in the 10 runs: 75%. Decided by `challenges.won_per_save.most <= 4`.
+
+**Limits**
+- One save (base-012) and 10 challenge runs: a test of the loop and the replay, not of how many challenges add7 wins (that is challenge-baseline).
+- The pick is among the challenges the game offers, by id as text: with 10 runs it reaches only the first few the game opens.
+
+## Added 2026-12-20, after chud's message (the challenge-loop task): challenge-baseline, registered before its data
+
+Claude's, reviewed by chud. B1 to B8 are Claude's; chud gave none. Form: `experiments/challenge-baseline.toml`.
+
+**Question.** How often does add7, frozen, at temperature 0, win each of the 20 challenges on fresh seeds, never having trained on one?
+
+**Why.** C+++ needs a win on all 20. A challenge add7 wins often can be left to the save's challenge runs; one it wins rarely or never needs training on it (the trainer's --challenges), or a search, before a save can finish. The table says which, and how many challenge runs a save should budget.
+
+**Steps**
+1. add7 (v7xs-add7 best.pt), frozen, at temperature 0, plays each of the 20 challenges on the same 50 fresh seeds, drawn from the seed name challenge-baseline (common.seed_set): 1,000 games, each started as the game's challenge menu starts it (stake 1, the challenge's own deck and rules).
+
+**Measured by** `{python} tools/eval_ladder.py --summary {out}/games.jsonl --json`
+
+**Already seen, so not predictions**
+- add7 wins about 74% at White Stake over the 15 decks in the saves (docs/hypotheses-v7.md, 2026-12-17); a challenge is always at White Stake.
+- add7 never trained on a challenge: its challenge tokens (encoding 3 and up) were never seen in training.
+- tests/run_coverage_checks.sh passes on all 20 challenges (2 games each, the fast sim against the untouched game).
+- Smoke run of this command on 2 challenges and 2 other seeds (seed set smoke-x): 15 Minute City won 1 of 2 (the other lost at ante 4); Jokerless lost both, at antes 2 and 3; 1 to 4 s a game.
+
+**Predictions**
+- B1: Overall, add7 wins 10% to 40% of the 1,000 challenge games: 65%. Decided by `rate >= 0.1` and `rate <= 0.4`.
+- B2: At least 12 of the 20 challenges are won at least once: 70%. Decided by `challenges_won >= 12`.
+- B3: No challenge is won as often as add7 wins at White on a deck (74%): 75%. Decided by `best_rate < 0.74`.
+- B4: At least one challenge is won at least half the time: 60%. Decided by `at_least_half >= 1`.
+- B5: Jokerless is never won: 85%. Decided by `by_challenge.c_jokerless_1.won == 0`.
+- B6: Golden Needle (one hand a round) is won at most twice: 75%. Decided by `by_challenge.c_golden_needle_1.won <= 2`.
+- B7: Cruelty is won at most 5 times: 70%. Decided by `by_challenge.c_cruelty_1.won <= 5`.
+- B8: At most 10 of the 1,000 games end in an error: 85%. Decided by `errors <= 10`.
+
+**Limits**
+- 50 games a challenge: a 95% interval about 25 points wide at a 50% rate. Enough to sort challenges into won often, rarely and never, not to rank close ones.
+- Outside a save, with everything unlocked: a save's locked jokers and its record don't come into it.
+- One policy (add7), one temperature (0), no search or rehearsal.

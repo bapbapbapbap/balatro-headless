@@ -1,0 +1,81 @@
+# add7 on every challenge, outside a save: how many of the 20 can it win at all, and how often, before any training on them.
+# Run after the PR is merged: python3 tools/experiment.py run challenge-baseline --work <work folder>
+
+question = "How often does add7, frozen, at temperature 0, win each of the 20 challenges on fresh seeds, never having trained on one?"
+why = """C+++ needs a win on all 20. A challenge add7 wins often can be left to the save's challenge runs; one it wins rarely or never \
+needs training on it (the trainer's --challenges), or a search, before a save can finish. The table says which, and how many challenge \
+runs a save should budget."""
+by = "Claude's, reviewed by chud. B1 to B8 are Claude's; chud gave none."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "add7 wins about 74% at White Stake over the 15 decks in the saves (docs/hypotheses-v7.md, 2026-12-17); a challenge is always at White Stake.",
+  "add7 never trained on a challenge: its challenge tokens (encoding 3 and up) were never seen in training.",
+  "tests/run_coverage_checks.sh passes on all 20 challenges (2 games each, the fast sim against the untouched game).",
+  "Smoke run of this command on 2 challenges and 2 other seeds (seed set smoke-x): 15 Minute City won 1 of 2 (the other lost at ante 4); Jokerless lost both, at antes 2 and 3; 1 to 4 s a game.",
+]
+limits = [
+  "50 games a challenge: a 95% interval about 25 points wide at a 50% rate. Enough to sort challenges into won often, rarely and never, not to rank close ones.",
+  "Outside a save, with everything unlocked: a save's locked jokers and its record don't come into it.",
+  "One policy (add7), one temperature (0), no search or rehearsal.",
+]
+checks = ["repo", "experiment"]
+
+[[step]]
+name = "play"
+what = """add7 (v7xs-add7 best.pt), frozen, at temperature 0, plays each of the 20 challenges on the same 50 fresh seeds, drawn from the \
+seed name challenge-baseline (common.seed_set): 1,000 games, each started as the game's challenge menu starts it (stake 1, the \
+challenge's own deck and rules)."""
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--out", "{out}/games.jsonl",
+       "--temp", "0", "--challenges", "all", "--games", "50", "--seed-set", "challenge-baseline", "--workers", "12"]
+
+[measure]
+cmd = ["{python}", "tools/eval_ladder.py", "--summary", "{out}/games.jsonl", "--json"]
+
+[[prediction]]
+id = "B1"
+says = "Overall, add7 wins 10% to 40% of the 1,000 challenge games"
+when = [["rate", ">=", 0.10], ["rate", "<=", 0.40]]
+confidence = 0.65
+
+[[prediction]]
+id = "B2"
+says = "At least 12 of the 20 challenges are won at least once"
+when = [["challenges_won", ">=", 12]]
+confidence = 0.7
+
+[[prediction]]
+id = "B3"
+says = "No challenge is won as often as add7 wins at White on a deck (74%)"
+when = [["best_rate", "<", 0.74]]
+confidence = 0.75
+
+[[prediction]]
+id = "B4"
+says = "At least one challenge is won at least half the time"
+when = [["at_least_half", ">=", 1]]
+confidence = 0.6
+
+[[prediction]]
+id = "B5"
+says = "Jokerless is never won"
+when = [["by_challenge.c_jokerless_1.won", "==", 0]]
+confidence = 0.85
+
+[[prediction]]
+id = "B6"
+says = "Golden Needle (one hand a round) is won at most twice"
+when = [["by_challenge.c_golden_needle_1.won", "<=", 2]]
+confidence = 0.75
+
+[[prediction]]
+id = "B7"
+says = "Cruelty is won at most 5 times"
+when = [["by_challenge.c_cruelty_1.won", "<=", 5]]
+confidence = 0.7
+
+[[prediction]]
+id = "B8"
+says = "At most 10 of the 1,000 games end in an error"
+when = [["errors", "<=", 10]]
+confidence = 0.85

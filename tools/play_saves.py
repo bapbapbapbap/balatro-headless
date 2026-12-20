@@ -9,7 +9,8 @@ Save 7 of `--name base` is <dir>/base-007.jsonl. Its seeds come from that name (
 and none is chosen. Its progress is in <dir>/base-007.log. A save whose process fails is started again, twice at most.
 
 With --start-from, save 7 starts as a copy of that set's save 7 up to its Completionist+ run, and is played on for the Gold stickers:
---stickers, --past-cplus and --rehearse go to play_save.py, and the seeds come from --seed-name, so two sets can share them.
+--stickers, --past-cplus, --rehearse, --unlock-runs and --challenge-runs go to play_save.py, and the seeds come from --seed-name,
+so two sets can share them.
 
 usage: python3 tools/play_saves.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt --dir saves/base \\
                                    --name base --saves 36 --workers 12
@@ -72,9 +73,13 @@ def main():
     ap.add_argument("--feats", action="store_true", help="the feat check at every hand (play_save.py)")
     ap.add_argument("--unlock-runs", type=int, default=0, help="with --start-from: runs for the locked jokers first (play_save.py)")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: rehearse sales in the last boss (play_save.py)")
+    ap.add_argument("--challenge-runs", type=int, default=0, help="with --start-from: up to this many challenge runs after any "
+                    "unlock runs, before the sticker runs (play_save.py)")
     a = ap.parse_args()
     if bool(a.start_from) != bool(a.stickers and a.past_cplus):
         raise SystemExit("--start-from goes with --stickers and --past-cplus")
+    if a.challenge_runs and not a.start_from:
+        raise SystemExit("--challenge-runs goes with --start-from")
     os.makedirs(a.dir, exist_ok=True)
     every = paths(a.dir, a.name, a.saves)
     more = {p: [] for p in every}
@@ -85,7 +90,8 @@ def main():
             copy_start(source, p)
             more[p] = ["--stickers", a.stickers, "--past-cplus", str(a.past_cplus), "--seed-name",
                        f"{a.seed_name or a.name}-{i:03d}"] + (["--rehearse"] if a.rehearse else []) \
-                + (["--unlock-runs", str(a.unlock_runs)] if a.unlock_runs else []) + (["--boss-sells"] if a.boss_sells else [])
+                + (["--unlock-runs", str(a.unlock_runs)] if a.unlock_runs else []) + (["--boss-sells"] if a.boss_sells else []) \
+                + (["--challenge-runs", str(a.challenge_runs)] if a.challenge_runs else [])
             if a.feats:
                 more[p] = more[p] + ["--feats"]
     todo = [p for p in every if not finished(p, a.last_run, a.past_cplus)]
