@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage 2 practice (docs/hypotheses-v7.md, 2026-12-14 16:53 section): v7xs-unlock (PPO, 10 h), then the registered
 # test, the run's latest.pt vs add7 on the same seeds at White on cplus2's profile. Resumes (launch.sh resumes the run).
-#   bash train/v7_unlock.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_unlock.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

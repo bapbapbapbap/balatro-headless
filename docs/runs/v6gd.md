@@ -24,7 +24,7 @@ One run each, so run-to-run variance is unmeasured.
 
 Launch (smoke first; `--backs` has not been used in the v6 lineage):
 
-    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6gd --work /mnt/c/Users/Jacobi/balatro-work --smoke"
-    wsl bash -lc "cd ~/balatro/balatro-headless && bash train/launch.sh v6gd --work /mnt/c/Users/Jacobi/balatro-work"
+    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6gd --work ~/balatro-work --smoke"
+    wsl bash -lc "cd ~/balatro/balatro-headless && bash train/launch.sh v6gd --work ~/balatro-work"
 
 Output: `balatro-work/runs/v6gd/`.

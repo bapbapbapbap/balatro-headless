@@ -3,6 +3,22 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-20: audit, part 1 (structure)
+### Added
+- `docs/decisions/`: decision records 0001-0004 (MADR): the 11-25 cleanup, one archive, where each thing lives, the
+  ledger. All four accepted by chud.
+### Changed
+- The record is back on main: 11 hypotheses files and `docs/closed_hypotheses.md`, byte-identical to
+  `archive-2026-11-25`; rows and a dated section in `docs/hypotheses.md` (nothing above it edited).
+- `ARCHIVE.md` is the one index of everything past: run tags for v6gd and the v7 runs (created from chud's clone), the
+  `archive-branch-*` tags by name, releases, and the work folder's `archive/`.
+- `docs/REPRODUCE.md` is the one guide: setup, the evidence and whether it is published, one command per claimed result.
+  The reproduce READMEs link to it for setup.
+- `AGENTS.md`, `README.md`, `llms.txt`, `docs/proof.md`: add7 and the saves are current; v6g is the earlier lineage.
+- No username or local path outside the committed record, data and configs that ran: the work folder is `~/balatro-work`
+  (a link made once in setup). `tools/check_repo.py` fails on one.
+- Not touched: `docs/hypotheses-v7.md`, `train/rehearse.py` (the unl-001 fix is open).
+
 ## 2026-11-25 (later): front page
 ### Changed
 - README cut to two screens: the claim, how to replay a win, one results table, limits, related work, links. Its

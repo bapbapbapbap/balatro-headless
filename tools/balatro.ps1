@@ -59,7 +59,7 @@ function Ok($msg) { Say ("  OK    " + $msg) Green }
 function Bad($msg) { Say ("  NO    " + $msg) Red }
 
 function Wsl-Path([string]$winPath) {
-    # C:\Users\x\balatro-work -> /mnt/c/Users/x/balatro-work
+    # C:\Users\<you>\balatro-work -> /mnt/c/Users/<you>/balatro-work
     $drive = $winPath.Substring(0, 1).ToLower()
     return "/mnt/$drive/" + ($winPath.Substring(3) -replace '\\', '/')
 }

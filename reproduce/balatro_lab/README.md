@@ -27,6 +27,9 @@ Registrations and predictions: [`docs/hypotheses-reproduce.md`](../../docs/hypot
 Results so far are in the registration's "Already measured" list.
 
 ## Setup (laptop, WSL)
+First the harness, the game source and the work folder link, once, as in [`docs/REPRODUCE.md`](../../docs/REPRODUCE.md)
+(sections 1-2). Then, for this reproduction only:
+
 Balatro Lab's clone, pinned (done once; `~/balatro/balatro-lab` already exists from the 480-seed run):
 
     wsl bash -lc "cd ~/balatro && git clone https://github.com/KvashaIhor/balatro-lab && cd balatro-lab && git checkout 3e09d47"
@@ -41,28 +44,28 @@ The built LuaJIT 2.0.5 runtime is not in git (`harness/vendor/`); point the work
 
 Our bot as a weights file (v4b best.pt, round 1840, 13.40 blinds/game):
 
-    wsl bash -lc "cd ~/balatro/reproduce && source ~/balatro/venv/bin/activate && python3 train/export_weights.py /mnt/c/Users/Jacobi/balatro-work/runs/v4b/best.pt /mnt/c/Users/Jacobi/balatro-work/v4b_best_weights.pt --version v4b-best-r1840"
+    wsl bash -lc "cd ~/balatro/reproduce && source ~/balatro/venv/bin/activate && python3 train/export_weights.py ~/balatro-work/runs/v4b/best.pt ~/balatro-work/v4b_best_weights.pt --version v4b-best-r1840"
 
 ## Model v6's teacher data (docs/hypotheses-v6.md)
 Balatro Lab's bot plays our game through the bridge on fresh seeds (never the 600 eval seeds); its win rate there is
 the bridge's check (within 5 points of 70.8%), and the saved games are stage 1's training data. Re-running resumes.
 From the training clone on branch `v6` (no run trains now):
 
-    wsl bash -lc "cd ~/balatro/balatro-headless && git fetch && git checkout v6 && git pull && source ~/balatro/venv/bin/activate && cd reproduce/balatro_lab && python3 teach.py --lab ~/balatro/balatro-lab --src ~/balatro/local/source --games 600 --workers 12 --out /mnt/c/Users/Jacobi/balatro-work/teach_v6 | tee -a /mnt/c/Users/Jacobi/balatro-work/teach_v6.txt"
+    wsl bash -lc "cd ~/balatro/balatro-headless && git fetch && git checkout v6 && git pull && source ~/balatro/venv/bin/activate && cd reproduce/balatro_lab && python3 teach.py --lab ~/balatro/balatro-lab --src ~/balatro/local/source --games 600 --workers 12 --out ~/balatro-work/teach_v6 | tee -a ~/balatro-work/teach_v6.txt"
 
-Report at any point: `python3 teach.py --report /mnt/c/Users/Jacobi/balatro-work/teach_v6`. Output: `games_w*.jsonl`
+Report at any point: `python3 teach.py --report ~/balatro-work/teach_v6`. Output: `games_w*.jsonl`
 (one line per game: won, blinds, moves, unmapped, joker drags), `games/<seed>.pkl.gz` (the decisions).
 
 ## Runs
 **R** (the ranking test; 300 eval seeds x 6 arms, roughly 4 h at 8 workers; re-running resumes):
 
-    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 rank.py --weights /mnt/c/Users/Jacobi/balatro-work/v4b_best_weights.pt --lab ~/balatro/balatro-lab --src ~/balatro/local/source --seeds 300 --workers 8 --out /mnt/c/Users/Jacobi/balatro-work/rank_R.jsonl | tee /mnt/c/Users/Jacobi/balatro-work/rank_R.txt"
+    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 rank.py --weights ~/balatro-work/v4b_best_weights.pt --lab ~/balatro/balatro-lab --src ~/balatro/local/source --seeds 300 --workers 8 --out ~/balatro-work/rank_R.jsonl | tee ~/balatro-work/rank_R.txt"
 
-Report at any point: `python3 rank.py --report /mnt/c/Users/Jacobi/balatro-work/rank_R.jsonl`.
+Report at any point: `python3 rank.py --report ~/balatro-work/rank_R.jsonl`.
 
 T1 (withdrawn), Balatro Lab's bot on our 600 eval seeds (~190 s a game; 8 workers about 4 h):
 
-    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 eval_on_our_seeds.py --lab ~/balatro/balatro-lab --games 600 --workers 8 --out /mnt/c/Users/Jacobi/balatro-work/lab_on_our_seeds.jsonl | tee /mnt/c/Users/Jacobi/balatro-work/lab_on_our_seeds.txt"
+    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 eval_on_our_seeds.py --lab ~/balatro/balatro-lab --games 600 --workers 8 --out ~/balatro-work/lab_on_our_seeds.jsonl | tee ~/balatro-work/lab_on_our_seeds.txt"
 
 Re-running the same command resumes: seeds already in the output file are skipped.
 
@@ -74,18 +77,18 @@ F1c, test P and test K below, one after the other, with the summaries at the end
 F1c (docs/hypotheses-v6.md, 2026-11-19), the 244 teacher games with unmapped moves (Cerulean Bell) rerun with
 fixes F1 and F1b, into their own folder (not training data):
 
-    wsl bash -lc "cd ~/balatro/reproduce && git fetch && git checkout gap-check && git pull && source ~/balatro/venv/bin/activate && cd reproduce/balatro_lab && python3 teach.py --lab ~/balatro/balatro-lab --src ~/balatro/local/source --seed-file results/2026-11-19/bell_seeds.txt --games 244 --workers 12 --out /mnt/c/Users/Jacobi/balatro-work/bell_f1c | tee -a /mnt/c/Users/Jacobi/balatro-work/bell_f1c.txt"
+    wsl bash -lc "cd ~/balatro/reproduce && git fetch && git checkout gap-check && git pull && source ~/balatro/venv/bin/activate && cd reproduce/balatro_lab && python3 teach.py --lab ~/balatro/balatro-lab --src ~/balatro/local/source --seed-file results/2026-11-19/bell_seeds.txt --games 244 --workers 12 --out ~/balatro-work/bell_f1c | tee -a ~/balatro-work/bell_f1c.txt"
 
 Test P (docs/hypotheses-v6.md, 2026-11-19), Balatro Lab's bot in its own simulator on model v6's teacher seeds 0-599,
 the seeds the bridge already played (paired, seed by seed):
 
-    wsl bash -lc "cd ~/balatro/reproduce && git fetch && git checkout gap-check && git pull && source ~/balatro/venv/bin/activate && cd reproduce/balatro_lab && python3 eval_on_our_seeds.py --lab ~/balatro/balatro-lab --seed-set teach --games 600 --workers 12 --out /mnt/c/Users/Jacobi/balatro-work/lab_on_teach600.jsonl | tee -a /mnt/c/Users/Jacobi/balatro-work/lab_on_teach600.txt"
+    wsl bash -lc "cd ~/balatro/reproduce && git fetch && git checkout gap-check && git pull && source ~/balatro/venv/bin/activate && cd reproduce/balatro_lab && python3 eval_on_our_seeds.py --lab ~/balatro/balatro-lab --seed-set teach --games 600 --workers 12 --out ~/balatro-work/lab_on_teach600.jsonl | tee -a ~/balatro-work/lab_on_teach600.txt"
 
 Mining step 1 (T2's points), seeds 1-100 of set 90210 (a few minutes a seed per worker):
 
-    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 mine.py --weights /mnt/c/Users/Jacobi/balatro-work/v4b_best_weights.pt --lab ~/balatro/balatro-lab --src ~/balatro/local/source --seeds 100 --workers 8 --out /mnt/c/Users/Jacobi/balatro-work/mine_100.jsonl"
+    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 mine.py --weights ~/balatro-work/v4b_best_weights.pt --lab ~/balatro/balatro-lab --src ~/balatro/local/source --seeds 100 --workers 8 --out ~/balatro-work/mine_100.jsonl"
 
-Summary: `python3 mine_report.py /mnt/c/Users/Jacobi/balatro-work/mine_100.jsonl`.
+Summary: `python3 mine_report.py ~/balatro-work/mine_100.jsonl`.
 
 Notes:
 - The cloud runs in `results/2026-11-14/` used pip lupa 2.8's own LuaJIT ("LuaJIT 2.0.1774896119"), which draws
@@ -98,4 +101,4 @@ Test K (docs/hypotheses-v6.md, 2026-11-19, chud's idea): Balatro Lab's bot with 
 (boss-round search, power's sample hands, discard draws, the hand-set bonuses), in its own simulator on teacher
 seeds 0-299, paired with test P's full bot (`ablate.py`; part 3 of `gap_tests.sh`):
 
-    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 ablate.py --lab ~/balatro/balatro-lab --games 300 --workers 12 --out /mnt/c/Users/Jacobi/balatro-work/ablate_k.jsonl"
+    wsl bash -lc "cd ~/balatro/reproduce/reproduce/balatro_lab && source ~/balatro/venv/bin/activate && python3 ablate.py --lab ~/balatro/balatro-lab --games 300 --workers 12 --out ~/balatro-work/ablate_k.jsonl"

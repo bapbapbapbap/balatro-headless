@@ -10,6 +10,11 @@ replays move for move to the game's own win.
 frozen policy and replayed on the untouched game, 0 mismatches ([`gold/`](gold/README.md)). The rates are low and
 learned policies elsewhere do far better ([limits](#limits), [related work](#related-work)).
 
+**Since December the policy in use is v7xs-add7**, a student of AnteZero v0.2.0: Gold Stake on all 15 decks at
+1,016/15,000 = 6.77%. It plays whole saves: a fresh save to Completionist+ (Gold on every deck) is proven on one save,
+626 runs replayed on a new profile with 0 mismatches ([`docs/hypotheses-v7.md`](docs/hypotheses-v7.md)). The work now
+is Completionist++ (a Gold win holding each of the 150 jokers).
+
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
 own purchased copy. Our [MIT license](LICENSE) covers our tooling only.
 
@@ -26,7 +31,7 @@ python3 train/verify_games.py --src ~/balatro/local/source htbdf155.jsonl --full
 
 `--full` runs the game with nothing stripped and checks every move, the move count, the final state and the win.
 
-## Results
+## Results: v6g, the 15-deck result of 2026-11-24
 
 v6g best.pt (round 660), Gold Stake, temperature 0, one game per seed on the fixed eval list:
 
@@ -45,8 +50,8 @@ How the policy was made (imitation of Balatro Lab's bot, then PPO at Gold) and w
 
 ## Limits
 
-- 0.01-0.32% per deck at Gold. Not competitive on rate.
-- Simulator runs of the game's own code, replayed; not the Steam achievement (no real save).
+- v6g: 0.01-0.32% per deck at Gold; add7: 6.77% over 15 decks, against AnteZero's reported ~12%. Not competitive on rate.
+- Simulator runs of the game's own code, replayed. Saves are simulated profiles, not a Steam profile, so no Steam achievement.
 - Gold training cost White Stake wins on Red: 273 → 174 of 600.
 
 ## Related work
@@ -62,11 +67,12 @@ How the policy was made (imitation of Balatro Lab's bot, then PPO at Gold) and w
 
 ## More
 
-- [`docs/REPRODUCE.md`](docs/REPRODUCE.md): from a Steam copy to a running harness; pinned versions.
+- [`docs/REPRODUCE.md`](docs/REPRODUCE.md): the one guide: setup, the evidence, one command per result.
 - [`wins/`](wins/README.md): every beaten seed (all models, all stakes) and the route format.
-- [`docs/hypotheses-v6.md`](docs/hypotheses-v6.md): every design and prediction, committed before its data.
+- [`docs/hypotheses.md`](docs/hypotheses.md): every design and prediction since 2026-11-01, committed before its data.
+- [`docs/decisions/`](docs/decisions/README.md): how the repo is organized, and why.
 - [`reproduce/balatro_lab/`](reproduce/balatro_lab/README.md): the teacher, reproduced and bridged.
-- [`ARCHIVE.md`](ARCHIVE.md): earlier runs and weights, at git tags.
+- [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
 
 Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code; chud is
 the author and answers for errors. Contact: jacobhadji05@gmail.com

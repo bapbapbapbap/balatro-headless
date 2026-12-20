@@ -11,7 +11,7 @@
 # Re-running resumes both: games already in their output files are skipped.
 # Options (environment): WORK (balatro-work), LAB (Balatro Lab clone), SRC (game source), WORKERS.
 set -uo pipefail
-WORK="${WORK:-/mnt/c/Users/Jacobi/balatro-work}"
+WORK="${WORK:-$HOME/balatro-work}"
 LAB="${LAB:-$HOME/balatro/balatro-lab}"
 SRC="${SRC:-$HOME/balatro/local/source}"
 WORKERS="${WORKERS:-12}"

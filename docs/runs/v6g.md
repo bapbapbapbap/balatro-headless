@@ -18,7 +18,7 @@ then 9,000 seeds per deck: wins on all 15 ([`gold/`](../../gold/README.md)); wha
 
 Launch (smoke first):
 
-    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6g --work /mnt/c/Users/Jacobi/balatro-work --smoke"
-    wsl bash -lc "cd ~/balatro/balatro-headless && bash train/launch.sh v6g --work /mnt/c/Users/Jacobi/balatro-work"
+    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6g --work ~/balatro-work --smoke"
+    wsl bash -lc "cd ~/balatro/balatro-headless && bash train/launch.sh v6g --work ~/balatro-work"
 
 Output: `balatro-work/runs/v6g/`.

@@ -13,6 +13,6 @@ fixed eval seeds and is a smoke play, not a result.
 
 Started by `train/v7_pilot.sh` (arms in the order s, m, xs). Alone, from main:
 
-    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v7xs --work /mnt/c/Users/Jacobi/balatro-work"
+    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v7xs --work ~/balatro-work"
 
 Output: `balatro-work/runs/v7xs/` (`train.log`, `metrics.jsonl`: the `imitate` lines per pass).

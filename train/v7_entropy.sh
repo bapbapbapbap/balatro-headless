@@ -2,7 +2,7 @@
 # What makes PPO lose wins (docs/hypotheses-v7.md, 2026-12-15, after chud's 21:17 message): v7xs-noent (2 h) and its
 # test, then v7xs-winonly (2 h) and its test. The report is rewritten after each, so the first answer doesn't wait for
 # the second. Run again to resume: finished parts are skipped.
-#   bash train/v7_entropy.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_entropy.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

@@ -8,13 +8,13 @@ Important for anyone reading or using this repository:
 - Nothing in the game is reimplemented. The harness boots the game's own Lua in LuaJIT 2.0.5 (the game's runtime; some random draws depend on its table order) via lupa, with LÖVE stubbed out, and was checked decision by decision against runs logged in the real game.
 - Results are simulator runs of the game's own code, not real-save achievements.
 - A seed counts as beaten only if its saved route replays move for move to the game's own win (the Ante 8 boss beaten).
-- **Current policy: v6g best.pt (round 660)**, sha256 4462f80e4b41fb9e85ec9f69a48dc3bf1ac35099d3c3a6f3213b8535aa909106. Trained on the Red Deck only: imitation of Balatro Lab's hand-built bot (v6e, v6dt), then PPO on "blinds beaten" at Gold Stake (v6g). Zero-shot, it has won at Gold Stake on all 15 decks; t0 win rates 0.01-0.32% per deck over 9,000 seeds (Black 18,000); 114 routes verified. White Stake, Red Deck: 174/600.
-- **Next: model v7** (registered 2026-12-02, docs/hypotheses-v7.md): a student of AnteZero v0.2.0 trained from random weights on 18,000 of its Gold games on the corrected harness (encoding 4); a size pilot (0.56M, 1.22M, 3.23M parameters, 7.76M if needed), then a 15-deck Gold generalization test. v7 replaces v6 as the policy in use once chosen.
+- **Current policy: v7xs-add7 best.pt ("add7")**, a student of AnteZero v0.2.0 (MIT) trained from random weights on its Gold games. Gold Stake on all 15 decks: 1,016/15,000 = 6.77% (docs/hypotheses-v7.md). It plays whole saves: a fresh save to Completionist+ (Gold on every deck) is proven on save `cplus2` (626 runs, 0 mismatches on a new profile). The work now is Completionist++ (a Gold win holding each of the 150 jokers). Weights not released yet.
+- **Earlier: v6g best.pt (round 660)**, sha256 4462f80e4b41fb9e85ec9f69a48dc3bf1ac35099d3c3a6f3213b8535aa909106, released as `v6g-r660`. Trained on the Red Deck only (imitation of Balatro Lab's bot, then PPO at Gold); zero-shot Gold wins on all 15 decks, 0.01-0.32% per deck over 9,000 seeds; 114 routes verified.
 - v6gd (v6g with all 15 decks mixed, equal games): lower than Red-only v6g on 14 of 15 decks at Gold, round 660 (`docs/runs/v6gd.md`). Nothing training.
 - Wins cluster on a shared band of about 1% of seeds; deck strength sets the rate inside it.
 - Prior art: AnteZero (namecallfilter/antezero) reports about 12% at Gold over all 15 decks with a policy trained on every deck and stake, released before this result. Atol8/balatro-ai (LLM with tools) won Black Deck Gold Stake in the real game. Balatro Lab (KvashaIhor/balatro-lab) is the teacher.
-- Designs and predictions are committed before their code or data (`docs/hypotheses-v6.md`); committed sections are never edited; results, including predictions not met, are new sections.
-- Earlier runs (models 0.1-1.0, moe2, v4-v6 arms), their docs and weights are kept at git tags listed in `ARCHIVE.md`.
+- Designs and predictions are committed before their code or data (index: `docs/hypotheses.md`, every run since 2026-11-01); committed sections are never edited; results, including predictions not met, are new sections. How the repo is organized and why: `docs/decisions/`.
+- Earlier runs' code, configs, run pages and weights are kept at git tags listed in `ARCHIVE.md`, the one index of everything past.
 
 ## Start here
 
@@ -22,12 +22,12 @@ Important for anyone reading or using this repository:
 - [System card, v6g](docs/system_card_v6g.md): what the policy is, how it was checked, what was learned, limits.
 - [Gold evaluation](gold/README.md): per-deck rates, verification, seed sharing.
 - [Beaten seeds](wins/README.md): the record and how to replay a route.
-- [Reproduce the setup](docs/REPRODUCE.md): from a Steam copy to a running harness.
+- [Reproduce](docs/REPRODUCE.md): the one guide: setup, the evidence, one command per result.
 
 ## Record
 
-- [Registrations, current](docs/hypotheses-v6.md) and [the teacher's](docs/hypotheses-reproduce.md); index: [docs/hypotheses.md](docs/hypotheses.md).
-- [Run pages](docs/runs/README.md): v6e, v6dt, v6g, v6gd.
+- Registrations, current: [v7](docs/hypotheses-v7.md), [Completionist++](docs/hypotheses-cplusplus.md), [the teachers'](docs/hypotheses-reproduce.md); index of all: [docs/hypotheses.md](docs/hypotheses.md).
+- [Run pages](docs/runs/README.md): v6e to the v7 runs. Experiments: [docs/experiments.md](docs/experiments.md).
 - [Teacher reproduction](reproduce/balatro_lab/README.md): Balatro Lab on its own simulator and through the bridge.
 - [Archive](ARCHIVE.md): every earlier run at its launch commit.
 

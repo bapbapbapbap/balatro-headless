@@ -9,6 +9,9 @@ Checks:
 3. Every configs/<run>.toml loads, sets only train.py's own settings, names known pre-flight checks, and has a run
    page docs/runs/<run>.md.
 4. Every experiments/<name>.toml is a complete form, registered in the docs file it names (docs/experiments.md).
+6. No username or full local path (`C:\\Users\\<name>`, `/mnt/c/Users/<name>`) in any file but the committed record
+   (`docs/hypotheses-*.md`, `docs/closed_hypotheses.md`), data (`wins/`, `tests/fixtures/`, `analysis/results/`) and the
+   configs that already ran (`RAN_CONFIGS`); placeholders such as `<you>` are fine (decision record 0003).
 5. Every relative link in AGENTS.md, ARCHIVE.md, README.md, llms.txt and docs/ (the hypothesis record aside) points
    at a file that exists, and so does every backticked repo path in AGENTS.md, README.md and llms.txt (skipped:
    <placeholders>, globs, and lines that say the file is at a tag or in ARCHIVE.md).
@@ -156,6 +159,30 @@ def check_paths(problems):
                         problems.append(f"{d}: `{t}` does not exist")
 
 
+LOCAL_PATH = re.compile(r"(?:[Cc]:\\{1,2}Users\\{1,2}|/mnt/c/Users/)(?!<)[^\\/\s\"'`<>]+")
+RAN_CONFIGS = {"configs/v6g.toml", "configs/v6gd.toml", "configs/v7xs-fresh.toml", "configs/v7xs-noent.toml",
+               "configs/v7xs-unlock.toml", "configs/v7xs-winonly.toml"}   # as they ran; --check-provenance compares them
+
+
+def check_private_paths(problems):
+    for root, dirs, files in os.walk(REPO):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        for fn in files:
+            r = rel(os.path.join(root, fn))
+            if (r.startswith(("wins/", "tests/fixtures/", "analysis/results/")) or r in RAN_CONFIGS or r == "tools/check_repo.py"
+                    or r == "docs/closed_hypotheses.md" or (r.startswith("docs/hypotheses-") and r.endswith(".md"))):
+                continue
+            try:
+                text = open(os.path.join(root, fn), encoding="utf-8").read()
+            except (UnicodeDecodeError, OSError):
+                continue
+            for i, line in enumerate(text.splitlines(), 1):
+                m = LOCAL_PATH.search(line)
+                if m:
+                    problems.append(f"{r}:{i}: username or local path ({m.group(0)[:40]}); use ~/balatro-work or <you>")
+                    break
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fix", action="store_true", help="add missing rows to docs/hypotheses.md")
@@ -166,6 +193,7 @@ def main():
     check_configs(problems)
     check_experiments(problems)
     check_paths(problems)
+    check_private_paths(problems)
     print("\n".join(problems) if problems else "ALL PASS")
     sys.exit(1 if problems else 0)
 
