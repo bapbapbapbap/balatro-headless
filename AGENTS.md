@@ -36,6 +36,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | Gold results | `gold/README.md` (`verify_gold.py`, `gold_table.py`, `seed_pool.py`, `results/`) |
 | The teacher | `reproduce/balatro_lab/README.md`; registrations `docs/hypotheses-reproduce.md` |
 | Hypotheses / results | `docs/hypotheses.md` (index); current files `docs/hypotheses-v7.md`, `docs/hypotheses-cplusplus.md` |
+| Every call made and how it came out; deviations | `docs/ledger.csv` (summary `docs/ledger.md`, check `tools/ledger_check.py`), `docs/transparent-changes.md` |
 | Findings so far | `docs/system_card_v6g.md` (v6g); v7 and the saves: the results sections of the current files |
 | How the repo is organized, and why | `docs/decisions/` |
 | Reproduce anything | `docs/REPRODUCE.md` (the one guide: setup, evidence, one command per result) |
