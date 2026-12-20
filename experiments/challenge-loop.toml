@@ -1,0 +1,56 @@
+# The bug test of challenge runs on a save (play_save.py --challenge-runs): the challenge-loop launch check as a step, then the measure.
+# Run after the PR is merged: python3 tools/experiment.py run challenge-loop --work <work folder>
+
+question = "Does a save at Completionist+ play challenge runs as the game's challenge menu would, each one the rule's pick, and replay them exactly on a new profile?"
+why = """C+++ is C++ plus all 20 challenges, and until now no save has played one. If the loop replays exactly and picks as the rule says, \
+challenge runs can go into the saves; if not, the mismatch says what to fix in the harness before any save is played for them."""
+by = "The challenge runs are chud's design (2026-12-20), written up and built by Claude. L1 to L4 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "base-012 reached Completionist+ at its last run, 659 (0.71 h of play): Gold on all 15 decks, 0 of 20 challenges won.",
+  "tests/run_coverage_checks.sh passes on all 20 challenges (fast sim against the untouched game, 2 games each, before this branch).",
+  "Smoke run of tools/eval_ladder.py --challenges, add7 at temperature 0, 2 seeds each: 15 Minute City won 1 of 2 (the other lost at ante 4), Jokerless lost both, at antes 2 and 3.",
+]
+limits = [
+  "One save (base-012) and 10 challenge runs: a test of the loop and the replay, not of how many challenges add7 wins (that is challenge-baseline).",
+  "The pick is among the challenges the game offers, by id as text: with 10 runs it reaches only the first few the game opens.",
+]
+checks = ["repo", "experiment"]
+
+[[step]]
+name = "loop"
+what = """The challenge-loop launch check (tests/challenge_loop_check.py), keeping its save in this experiment's folder: base-012 copied up \
+to its Completionist+ run plays 10 challenge runs (play_save.py --challenge-runs 10), each the first challenge by id that the game offers \
+and hasn't recorded as won, with the main-menu visit after each; it is started again and must play no more; then the whole save replays \
+on a new profile."""
+cmd = ["{python}", "tests/challenge_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/base/base-012.jsonl",
+       "--dir", "{out}", "--runs", "10"]
+
+[measure]
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{out}", "--name", "chloop", "--saves", "1", "--workers", "1",
+       "--past-cplus", "10"]
+
+[[prediction]]
+id = "L1"
+says = "The save replays on a new profile with 0 mismatches and every run selectable"
+when = [["mismatches", "==", 0], ["unselectable", "==", 0]]
+confidence = 0.9
+
+[[prediction]]
+id = "L2"
+says = "All 10 runs past C+ are challenge runs, and the game's record holds exactly the challenges the run list shows won"
+when = [["challenges.runs", "==", 10], ["challenges.record_agrees", "==", true]]
+confidence = 0.9
+
+[[prediction]]
+id = "L3"
+says = "At least one of the 10 challenge runs is won"
+when = [["challenges.won", ">=", 1]]
+confidence = 0.65
+
+[[prediction]]
+id = "L4"
+says = "At most 4 challenges won in the 10 runs"
+when = [["challenges.won_per_save.most", "<=", 4]]
+confidence = 0.75
