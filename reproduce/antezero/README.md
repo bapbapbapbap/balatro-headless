@@ -22,6 +22,9 @@ there? Then its bot can teach ours. Registrations and predictions: [`docs/hypoth
 | `results/2026-11-27/` | what has run | |
 
 ## Setup (laptop, WSL)
+First the harness, the game source and the work folder link, once, as in [`docs/REPRODUCE.md`](../../docs/REPRODUCE.md)
+(sections 1-2). Then, for this reproduction only:
+
 Their clone, pinned, with the Linux oracle port and their Python bindings (needs Rust and maturin):
 
     wsl bash -lc "cd ~/balatro && git clone https://github.com/namecallfilter/antezero && cd antezero && git checkout 4fe07f7 && python3 ~/balatro/balatro-headless/reproduce/antezero/port_oracle_linux.py . && cargo build --release -p oracle && source ~/balatro/venv/bin/activate && pip install maturin && cd sim/py && maturin build --release -o ~/balatro/az_wheels && pip install ~/balatro/az_wheels/antezero_sim-*.whl"
@@ -46,7 +49,7 @@ writes `balatro-work/antezero/z0/<deck>_<stake>.txt`):
 
 Z3 at a larger size on the laptop (record uses the GPU-free CPU path; replay uses the harness):
 
-    wsl bash -lc "cd ~/balatro/balatro-headless/reproduce/antezero && source ~/balatro/venv/bin/activate && python3 z3.py record --az ~/balatro/antezero --ckpt /mnt/c/Users/Jacobi/balatro-work/antezero/antezero-v0.2.0.pt --stakes 1,8 --per-cell 100 --threads 4 --out /mnt/c/Users/Jacobi/balatro-work/antezero/z3_games.jsonl && python3 z3.py replay --src ~/balatro/local/source --games /mnt/c/Users/Jacobi/balatro-work/antezero/z3_games.jsonl --workers 12 --out /mnt/c/Users/Jacobi/balatro-work/antezero/z3_replay.jsonl --hist /mnt/c/Users/Jacobi/balatro-work/antezero/z3_hist && python3 z3.py report --games /mnt/c/Users/Jacobi/balatro-work/antezero/z3_games.jsonl --replay /mnt/c/Users/Jacobi/balatro-work/antezero/z3_replay.jsonl"
+    wsl bash -lc "cd ~/balatro/balatro-headless/reproduce/antezero && source ~/balatro/venv/bin/activate && python3 z3.py record --az ~/balatro/antezero --ckpt ~/balatro-work/antezero/antezero-v0.2.0.pt --stakes 1,8 --per-cell 100 --threads 4 --out ~/balatro-work/antezero/z3_games.jsonl && python3 z3.py replay --src ~/balatro/local/source --games ~/balatro-work/antezero/z3_games.jsonl --workers 12 --out ~/balatro-work/antezero/z3_replay.jsonl --hist ~/balatro-work/antezero/z3_hist && python3 z3.py report --games ~/balatro-work/antezero/z3_games.jsonl --replay ~/balatro-work/antezero/z3_replay.jsonl"
 
 All three resume when re-run.
 
@@ -68,7 +71,7 @@ Registered and checked in the cloud (docs/hypotheses-reproduce.md, 2026-11-27 se
 lockstep, 99.99% of decisions labeled, leak probe 1,281/1,281. The data run on the laptop; how many games and which
 decks and stakes are chud's call (this example: every deck and stake, 25 games each = 3,000 games, fresh seeds):
 
-    wsl bash -lc "cd ~/balatro/balatro-headless/reproduce/antezero && source ~/balatro/venv/bin/activate && python3 teach_az.py record --az ~/balatro/antezero --ckpt /mnt/c/Users/Jacobi/balatro-work/antezero/antezero-v0.2.0.pt --per-cell 25 --stakes 1,2,3,4,5,6,7,8 --leak 100 --threads 8 --out /mnt/c/Users/Jacobi/balatro-work/teach_az && python3 teach_az.py label --src ~/balatro/local/source --dir /mnt/c/Users/Jacobi/balatro-work/teach_az --workers 12 && python3 teach_az.py report --dir /mnt/c/Users/Jacobi/balatro-work/teach_az | tee /mnt/c/Users/Jacobi/balatro-work/teach_az/report.txt"
+    wsl bash -lc "cd ~/balatro/balatro-headless/reproduce/antezero && source ~/balatro/venv/bin/activate && python3 teach_az.py record --az ~/balatro/antezero --ckpt ~/balatro-work/antezero/antezero-v0.2.0.pt --per-cell 25 --stakes 1,2,3,4,5,6,7,8 --leak 100 --threads 8 --out ~/balatro-work/teach_az && python3 teach_az.py label --src ~/balatro/local/source --dir ~/balatro-work/teach_az --workers 12 && python3 teach_az.py report --dir ~/balatro-work/teach_az | tee ~/balatro-work/teach_az/report.txt"
 
 Labeling costs ~16 s a game per worker (about 1 h for 3,000 games at 12 workers). Re-running resumes. The folder is
 what `train/imitate.py` reads (`--imitate`). The student itself is a later registration; its size:

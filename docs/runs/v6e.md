@@ -9,7 +9,7 @@
 
 Started by `train/step2.sh` (at the tag `run-v6e`). To rerun it alone from main:
 
-    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6e --work /mnt/c/Users/Jacobi/balatro-work"
+    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6e --work ~/balatro-work"
 
 Output: `balatro-work/runs/v6e/` (`train.log`, `metrics.jsonl`: the `imitate` lines per pass, then the eval
 with agreement); temperature 0: `balatro-work/step2/v6e_t0.jsonl`; log `balatro-work/step2.txt`.

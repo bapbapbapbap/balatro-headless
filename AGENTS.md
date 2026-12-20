@@ -10,17 +10,16 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 100% of a fresh save in few seeds; the bot becomes his (removing his parts costs more than removing Balatro Lab's).
 
 ## Now
-- **Current policy: v6g best.pt, round 660** (sha256 `4462f80e4b41fb9e...`). Trained on Red only (Balatro Lab
-  teacher -> v6e -> v6dt by imitation -> v6g by PPO at Gold). Gold wins on all 15 decks zero-shot, verified
-  (`gold/README.md`). Weights released (GitHub Release `v6g-r660`, with v6dt); game logs not released; no priority claim.
-- **v6gd** (v6g with all 15 decks mixed) stopped 11-27: at round 660 it is below Red-only v6g on 14 of 15 decks at
-  Gold (`docs/runs/v6gd.md`).
-- **v7** (registered 12-02, `docs/hypotheses-v7.md`): the new lineage chud uses, on the corrected harness. A student
-  of AnteZero v0.2.0 from random weights on its 18,000 Gold games (Blue/Green/Yellow, encoding 4, growth az-gold-a);
-  size pilot v7s / v7m / v7xs (v7l only if m beats s), then a 15-deck Gold generalization test on the chosen size.
-  v6's policy is not built on (it learned on inputs the 11-27 fixes changed); its verified routes stand.
-- Prior art to cite wherever results are stated: Balatro Lab (the teacher), AnteZero (learned policy, all decks
-  and stakes, ~12% Gold), Atol8/balatro-ai (LLM, Black Gold wins). See README "Related work".
+- **Current policy: v7xs-add7 best.pt ("add7").** A student of AnteZero v0.2.0 (MIT, credited as its teacher), trained
+  from random weights on AnteZero's Gold games, then 12 more passes with 7 more decks. Gold on all 15 decks:
+  1,016/15,000 = 6.77% (`docs/hypotheses-v7.md`, 2026-12-13). Weights not released yet.
+- **The work now is saves.** add7 plays a fresh save to Completionist+ (a Gold win on all 15 decks), then on toward
+  Completionist++ (a Gold win holding each of the 150 jokers). Every run replays on the untouched game. Proven on
+  `cplus2` (626 runs, 0 mismatches; `docs/hypotheses-v7.md`). Tests are experiment forms (`experiments/*.toml`); current
+  registrations: `docs/hypotheses-v7.md` and `docs/hypotheses-cplusplus.md`.
+- **v6g** (round 660): the earlier lineage. Its Gold routes stand (`gold/README.md`) and its weights are released
+  (`v6g-r660`); it isn't built on (it learned on inputs the 11-27 fixes changed).
+- Prior art to cite wherever results are stated: Balatro Lab, AnteZero, Atol8/balatro-ai. See README "Related work".
 - **Don't push to the branch a run trains from** while it trains: a watcher restart runs `git pull`.
 
 ## Where things are
@@ -36,8 +35,11 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | Eval any deck and stake | `tools/eval_ladder.py` (resumes; larger `--games` extends the eval seed list); wins to routes: `tools/ladder_to_routes.py` |
 | Gold results | `gold/README.md` (`verify_gold.py`, `gold_table.py`, `seed_pool.py`, `results/`) |
 | The teacher | `reproduce/balatro_lab/README.md`; registrations `docs/hypotheses-reproduce.md` |
-| Hypotheses / results | `docs/hypotheses.md` (index); current file `docs/hypotheses-v6.md` |
-| Findings so far | `docs/system_card_v6g.md` |
+| Hypotheses / results | `docs/hypotheses.md` (index); current files `docs/hypotheses-v7.md`, `docs/hypotheses-cplusplus.md` |
+| Findings so far | `docs/system_card_v6g.md` (v6g); v7 and the saves: the results sections of the current files |
+| How the repo is organized, and why | `docs/decisions/` |
+| Reproduce anything | `docs/REPRODUCE.md` (the one guide: setup, evidence, one command per result) |
+| Everything past | `ARCHIVE.md` |
 | Run pages | `docs/runs/README.md` |
 | Beaten seeds | `wins/README.md` (`wins/routes.jsonl` is large: query it, don't read it) |
 | Checks | `tests/` (pre-flight ones named in `launch.py`'s `CHECKS`); `python3 tools/check_repo.py` must print ALL PASS |
@@ -59,9 +61,11 @@ a log setup or a scoring script: add what's missing to `train/saves.py`, `tools/
 5. When a run stops: tag its launch commit `run-<run>` (from chud's clone) and add its row to `ARCHIVE.md`.
 
 ## How chud runs things
-- Windows laptop, training in WSL (Ubuntu-24.04). Repo `~/balatro/balatro-headless`, venv `~/balatro/venv`, game
-  source `~/balatro/local/source`. Work folder `C:\Users\Jacobi\balatro-work` = `/mnt/c/Users/Jacobi/balatro-work`
-  (`runs/<run>/`, `gold/`). Gold scripts take the work folder from `BALATRO_WORK`.
+- Windows laptop, training in WSL (Ubuntu-24.04); setup as in `docs/REPRODUCE.md`. Repo `~/balatro/balatro-headless`,
+  venv `~/balatro/venv`, game source `~/balatro/local/source`. The work folder is reached in WSL as `~/balatro-work`
+  (a link to the Windows folder, made once in setup) and `BALATRO_WORK` names it; it holds `runs/<run>/`, `saves/`,
+  `experiments/<name>/`, `gold/`. Never write a username, host name or full local path in the repo (`check_repo.py`
+  fails on one).
 - Commands for him: `wsl bash -lc "..."` in **double quotes** with **no `$`** inside; for output you need to read,
   put the chain in a `.sh` in `balatro-work/gold/` that tees its own log.
 - Times come from chud's message timestamps; never run a command to check the time.

@@ -6,7 +6,7 @@
 # Resumes: play_save.py rebuilds the profile from the file and continues.
 # Attempt 2 on (12-14): the player goes to the main menu after every run (career unlocks), checked first by
 # tools/check_main_menu.py. The second argument names the save (default cplus1, attempt 1's file).
-#   bash train/v7_save.sh /mnt/c/Users/Jacobi/balatro-work cplus2
+#   bash train/v7_save.sh ~/balatro-work cplus2
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

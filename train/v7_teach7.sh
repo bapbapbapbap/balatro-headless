@@ -3,7 +3,7 @@
 # (docs/hypotheses-v7.md, 2026-12-05 section). Data only: no training. Records in steps of games per deck
 # (500, 1000, 2000, 4000, 6000; 6,000 = what B/G/Y got) and labels each step before the next, so a stop at any
 # time leaves a fully labeled, deck-balanced prefix. Seeds: their own stream (az-teach-7d). Resumes.
-#   bash train/v7_teach7.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_teach7.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

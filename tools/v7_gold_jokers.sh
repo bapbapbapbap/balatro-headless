@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # v7's Gold wins to verified routes (each replayed on the fast sim and on the untouched game, jokers held recorded),
 # then which jokers have a Gold win: published routes, v7, and the teacher's recordings (counted apart). Resumes.
-#   bash tools/v7_gold_jokers.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash tools/v7_gold_jokers.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 export R="$(cd "$(dirname "$0")/.." && pwd)"

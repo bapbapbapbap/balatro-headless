@@ -3,7 +3,7 @@
 # (each warm-started from runs/v7xs/best.pt, 12 passes), then the evals at Gold, temperature 0, seed set v7-add7,
 # 1,000 seeds on each of the 15 decks for ctl, add7 and the base v7xs, then the report. Resumes: a trained arm is
 # skipped, and eval_ladder resumes its own files.
-#   bash train/v7_add7.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_add7.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

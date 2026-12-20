@@ -2,7 +2,7 @@
 # Model v7 size pilot (docs/hypotheses-v7.md, 2026-12-02 09:22): smoke run, then arms s, m, xs one after another
 # (each: pre-flight checks, imitation from random weights, the run's short eval, stop). Re-running resumes: an arm
 # whose runs/<arm>/best.pt exists and whose train.log says it stopped is skipped.
-#   bash train/v7_pilot.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_pilot.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

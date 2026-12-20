@@ -66,7 +66,8 @@ every challenge beaten.
   `wins/routes.jsonl`.
 - The check is `python3 train/verify_games.py --src <game source> --save <the list>`. Its last
   line is `SAVE 100% PROVEN` only when all three hold.
-- Status: no save has been played yet, so there is no list yet.
+- Status (2026-12-20): Completionist+ is proven this way on save `cplus2` (626 runs, 0 mismatches; `docs/hypotheses-v7.md`).
+  No save has reached 100% yet. The saves themselves aren't in the repo yet (`docs/REPRODUCE.md`, Evidence).
 
 The published wins below can't be part of the list: they were played on a profile with
 everything unlocked, and on a new save the same seed plays differently.

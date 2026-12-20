@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 2026-12-15 (docs/hypotheses-v7.md): the no-legal-move probe (minutes), then v7xs-fresh (2 h), then its comparison with
 # v7xs-unlock. Run again to resume.
-#   bash train/v7_fresh.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_fresh.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

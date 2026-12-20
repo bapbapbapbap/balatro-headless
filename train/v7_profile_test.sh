@@ -3,7 +3,7 @@
 # profile and list what is still locked, then v7xs-add7 at Gold, temperature 0, seed set v7-add7, 1,000 seeds on
 # each of the 15 decks with that profile's unlock state, then the report against add7's fully unlocked eval of 12-06.
 # A 20-game smoke on Black first. Resumes (eval_ladder resumes its files; the read is skipped once written).
-#   bash train/v7_profile_test.sh /mnt/c/Users/Jacobi/balatro-work
+#   bash train/v7_profile_test.sh ~/balatro-work
 set -uo pipefail
 WK="${1:?work folder}"
 R="$(cd "$(dirname "$0")/.." && pwd)"

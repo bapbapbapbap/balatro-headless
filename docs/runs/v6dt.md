@@ -8,6 +8,6 @@
 
 Started by `train/step3.sh` (at the tag `run-v6d`). To rerun it alone from main:
 
-    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6dt --work /mnt/c/Users/Jacobi/balatro-work"
+    wsl bash -lc "cd ~/balatro/balatro-headless && git checkout main && git pull && bash train/launch.sh v6dt --work ~/balatro-work"
 
 Output: `balatro-work/runs/v6dt/`; temperature 0: `balatro-work/dagger/twin_t0.jsonl`; log `balatro-work/step3.txt`.

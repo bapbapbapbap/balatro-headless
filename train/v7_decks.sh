@@ -2,7 +2,7 @@
 # Model v7, the deck generalization test (docs/hypotheses-v7.md, 2026-12-02 09:22 section): the chosen arm's best.pt
 # at Gold, temperature 0, seed set v7-decks, the same 1,000 seeds on each of the 15 decks; then the report. Resumes.
 # Blue, Green, Yellow first (they set r_ref), then the 12 new decks.
-#   bash train/v7_decks.sh /mnt/c/Users/Jacobi/balatro-work [arm]      (arm: the size rule's pick, default xs)
+#   bash train/v7_decks.sh ~/balatro-work [arm]      (arm: the size rule's pick, default xs)
 set -uo pipefail
 WK="${1:?work folder}"
 ARM="${2:-xs}"

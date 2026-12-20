@@ -1,11 +1,12 @@
-# Reproducing this setup, from a Steam copy of Balatro
+# Reproduce: setup, the evidence, one command per result
 
-This guide goes from owning Balatro on Steam to a running bot that produces the project's
-output: **seeds proven beatable**. Each beaten seed comes with a route (every move from the
-seed to the win) that anyone with the same game version can replay and check
-([`wins/`](../wins/README.md)).
+The one guide to reproducing this repository (decision record [0003](decisions/0003-where-each-thing-lives.md)). Its
+layout follows the ML Code Completeness Checklist (Papers with Code): what you need and how to set it up
+(sections 1-2), how a policy is trained (3), what evidence is published and where (4), and every claimed result with
+the command that checks it (5). Other READMEs link here for setup instead of repeating it.
 
-It covers what chud's machine actually ran. Where a version wasn't pinned, it says so.
+It covers what chud's machine actually ran. Where a version wasn't pinned, it says so. Where evidence isn't published
+yet, section 4 says so plainly.
 
 ## The short version: one controller
 
@@ -27,7 +28,7 @@ Set-ExecutionPolicy -Scope Process Bypass   # this window only: lets the scripts
 .\tools\balatro.ps1 publish   # add every new win from your runs to wins\, update the tally, commit and push
 .\tools\balatro.ps1 help
 ```
-Options: `-Work C:\Users\<you>\balatro-work` (default), `-Run <run>` (a config in `configs/`, default v4b; current lineage: v6e, v6dt, v6g),
+Options: `-Work C:\Users\<you>\balatro-work` (default), `-Run <run>` (a config in `configs/`, default v6g; the v7 runs have their own configs),
 `-Distro Ubuntu-24.04` (default), `-Workers 14`, `-Hours 168`. Before the first `setup`, install
 WSL once from an admin PowerShell: `wsl --install -d Ubuntu-24.04`, then reboot and create your
 Linux user.
@@ -125,8 +126,13 @@ Put the zip in a work folder, for example `C:\Users\<you>\balatro-work`.
      check (fast sim vs the untouched game).
 
    The report goes to `setup_report.txt` next to the bundle. Every check should say PASS.
+4. **Name the work folder once.** Every command in this repository reaches it as `~/balatro-work`:
+   ```bash
+   ln -sfn /mnt/c/Users/<you>/balatro-work ~/balatro-work
+   echo 'export BALATRO_WORK=~/balatro-work' >> ~/.bashrc
+   ```
 
-4. **GPU (optional):** a current NVIDIA Windows driver exposes CUDA inside WSL2; nothing else
+5. **GPU (optional):** a current NVIDIA Windows driver exposes CUDA inside WSL2; nothing else
    is needed. `python3 -c "import torch; print(torch.cuda.is_available())"` in the venv
    should print `True`. This setup ran `torch 2.15.0+cu132`.
 
@@ -143,8 +149,8 @@ A run is a config, `configs/<run>.toml`: its settings (`train.py`'s, by name), h
 checks. One launcher runs any of them:
 ```bash
 cd ~/balatro/balatro-headless
-bash train/launch.sh v6g --work /mnt/c/Users/<you>/balatro-work --smoke   # pre-flight, 3 rounds into runs/v6g-smoke
-bash train/launch.sh v6g --work /mnt/c/Users/<you>/balatro-work           # the run
+bash train/launch.sh <run> --work ~/balatro-work --smoke   # pre-flight, 3 rounds into runs/<run>-smoke
+bash train/launch.sh <run> --work ~/balatro-work           # the run
 ```
 - The launcher runs the config's pre-flight checks (e.g. a saved win replays exactly on the untouched game,
   ordered actions do what they say, the fast sim matches the untouched game, the v4 checks) and refuses to
@@ -158,8 +164,46 @@ bash train/launch.sh v6g --work /mnt/c/Users/<you>/balatro-work           # the 
 - Stops are the config's (e.g. v4b: 25 evals without a new best, or an eval averaging more than 1.5 joker
   sells per game), plus the safety stops in `docs/model_v1.md`, section 7.
 - Past runs (v1 to v4) launched from their own scripts; each is kept at its tag (`ARCHIVE.md`).
+- A test with predictions (anything since 2026-12-16) is an experiment form, run with
+  `python3 tools/experiment.py run <name> --work ~/balatro-work` ([`docs/experiments.md`](experiments.md)).
 
-## 4. Checking the output
+## 4. The evidence: what is published and where
+
+| Evidence | Where | Published |
+|---|---|---|
+| Every beaten seed's route (all models, all stakes, the 114 v6g Gold wins included) | `wins/routes.jsonl`, `wins/beaten_seeds.csv` | yes |
+| v6g best.pt r660 and v6dt weights | GitHub Release `v6g-r660` (with SHA256SUMS) | yes |
+| The game's code | your own copy, through the bundle (section 1) | never: it isn't ours |
+| Registrations, results, closures | `docs/hypotheses*.md`, `docs/closed_hypotheses.md`, index `docs/hypotheses.md` | yes |
+| add7's weights (the policy every save is played by) | chud's work folder, `runs/v7xs-add7/best.pt` | **not yet** |
+| The saves: `cplus1`, `cplus2`, `cplus2u` and the 36 `base-*` saves | chud's work folder, `saves/` | **not yet** |
+| Gold eval files behind the rate tables | chud's work folder, `gold/` and `runs/v6g/` | **not yet** |
+| Experiment outputs (reports, `result.json`) | chud's work folder, `experiments/<name>/` | **not yet** |
+| Teacher games (Balatro Lab, AnteZero) | chud's work folder; regenerable by the commands in `reproduce/` | no (regenerable) |
+
+Publishing what is marked **not yet** is owed work, not a decision of this guide. Until then, the commands below
+that need those files run only on chud's machine.
+
+## 5. Results, and the command that checks each
+
+Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro/local/source`.
+
+| Claim | Command | Needs |
+|---|---|---|
+| Every published win replays move for move to the game's own win | `python3 train/verify_games.py --src $SRC wins/routes.jsonl --wins-only --full` | the game, `wins/` |
+| The fast sim equals the untouched game, every deck at White and Gold and every challenge | `bash tests/run_coverage_checks.sh $SRC` | the game |
+| The environment matches logged real games; fuzzing finds no fault | `bash tests/run_env_checks.sh $SRC` | the game |
+| v6g wins Gold on all 15 decks (114 routes; rates in `gold/results/gold_rates.md`) | `python3 gold/verify_gold.py --workers 12` | the game, release `v6g-r660`, the Gold eval files |
+| add7: Gold on all 15 decks, 1,016/15,000 = 6.77% | `python3 tools/eval_ladder.py --src $SRC --weights ~/balatro-work/runs/v7xs-add7/best.pt --back b_<deck> --stake 8 --temp 0 --games 1000 --seed-set v7-add7 --workers 12 --out <file>`, once per deck; then `python3 analysis/v7_add7_report.py <folder>` (as `train/v7_add7.sh` ran it) | the game, add7's weights |
+| Completionist+ from a fresh save (`cplus2`, 626 runs, 0 mismatches) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/cplus2.jsonl` | the game, the save |
+| Each finished experiment's predictions, scored (save-baseline, cplusplus-baseline, rehearsal-test, unlock-run) | `python3 tools/experiment.py score <name> --work ~/balatro-work` (or `run`, to play it again from the start) | the game, the experiment's outputs |
+| Balatro Lab reproduced on the game's own code (70.8% on its own seeds; scoring 4,143/4,143) | [`reproduce/balatro_lab/README.md`](../reproduce/balatro_lab/README.md) | Balatro Lab's code, pinned |
+| AnteZero's sim matches the game (600/600 bot games move for move) | [`reproduce/antezero/README.md`](../reproduce/antezero/README.md), Z3 | AnteZero's code and weights, pinned |
+
+Each result's numbers, its registration and its prediction scores are in the record (`docs/hypotheses.md`).
+
+
+## 6. Checking and publishing new wins
 
 The output is **seeds proven beatable**: `wins/beaten_seeds.csv` lists them and
 `wins/routes.jsonl` has the routes. To check every route on the untouched game:
@@ -242,6 +286,8 @@ Changes to this machine that bear on runs, dated:
 - Training runs haven't been checked for bit-for-bit reproducibility: same seeds and settings on another machine (or GPU) aren't shown to give the same weights. What is exact is each saved game: a route replays move for move on any machine with the pinned game.
 - Only the Windows Steam build is supported. Mac, Linux-native and mobile builds ship other runtimes.
 - The environment hasn't been checked on the modded game; training uses the unmodded game.
+- The evidence marked **not yet** in section 4 isn't public, so the results that rest on it can't be checked by anyone
+  but chud until it is.
 
 ## How the harness is checked (moved from the README, 2026-11-25)
 - **Validated on 2 logged runs**, Windows Steam 1.0.1o with Lovely 0.10.0, Steamodded

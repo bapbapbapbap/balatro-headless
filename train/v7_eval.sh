@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Model v7 size pilot, the registered eval (docs/hypotheses-v7.md, 2026-12-02 09:22): each trained arm's best.pt at
 # Gold, temperature 0, seed set v7-size, 1,000 seeds on each of Blue, Green, Yellow; then the report. Resumes.
-#   bash train/v7_eval.sh /mnt/c/Users/Jacobi/balatro-work [arms...]
+#   bash train/v7_eval.sh ~/balatro-work [arms...]
 set -uo pipefail
 WK="${1:?work folder}"; shift
 ARMS="${*:-s m xs l}"

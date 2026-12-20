@@ -4,7 +4,7 @@
 # Ours (Claude's, reviewed by chud). Re-running skips cells whose output file is complete.
 set -u
 AZ=${AZ:-$HOME/balatro/antezero}
-OUT=${OUT:-/mnt/c/Users/Jacobi/balatro-work/antezero/z0}
+OUT=${OUT:-$HOME/balatro-work/antezero/z0}
 export BALATRO_LUA51=${BALATRO_LUA51:-$HOME/balatro/luajit205/src/libluajit.so}
 export BALATRO_SRC=${BALATRO_SRC:-$HOME/balatro/az_source}
 JOBS=${JOBS:-12}
