@@ -1,6 +1,6 @@
 # 3. Where each thing lives: repo, laptop, project, memory
 
-- Status: Proposed 2026-12-20.
+- Status: Accepted 2026-12-20 (chud, 12:53: "ok go").
 - Deciders: chud; proposed by Claude.
 - Format: [MADR](https://adr.github.io/madr/), with Nygard's status line.
 
