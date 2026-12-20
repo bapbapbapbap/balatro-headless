@@ -6,7 +6,13 @@ end (docs/proof.md).
 Registered: docs/hypotheses-v7.md, 2026-12-13 (Completionist++ on one new save). This is phase 1: the policy is
 frozen and plays at the eval temperature (0 = its most likely move), each run as eval_ladder.py plays a game
 (train.play_games, mode "eval"). Next run: the unlocked deck with the lowest highest-stake-won, at the next stake
-the game would let a player pick on it (ties by deck key). No challenges.
+the game would let a player pick on it (ties by deck key). No challenges before Completionist+.
+
+With --challenge-runs N (docs/hypotheses-v7.md, 2026-12-20 challenge-loop section), once the save is at Completionist+ and
+after the --unlock-runs runs, each run is a challenge: the first by id that the game offers and its record doesn't show as
+won (saves.next_challenge). Losses count, and the menu visit after each run is as for any run. The phase ends when all 20
+are won, when N challenge runs are played, or when the game offers none still to win (the reason, by the game's own
+condition, is logged). Then the sticker runs go on as before; --past-cplus counts every run past Completionist+, these too.
 
 Seeds are random as the game deals them: a fixed stream from the save's file name and the run's number. No seed
 is chosen, skipped or replayed by its outcome. A run that hits the step cap, the game's own dead end (Immolate
@@ -126,7 +132,8 @@ def summary(sim, played):
     rec, t = saves.record(sim), saves.totals(played)
     return (f"{t['runs']} runs in {t['hours']:.2f} h of play ({t['won']} won, "
             f"{t['by_stake'].get(str(GOLD), {}).get('runs', 0)} at Gold, {sum(t['cut_short'].values())} abandoned); game's record: "
-            f"Gold on {len(rec['decks_gold'])}/{rec['decks']} decks, {len(rec['jokers_gold'])}/{rec['jokers']} jokers")
+            f"Gold on {len(rec['decks_gold'])}/{rec['decks']} decks, {len(rec['jokers_gold'])}/{rec['jokers']} jokers, "
+            f"{len(rec['challenges_done'])}/{rec['challenges']} challenges won")
 
 
 def main():
@@ -154,6 +161,8 @@ def main():
     ap.add_argument("--unlock-runs", type=int, default=0, help="with --stickers: first play up to this many runs past Completionist+ "
                     "for the jokers still locked, at White on the 15 decks in turn, with choices rehearsed for unlocks "
                     "(train/unlock_search.py UnlockRehearser; docs/hypotheses-v7.md 2026-12-18, part 3), then the sticker runs")
+    ap.add_argument("--challenge-runs", type=int, default=0, help="past Completionist+ and after any --unlock-runs: up to this "
+                    "many challenge runs, each the first challenge by id the game offers and hasn't recorded as won")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
                     "joker that still needs a sticker against keeping it (train/unlock_search.py BossSells; part 4)")
     ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
@@ -187,18 +196,30 @@ def main():
         print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
     name = a.seed_name or os.path.basename(a.save)
+    challenges_over = not a.challenge_runs
     for _ in range(a.runs):
         if a.last_run and len(played) >= a.last_run:
             print(f"STOP: {len(played)} runs (--last-run)", flush=True)
             break
-        cplus = saves.cplus_run(played) if a.stickers else None
+        cplus = saves.cplus_run(played) if a.stickers or a.challenge_runs else None
         if a.past_cplus and cplus and len(played) - cplus >= a.past_cplus:
             print(f"STOP: {a.past_cplus} runs past Completionist+ (run {cplus})", flush=True)
             break
         unlocking = bool(a.unlock_runs and cplus and len(played) - cplus < a.unlock_runs and saves.locked_jokers(sim))
+        challenge = None
+        if cplus and not unlocking and not challenges_over:
+            used = sum(1 for r in played[cplus:] if r.get("challenge"))
+            challenge, why = (None, f"{used} challenge runs played (--challenge-runs)") if used >= a.challenge_runs \
+                else saves.next_challenge(sim)
+            if challenge is None:       # the phase is over for good: nothing in it can change while the sticker runs go on
+                won = sum(1 for r in played[cplus:] if r.get("challenge") and r["progress"]["won"])
+                print(f"challenge runs over: {why}; {won} of {used} won", flush=True)
+                challenges_over = True
         if unlocking:       # part 3: White, the 15 decks in turn by run number, losses allowed
             decks = sorted(sim.env.deck_keys())
             nxt, why = (decks[len(played) % len(decks)], 1), None
+        elif challenge:     # the game's challenge menu: stake 1, the challenge's own deck (boot.lua H.start_run)
+            nxt, why = ("b_challenge", 1), None
         else:
             nxt, why = next_run(sim, plan, a.stickers)
         reopen = None
@@ -214,16 +235,19 @@ def main():
         if reopen:
             sim.env.reopen()
         args.back, args.stake = nxt
+        args.challenges, args.challenge_share = [challenge] if challenge else [], 1.0     # common.game_config: always this one
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
         saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
-        boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus and not unlocking else None
+        # a challenge run credits no sticker (state_events.lua win_game), so its last boss isn't rehearsed for one
+        boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus and not unlocking and not challenge else None
         parts = [FeatCheck() if a.feats else None, UnlockRehearser() if unlocking else None, boss,
                  BossSells(lambda: saves.needs_sticker(sim)) if boss and a.boss_sells else None]
         args.chooser = Chain(parts) if any(parts) else None
         locked, needed, t0 = saves.locked_jokers(sim), saves.needs_sticker(sim), time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
-        assert (ep["back"], ep["stake"]) == nxt, f"played {ep['back']} stake {ep['stake']}, scheduled {nxt}"
-        r = {"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "challenge": None,
+        assert (ep["back"], ep["stake"], ep["challenge"]) == (*nxt, challenge), \
+            f"played {ep['back']} stake {ep['stake']} challenge {ep['challenge']}, scheduled {nxt} {challenge}"
+        r = {"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "challenge": ep["challenge"],
              "actions": args.actions, "enc": args.enc, "acts": ep["acts"], "desc": ep["desc"], "final": ep["final"],
              "n": ep["n"], "progress": ep["progress"], "mode": "save", "run": len(played) + 1,
              "abandoned": "dead end" if ep["progress"].get("dead_end") else
@@ -232,7 +256,7 @@ def main():
              "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
              "continue": sim.env.continue_next,
-             "continued": sim.env.continued, "phase": "unlocks" if unlocking else None}
+             "continued": sim.env.continued, "phase": "unlocks" if unlocking else "challenges" if challenge else None}
         if r["menu_after"]:
             sim.env.main_menu()
         r["unlocked_jokers"] = sorted(locked - saves.locked_jokers(sim))      # in the run or at the menu after it
@@ -246,7 +270,7 @@ def main():
         played.append(r)
         out = "WON" if r["progress"]["won"] else (f"abandoned ({r['abandoned']})" if r["abandoned"] else "lost")
         print((f"closed and opened the game again ({', '.join(reopen)} still locked though earned)\n" if reopen else "")
-              + f"run {r['run']}: {r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
+              + f"run {r['run']}: {r['challenge'] or r['back']} stake {r['stake']} seed {seed}: {out} at ante {r['progress']['ante']} "
               f"({r['seconds']} s)" + (f"; unlocked {', '.join(r['unlocked_jokers'])}" if r["unlocked_jokers"] else "")
               + (f"; new stickers {', '.join(r['new_stickers'])}" if r["new_stickers"] else ""),
               flush=True)

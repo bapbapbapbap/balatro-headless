@@ -85,6 +85,9 @@ CHECKS = {
                        "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",
                     ["tests/enc4_blind_check.py", "{src}", "--routes", "6"], "", "ALL PASS"),
+    "challenge-loop": ("challenge runs past C+: base-012 plays 10, each the rule's pick with its challenge set; all replay and are selectable",
+                       ["tests/challenge_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/base/base-012.jsonl"],
+                       "", "ALL PASS"),
 }
 # set by the launcher, never by a config
 OWNED = {"src", "run", "out", "hours", "workers", "resume", "init_weights", "warm_start", "mirror_dir", "spill_dir"}
