@@ -119,13 +119,20 @@ def greedy_move(sim, model, args, o):
 
 class Policy:
     """The policy at temperature 0, for a chooser (rehearse.py, unlock_search.py): policy(o) is its most likely move,
-    policy.ranked(o) every move from most to least likely."""
+    policy.ranked(o) every move from most to least likely, policy.probs(o) their probabilities."""
 
     def __init__(self, sim, model, args):
         self.sim, self.model, self.args = sim, model, args
 
     def __call__(self, o):
         return greedy_move(self.sim, self.model, self.args, o)
+
+    def probs(self, o):
+        """Each move's probability at temperature 1 (the policy's own), as a list."""
+        if getattr(self.args, "phase_split", False):
+            o["member"] = phase_member(self.sim.H.state_name())
+        with torch.no_grad():
+            return [float(x) for x in torch.softmax(self.model(*collate([o]))[0][0], -1)]
 
     def ranked(self, o):
         if getattr(self.args, "phase_split", False):

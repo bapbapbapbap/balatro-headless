@@ -88,6 +88,8 @@ CHECKS = {
     "challenge-loop": ("challenge runs past C+: base-012 plays 10, each the rule's pick with its challenge set; all replay and are selectable",
                        ["tests/challenge_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/base/base-012.jsonl"],
                        "", "ALL PASS"),
+    "shop-search": ("the shop search: the real game untouched, no peeking at hidden streams or the deck, only in the shop and packs, runs replay",
+                    ["tests/shop_search_check.py", "{src}", "{work}/runs/v7xs-jokerless/best.pt"], "", "ALL PASS"),
     "sil-phase": ("self-imitation with the phase split: saved Jokerless games replay with each network's decisions, one PPO update uses them",
                   ["tests/sil_phase_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt",
                    "{work}/experiments/challenge-baseline/games.jsonl"], "", "ALL PASS"),
