@@ -3,15 +3,17 @@ F1. the feat check leaves the game's complete state as it was;
 F2. a hand built to hold the cards (five Jacks, a Royal Flush, four 7 of Clubs, five Gold Cards) gets the move found, and that move,
     played in the real game, unlocks the joker; F3. with no such cards, no move is changed;
 U1. rehearsing choices for unlocks leaves the real game's complete state as it was; U2. with the real game's hidden streams dealt
-    again, the same choices; U3. a skip is chosen while a win-in-few-rounds joker is locked, and nothing is rehearsed once no joker is locked;
+    again and its deck reordered, the same choices and worths; U3. a skip is chosen while a win-in-few-rounds joker is locked, and nothing is rehearsed once no joker is locked;
 U4. Endless Mode pressed at the win matches Endless Mode set from the start, frame for frame; U5. a run played with the unlock search
     (Endless chosen at the win included) replays move for move on a new profile from its record;
-B1. rehearsing a sale in the last boss leaves the state as it was, and with the hidden streams dealt again chooses the same;
+B1. rehearsing a sale in the last boss leaves the state as it was, and with the hidden streams dealt again and the deck reordered
+    chooses the same, with the same worths;
 B2. a sale of a joker that has its sticker, outside the last boss or below Gold changes nothing; B3. once keep is chosen the joker isn't
     sold in that boss; B4. Gold runs played with both rehearsals replay move for move.
 
   python3 tests/unlock_search_check.py <game source> <weights>
 """
+import json
 import os
 import random
 import sys
@@ -27,6 +29,17 @@ PLANTS = {
     "j_seeing_double": ("play", [("7", "C"), ("7", "C"), ("7", "C"), ("7", "C")]),
     "j_ticket": ("play", [("2", "S", "m_gold"), ("5", "H", "m_gold"), ("9", "C", "m_gold"), ("K", "D", "m_gold"), ("3", "S", "m_gold")]),
 }
+# test-only: the deck put in another order, as another hidden future may have it (2026-12-21)
+REORDER = r"""
+local H = ...
+function H.reorder_deck(s) if G.deck and #G.deck.cards > 1 then G.deck:shuffle("test " .. s) end end
+"""
+
+
+def plain(x):
+    return json.loads(json.dumps(x))
+
+
 PLANT = r"""
 local H = ...
 function H.plant_hand(spec)
@@ -141,19 +154,23 @@ def part3(src, args, model, check):
     def new():
         s = Sim(src, args.mods, mode=args.actions, enc=args.enc, save_mode=True, **sim_kwargs(args))
         s.env.lua.execute(diff_check.DUMP, s.H)
+        s.env.lua.execute(REORDER, s.H)
         return s
     seen = {"n": 0, "same_state": 0, "same_choice": 0, "picks": []}
 
     class Checked(UnlockRehearser):
         def weigh(self, sim, choices, mine, horizon, at):
             def again():
+                # another hidden future: the streams and the deck's order (2026-12-21: a copy could draw the real hidden cards)
+                sim.H.reorder_deck("another hidden order")
                 sim.H.redeal("another hidden future")
-                return UnlockRehearser.weigh(self, sim, choices, mine, horizon, at)
+                k = len(self.log)
+                return [UnlockRehearser.weigh(self, sim, choices, mine, horizon, at), self.log[k:]]
             before, n, log = sim.H.state_dump(), self.n, list(self.log)
             got = UnlockRehearser.weigh(self, sim, choices, mine, horizon, at)
             after = self.n, list(self.log)
             self.n, self.log = n, log
-            seen["same_choice"] += in_a_copy(again) == got
+            seen["same_choice"] += in_a_copy(again) == plain([got, after[1][len(log):]])     # the same choice, and every worth
             self.n, self.log = after
             seen["n"] += 1
             seen["same_state"] += sim.H.state_dump() == before
@@ -210,7 +227,8 @@ def part3(src, args, model, check):
             break
     n = seen["n"]
     check(f"U1 {n} rehearsals leave the real game's complete state as it was", n >= 3 and seen["same_state"] == n, str(seen))
-    check("U2 with the hidden streams dealt again, the same choices", seen["same_choice"] == n, str(seen))
+    check("U2 with the hidden streams dealt again and the deck reordered, the same choices and worths", seen["same_choice"] == n,
+          str(seen))
     check("U3 a skip is chosen while Merry Andy and Wee Joker are locked", "skip_blind" in seen["picks"], str(seen["picks"][:20]))
     other = new()
     problems = [(i, saves.replay_run(other, r)) for i, r in enumerate(played, 1)]
@@ -234,6 +252,7 @@ def part4(src, args, model, check):
     from rehearse import Rehearser
     sim = Sim(src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
     sim.env.lua.execute(diff_check.DUMP, sim.H)
+    sim.env.lua.execute(REORDER, sim.H)
     a = run_args(args, back="b_blue", stake=8)
     policy = Policy(sim, model, a)
     load_lua(sim)
@@ -260,12 +279,14 @@ def part4(src, args, model, check):
     same = sim.H.state_dump() == before
 
     def again():
+        sim.H.reorder_deck("another hidden order")      # the deck too (2026-12-21): in the boss every draw is from it
         sim.H.redeal("another hidden future")
         c = BossSells(lambda: everything, futures=6)
         c.start("t")
-        return c.choose(sim, policy, o, sell)
-    check(f"B1 {seed}: the sale rehearsed ({b.log[-1] if b.log else None}); state as it was; same choice with the streams dealt again",
-          bool(b.log) and same and in_a_copy(again) == got)
+        return [c.choose(sim, policy, o, sell), c.log]
+    other = in_a_copy(again)
+    check(f"B1 {seed}: the sale rehearsed ({b.log[-1] if b.log else None}); state as it was; the same choice and worths with the "
+          "streams dealt again and the deck reordered", bool(b.log) and same and other == plain([got, b.log]), str(other))
     held = sim.env.jokers_held()
     key = BossSells.sold(sim, sell, held)
     none = BossSells(lambda: everything - {key})
