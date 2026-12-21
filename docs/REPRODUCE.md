@@ -135,6 +135,15 @@ Put the zip in a work folder, for example `C:\Users\<you>\balatro-work`.
 5. **GPU (optional):** a current NVIDIA Windows driver exposes CUDA inside WSL2; nothing else
    is needed. `python3 -c "import torch; print(torch.cuda.is_available())"` in the venv
    should print `True`. This setup ran `torch 2.15.0+cu132`.
+6. **Claude Code (optional):** how the code here gets written; nothing in section 5 needs it. This setup runs it on
+   **Windows**, not in WSL. Install it from PowerShell ([its setup page](https://code.claude.com/docs/en/setup)), with
+   [Git for Windows](https://git-scm.com/downloads/win) for its Bash tool:
+   ```powershell
+   irm https://claude.ai/install.ps1 | iex
+   ```
+   Then open a new PowerShell window and start it with `claude`. The repo stays in WSL, and Claude Code reaches it with
+   `wsl bash -lc "cd ~/balatro/balatro-headless && ..."`. Tasks reach it as files in the work folder: `AGENTS.md`,
+   "Handing a task to Claude Code". Its version isn't pinned or recorded.
 
 ### Why LuaJIT 2.0.5
 
