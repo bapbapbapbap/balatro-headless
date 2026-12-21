@@ -25,6 +25,12 @@ JSON line for an experiment's measure (experiments/jokerless-test.toml): each ar
 blinds or more; each pair's difference paired by seed, with 95% intervals; and, for the --play-log arms, what their games show
 when their moves are replayed on the game (rerolls, vouchers redeemed, planets used and Observatory by the game's own counters,
 the best hand level at the end, the share of plays on the most-played hand), with any game that doesn't replay counted.
+
+--search shop [--search-horizon end|boss] plays with the shop search (train/shop_search.py; docs/hypotheses-v7.md, 2026-12-21, the
+jokerless-search task): each game's line then says what it tried and changed. Every game's line has `hardest`, the hardest blind
+beaten (3 x (ante - 1) + 1, 2 or 3 for Small, Big, Boss). --compare reports it, seconds a game and the search's counts per arm, and
+the paired difference in it; --verify-wins replays every won game's moves on the untouched game (Sim fast=False) and counts the wins
+that don't end won.
 """
 import argparse
 import json
@@ -88,6 +94,9 @@ def init(a):
     import train as T
     from rewards import REWARDS
     G["T"], G["R"], G["m"] = T, REWARDS, build(a)
+    if getattr(a, "search", None) == "shop":
+        from shop_search import ShopSearch
+        G["m"]["args"].chooser = ShopSearch(horizon=a.search_horizon)
 
 
 def one_seed(job):
@@ -106,11 +115,12 @@ def one_seed(job):
         p = ep["progress"]
         assert ep["challenge"] == ch, f"played challenge {ep['challenge']}, asked for {ch}"
         return {"seed": seed, **({"challenge": ch} if ch else {}), "won": bool(p["won"]), "near_win": bool(p.get("near_win")),
-                "blinds": p["blinds_beaten"], "ante": p["ante"], "capped": bool(ep["capped"]),
+                "blinds": p["blinds_beaten"], "hardest": p["hardest"], "ante": p["ante"], "capped": bool(ep["capped"]),
                 "seconds": round(time.time() - t0, 2), "acts": ep["acts"],
                 **({"survive": dict(rollout.SURVIVE)} if m["args"].survive else {}),
                 **({"stickers": dict(rollout.STICKERS)} if getattr(m["args"], "shun_stickers", 0) else {}),
-                **({"no_skip": dict(rollout.NOSKIP)} if getattr(m["args"], "no_skip", 0) else {})}
+                **({"no_skip": dict(rollout.NOSKIP)} if getattr(m["args"], "no_skip", 0) else {}),
+                **({"search": m["args"].chooser.summary()} if getattr(m["args"], "chooser", None) is not None else {})}
     except Exception as e:
         return {"seed": seed, **({"challenge": ch} if ch else {}), "error": traceback.format_exc()[-3000:],
                 **({"stuck": e.record} if hasattr(e, "record") else {})}
@@ -195,9 +205,9 @@ LOG_LUA = """function()
 end"""
 
 
-def init_log(src, actions, enc):
+def init_log(src, actions, enc, fast=True):
     from sim import Sim
-    G["sim"] = Sim(src, None, mode=actions, enc=enc)
+    G["sim"] = Sim(src, None, fast=fast, mode=actions, enc=enc)
     G["log_lua"] = G["sim"].env.lua.eval(LOG_LUA)
 
 
@@ -220,7 +230,7 @@ def play_log(job):
         planets, obs, lvl, top, all_ = (float(x) for x in str(G["log_lua"]()).split("|"))
         if sim.progress["blinds_beaten"] != blinds:
             return {"seed": seed, "mismatch": f"{sim.progress['blinds_beaten']} blinds, recorded {blinds}"}
-        return {"seed": seed, "rerolls": rerolls, "vouchers": redeems, "planets": planets, "observatory": obs,
+        return {"seed": seed, "won": bool(sim.progress["won"]), "rerolls": rerolls, "vouchers": redeems, "planets": planets, "observatory": obs,
                 "top_level": lvl, "top_share": top / all_ if all_ else 0.0}
     except Exception:
         return {"seed": seed, "mismatch": traceback.format_exc()[-500:]}
@@ -236,7 +246,11 @@ def paired(xs, z=1.96):
     return round(m, 4), round(m - z * sd / math.sqrt(n), 4), round(m + z * sd / math.sqrt(n), 4)
 
 
-def compare(arms, pairs, logged, src, workers):
+def mean(xs):
+    return round(sum(xs) / len(xs), 4) if xs else None
+
+
+def compare(arms, pairs, logged, src, workers, verify=False):
     """arms: {name: games file}; pairs: {name: (arm, arm it is compared with)}; logged: arms whose games are replayed for the
     play log. One dict: finished, runs, hours, each arm's results, and each pair's differences, paired by seed."""
     import torch
@@ -252,8 +266,29 @@ def compare(arms, pairs, logged, src, workers):
                           "blinds_mean": round(sum(b) / n, 4) if n else None,
                           "share12": round(sum(x >= 12 for x in b) / n, 4) if n else None,
                           "best": max(b, default=None), "errors": sum(1 for r in files[k][1:] if r.get("error")),
+                          "hardest_mean": mean([r["hardest"] for r in g.values() if "hardest" in r]),
+                          "seconds_mean": mean([r["seconds"] for r in g.values()]),
                           "challenge": (runs[k].get("challenges") or [None])[0], "back": runs[k]["back"],
                           "stake": runs[k]["stake"]}
+    for k, g in games.items():
+        s = [r["search"] for r in g.values() if "search" in r]
+        if s:
+            seen, tried, changed = (sum(x[f] for x in s) for f in ("seen", "tried", "changed"))
+            out["arms"][k]["search"] = {"horizon": s[0]["horizon"], "decisions": seen, "tried": tried, "changed": changed,
+                                        "changed_share": round(changed / seen, 4) if seen else None,
+                                        "changed_per_game": round(changed / len(s), 4), "games_changed": sum(x["changed"] > 0 for x in s)}
+    if verify:
+        jobs = [(k, s, runs[k]["back"], runs[k]["stake"], r.get("challenge"), r["acts"], r["blinds"])
+                for k in arms for s, r in sorted(games[k].items()) if r["won"]]
+        cfg = torch.load(runs[next(iter(arms))]["weights"], map_location="cpu", weights_only=False)["provenance"]["config"] if jobs else {}
+        got = []
+        if jobs:
+            with mp.Pool(min(workers, len(jobs)), initializer=init_log, initargs=(src, cfg["actions"], cfg["enc"], False)) as pool:
+                got = pool.map(play_log, [j[1:] for j in jobs])
+        for k in arms:
+            mine = [x for j, x in zip(jobs, got) if j[0] == k]
+            out["arms"][k]["wins_replayed"] = {"wins": len(mine), "replayed_won": sum("mismatch" not in x and x.get("won") for x in mine),
+                                               "bad": [x["seed"] for x in mine if "mismatch" in x or not x.get("won")]}
     logs = {}
     if logged:
         cfg = torch.load(runs[logged[0]]["weights"], map_location="cpu", weights_only=False)["provenance"]["config"]
@@ -275,8 +310,11 @@ def compare(arms, pairs, logged, src, workers):
         seeds = sorted(set(games[a]) & set(games[b]))
         d, lo, hi = paired([games[a][s]["blinds"] - games[b][s]["blinds"] for s in seeds])
         wd, wlo, whi = paired([int(games[a][s]["won"]) - int(games[b][s]["won"]) for s in seeds])
+        hs = [s for s in seeds if "hardest" in games[a][s] and "hardest" in games[b][s]]
+        hd, hlo, hhi = paired([games[a][s]["hardest"] - games[b][s]["hardest"] for s in hs])
         p = {"games": len(seeds), "blinds_diff": d, "blinds_low95": lo, "blinds_high95": hi,
              "won_diff": wd, "won_low95": wlo, "won_high95": whi,
+             "hardest_games": len(hs), "hardest_diff": hd, "hardest_low95": hlo, "hardest_high95": hhi,
              "better": sum(games[a][s]["blinds"] > games[b][s]["blinds"] for s in seeds),
              "worse": sum(games[a][s]["blinds"] < games[b][s]["blinds"] for s in seeds)}
         if a in logs and b in logs:
@@ -316,6 +354,10 @@ def main():
                     "--back and --stake")
     ap.add_argument("--challenges", default=None, help="'all', or ids joined by commas: each challenge on the same seeds, one file")
     ap.add_argument("--json", action="store_true", help="with --summary on a challenge eval: one JSON line")
+    ap.add_argument("--search", default=None, choices=["shop"], help="play with the shop search (train/shop_search.py)")
+    ap.add_argument("--search-horizon", default="end", choices=["end", "boss"], help="--search shop: each copy plays to the end of "
+                    "the run, or to the end of the next ante's boss plus phi_build / 10")
+    ap.add_argument("--verify-wins", action="store_true", help="with --compare (and --src): replay every won game on the untouched game")
     ap.add_argument("--games", type=int, default=600)
     ap.add_argument("--seed-set", default=None, help="score on a named set of fresh seeds (common.seed_set), drawn "
                     "once per registration and shared by its arms; default: the fixed eval seeds")
@@ -334,9 +376,9 @@ def main():
         arms = dict(x.split("=", 1) for x in a.compare)
         pairs = {k: tuple(v.split(":")) for k, v in (x.split("=", 1) for x in a.pairs)}
         bad = [x for x in list(a.play_log) + [y for p in pairs.values() for y in p] if x not in arms]
-        if bad or (a.play_log and not a.src):
+        if bad or ((a.play_log or a.verify_wins) and not a.src):
             ap.error(f"--pairs and --play-log name arms of --compare ({', '.join(bad)}); --play-log needs --src")
-        print(json.dumps(compare(arms, pairs, a.play_log, a.src, a.workers)), flush=True)
+        print(json.dumps(compare(arms, pairs, a.play_log, a.src, a.workers, a.verify_wins)), flush=True)
         return
     if a.summary:
         if a.json:
@@ -365,6 +407,8 @@ def main():
         run["seed_set"] = a.seed_set
     if a.profile:                       # likewise
         run["profile"] = os.path.abspath(a.profile)
+    if a.search:                        # likewise
+        run.update(search=a.search, search_horizon=a.search_horizon)
     if chs:                             # likewise; the challenge sets the deck and stake
         run.update(back="b_challenge", stake=1, challenges=chs)
     key = (lambda r: (r["seed"], r.get("challenge"))) if chs else (lambda r: r["seed"])

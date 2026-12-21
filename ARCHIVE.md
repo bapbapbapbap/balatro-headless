@@ -43,6 +43,7 @@ CHANGELOG to 2026-11-25. The pre-2026-11-09 hypotheses file in one piece is at c
 | `run-v7xs-unlock` | f4e348d | v7xs-unlock | 2026-12-14 → 12-15 | PPO for unlocks; no gain over add7 | `docs/runs/v7xs-unlock.md` (on main) |
 | `run-v7xs-fresh` | 74be4a3 | v7xs-fresh | 2026-12-15 | stale-data test, 35 rounds | `docs/runs/v7xs-fresh.md` (on main) |
 | `run-v7xs-noent`, `run-v7xs-winonly` | 20c619f | v7xs-noent, v7xs-winonly | 2026-12-15 → 12-16 | entropy and reward tests; none beat add7 | `docs/runs/v7xs-noent.md`, `v7xs-winonly.md` (on main) |
+| `run-v7xs-jokerless` | 4b8cee9 | v7xs-jokerless | 2026-12-20 → 12-21 | PPO on Jokerless alone: 8.12 blinds a game against add7's 4.27, 0 Jokerless wins in 1,000 | `docs/runs/v7xs-jokerless.md` (on main) |
 
 The ten tags from `run-v6gd` down are created by the command in PR #179 (chud's clone); until then, use the commit.
 

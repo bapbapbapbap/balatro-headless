@@ -6,6 +6,10 @@ jokers it has a Gold sticker for already done. Counts new stickers a game, so a 
                                   --seed-set <name> --out <file.jsonl>
 
 Resumes: finished seeds are skipped. Ends with one JSON line of results.
+
+--before FILE (rehearsal-fair, docs/hypotheses-cplusplus.md 2026-12-21): an earlier games file of the same seeds. The plain arm uses no
+copy, so it must play every seed move for move as there: `plain_before` counts the seeds both scored and those whose plain game differs,
+and `on_before_seeds` gives the totals over the seeds both scored.
 """
 import argparse
 import json
@@ -93,6 +97,7 @@ def main():
     ap.add_argument("--back", default="b_blue")
     ap.add_argument("--games", type=int, default=200)
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--before", default=None, help="an earlier games file of the same seeds: compare the plain arm game for game")
     a = ap.parse_args()
     from common import rand_seed
     rng = random.Random(f"rehearsal-{a.seed_set}")
@@ -108,7 +113,15 @@ def main():
     good = [r for r in recs if "error" not in r]
     for r in errors[:3]:          # kept in the file: a game that fails is reported, not played again
         print(r["seed"], r["error"])
-    print(json.dumps({"finished": len(recs) >= a.games, "errors": len(errors), **(totals(good) if good else {})}))
+    out = {"finished": len(recs) >= a.games, "errors": len(errors), **(totals(good) if good else {})}
+    if a.before:
+        old = {r["seed"]: r for r in map(json.loads, open(a.before)) if "error" not in r}
+        both = [r for r in good if r["seed"] in old]
+        differ = sorted(r["seed"] for r in both if (r["plain"]["acts"], r["plain"]["won"], r["plain"]["new"])
+                        != (old[r["seed"]]["plain"]["acts"], old[r["seed"]]["plain"]["won"], old[r["seed"]]["plain"]["new"]))
+        out["plain_before"] = {"compared": len(both), "differ": len(differ), "seeds_differ": differ[:20]}
+        out["on_before_seeds"] = totals(both) if both else None
+    print(json.dumps(out))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Rehearsing the last boss (train/rehearse.py; docs/hypotheses-cplusplus.md, algorithm 2), with a real policy on real games:
 C1. the real game's complete state is the same before and after a rehearsal;
-C2. no peeking: with every hidden random stream of the real game replaced, the choice is the same;
+C2. no peeking: with every hidden random stream of the real game replaced and its deck reordered, the choice and every worth are the
+    same; C2d (2026-12-21) the direct test: a copy's pack hands and draws don't follow the deck's real order;
 C3. the run, with the moves it chose, replays move for move to the same end;
 4.  away from the last shop of a Gold run it changes nothing;
 5.  a future that loses is worth 0, and taking a sticker is preferred only when it is worth more than leaving;
@@ -8,6 +9,7 @@ C3. the run, with the moves it chose, replays move for move to the same end;
 
   python3 tests/rehearse_check.py <game source> <weights>
 """
+import json
 import os
 import random
 import sys
@@ -20,6 +22,63 @@ SEEDS = ["P15GGBHW", "1GGBXA2I", "GVMW37YB"]        # each reaches the last shop
 
 LOCKED = "j_astronomer j_brainstorm j_hit_the_road j_merry_andy j_onyx_agate j_rough_gem j_seeing_double j_stuntman" \
          " j_ticket j_wee v_antimatter v_illusion v_liquidation".split()      # save cplus2u's locks: the seeds' shops depend on them
+
+# test-only: the cards in hand, as a sorted list; the deck put in another order, as a hidden future may have it
+TEST_LUA = r"""
+local H = ...
+function H.hand_now()
+  local t = {}
+  for _, c in ipairs(G.hand and G.hand.cards or {}) do t[#t + 1] = c.base.suit:sub(1, 1) .. c.base.value end
+  table.sort(t)
+  return table.concat(t, " ")
+end
+function H.reorder_deck(s) if G.deck and #G.deck.cards > 1 then G.deck:shuffle("test " .. s) end end
+"""
+
+
+def plain(x):
+    return json.loads(json.dumps(x))
+
+
+def deck_peek(sim, policy, in_a_copy, packs=5, discards=20):
+    """C2d, the direct test of the peek: the real game plays on (the policy, Blue Deck at Gold); at each shop, every pack offered, and at
+    each hand, the first discard offered, is played in two copies: one as it is (the real cards) and one with H.redeal. Counts, for packs
+    that deal a hand and for discards, how often the copy holds the same cards as the real game. Before 2026-12-21: every time."""
+    from rehearse import LUA
+    if sim.H.redeal is None:
+        sim.env.lua.execute(LUA, sim.H)
+    n = {"pack": [0, 0], "discard": [0, 0]}
+
+    def after(i, redeal):
+        def f():
+            if redeal:
+                sim.H.redeal(f"peek-{sim.steps}")
+            sim.step(i)
+            sim.observe()
+            return str(sim.H.hand_now())
+        return f
+    for seed in SEEDS + ["PEEK0001", "PEEK0002", "PEEK0003"]:
+        o, done = sim.reset(seed, "b_blue", 8), False
+        while not done and sim.steps < 400 and (n["pack"][0] < packs or n["discard"][0] < discards):
+            state = sim.H.state_name()
+            for i in range(len(o["act"])):
+                kind = str(sim.H.action_desc(i + 1)).split()[0]
+                key = "pack" if kind == "open_pack" and state == "SHOP" else "discard" if kind == "discard" else None
+                if key is None or n[key][0] >= (packs if key == "pack" else discards):
+                    continue
+                real = in_a_copy(after(i, False))
+                if key == "pack" and not real:          # a pack that deals no hand
+                    continue
+                n[key][0] += 1
+                n[key][1] += in_a_copy(after(i, True)) == real
+                if key == "discard":
+                    break
+            _, _, done = sim.step(policy(o))
+            if not done:
+                o = sim.observe()
+        if n["pack"][0] >= packs and n["discard"][0] >= discards:
+            break
+    return n
 
 
 def main():
@@ -51,13 +110,16 @@ def main():
     model = make_model(args, len(sim.vocab))
     model.load_state_dict(ck["model"])
     model.eval()
+    sim.env.lua.execute(TEST_LUA, sim.H)
     seen = {"shops": 0, "same_state": 0, "same_choice": 0, "moves": []}
 
     class Checked(Rehearser):
         def decide(self, sim, policy):
             def again():
+                # another hidden future: the streams and the deck's order (2026-12-21: a copy could draw the real hidden cards)
+                sim.H.reorder_deck("another hidden order")
                 sim.H.redeal("another hidden future")
-                return Rehearser.decide(self, sim, policy)
+                return [Rehearser.decide(self, sim, policy), self.log[-1]]
             before, acts = sim.H.state_dump(), len(sim.route)
             rolled, log = self.rolled, list(self.log)
             got = Rehearser.decide(self, sim, policy)
@@ -65,7 +127,7 @@ def main():
             seen["same_state"] += sim.H.state_dump() == before and len(sim.route) == acts
             after = self.rolled, self.log
             self.rolled, self.log = rolled, log
-            seen["same_choice"] += in_a_copy(again) == got
+            seen["same_choice"] += in_a_copy(again) == plain([got, after[1][-1]])     # the same choice, and every worth the same
             self.rolled, self.log = after
             seen["moves"] += got
             return got
@@ -79,11 +141,15 @@ def main():
     eps = [play(s, Checked(lambda: needs, rerolls=r, **few)) for s, r in zip(SEEDS, (0, 1, 0))]
     n = seen["shops"]
     check(f"C1: {n} rehearsals leave the real game's complete state as it was", n >= 3 and seen["same_state"] == n, str(seen))
-    check("C2: with the hidden streams replaced, the same choices", seen["same_choice"] == n, str(seen))
+    check("C2: with the hidden streams replaced and the deck reordered, the same choices and worths", seen["same_choice"] == n, str(seen))
     check("the rehearsals chose to take jokers", any(m.startswith("buy") for m in seen["moves"]), str(seen["moves"]))
     again = [sim.replay(e["seed"], e["back"], e["stake"], e["acts"], e["desc"]) for e in eps]
     check("C3: the runs replay move for move to the same end", all(not p and f == e["final"] for (_, _, f, p), e in zip(again, eps)),
           str([p for *_, p in again]))
+    got = deck_peek(sim, rollout.Policy(sim, model, args), in_a_copy)
+    check(f"C2d: a copy's cards don't follow the deck's real order: a pack that deals a hand, the same hand in {got['pack'][1]} of "
+          f"{got['pack'][0]}; a discard, the same draw in {got['discard'][1]} of {got['discard'][0]}",
+          all(t >= m and s <= t // 5 for (t, s), m in zip((got["pack"], got["discard"]), (5, 20))), str(got))
 
     class Never(Rehearser):
         def decide(self, *_):

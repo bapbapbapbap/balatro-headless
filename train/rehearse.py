@@ -3,7 +3,8 @@
 A joker gets its Gold sticker for being held when a Gold run is won. So in the shop before the ante 8 boss, when the policy
 chooses to leave, this tries what else could be held: each joker on display that still needs a sticker, for a free slot or
 for one joker sold. Every choice is played to the end of the boss by the same policy, in copies of this process whose
-random streams are dealt again from made-up seeds: a copy knows what a player knows, not what this seed holds. The choice with
+random streams and deck are dealt again from made-up seeds: a copy knows what a player knows, not what this seed holds (the deck
+since 2026-12-21: docs/hypotheses-cplusplus.md, Correction 2026-12-21). The choice with
 the most new stickers expected (0 if the run is lost) is played in the real run, as ordinary moves.
 
     r = Rehearser(needs)                  needs() -> the joker keys that still have no Gold sticker
@@ -19,11 +20,14 @@ SCREEN, CONFIRM, KEEP, REROLL_N, REROLLS = 4, 20, 4, 8, 8
 
 LUA = r"""
 local H = ...
--- Every random stream of the run, dealt again from a made-up seed, the way Game:start_run sets them up.
+-- Every random stream of the run, dealt again from a made-up seed, the way Game:start_run sets them up; and the deck shuffled from
+-- it. Without the shuffle a copy drew the real hidden cards until the game next shuffled (docs/hypotheses-cplusplus.md, Correction
+-- 2026-12-21). pseudoshuffle sorts by sort_id first, so the order dealt depends on the seed and the deck's cards, not their real order.
 function H.redeal(seed)
   local pr = G.GAME.pseudorandom
   for k in pairs(pr) do if k ~= "seed" and k ~= "hashed_seed" then pr[k] = pseudohash(k .. seed) end end
   pr.seed, pr.hashed_seed = seed, pseudohash(seed)
+  if G.deck and G.deck.cards and #G.deck.cards > 1 then G.deck:shuffle("redeal") end
 end
 -- The shop before the ante 8 boss
 function H.final_shop(ante)

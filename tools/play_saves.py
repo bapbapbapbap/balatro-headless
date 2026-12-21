@@ -10,7 +10,7 @@ and none is chosen. Its progress is in <dir>/base-007.log. A save whose process 
 
 With --start-from, save 7 starts as a copy of that set's save 7 up to its Completionist+ run, and is played on for the Gold stickers:
 --stickers, --past-cplus, --rehearse, --unlock-runs and --challenge-runs go to play_save.py, and the seeds come from --seed-name,
-so two sets can share them.
+so two sets can share them. --challenge-weights and --challenge-search go to every save's play_save.py.
 
 usage: python3 tools/play_saves.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt --dir saves/base \\
                                    --name base --saves 36 --workers 12
@@ -73,6 +73,10 @@ def main():
     ap.add_argument("--feats", action="store_true", help="the feat check at every hand (play_save.py)")
     ap.add_argument("--unlock-runs", type=int, default=0, help="with --start-from: runs for the locked jokers first (play_save.py)")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: rehearse sales in the last boss (play_save.py)")
+    ap.add_argument("--challenge-weights", action="append", default=[], metavar="CHALLENGE=WEIGHTS",
+                    help="play that challenge with these weights (play_save.py)")
+    ap.add_argument("--challenge-search", action="append", default=[], metavar="CHALLENGE",
+                    help="the shop search in this challenge's runs (play_save.py)")
     ap.add_argument("--challenge-runs", type=int, default=0, help="with --start-from: up to this many challenge runs after any "
                     "unlock runs, before the sticker runs (play_save.py)")
     a = ap.parse_args()
@@ -94,6 +98,9 @@ def main():
                 + (["--challenge-runs", str(a.challenge_runs)] if a.challenge_runs else [])
             if a.feats:
                 more[p] = more[p] + ["--feats"]
+    for p in every:
+        more[p] = more[p] + [x for w in a.challenge_weights for x in ("--challenge-weights", w)] \
+            + [x for c in a.challenge_search for x in ("--challenge-search", c)]
     todo = [p for p in every if not finished(p, a.last_run, a.past_cplus)]
     print(f"{a.saves} saves, {a.saves - len(todo)} finished before, {a.workers} side by side", flush=True)
     lock, failed, left = threading.Lock(), [], [len(todo)]

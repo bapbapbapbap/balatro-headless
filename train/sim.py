@@ -170,7 +170,7 @@ class Sim:
         self.env.reset(seed, back, stake, challenge)
         self.stake = stake
         self.steps = 0
-        self._prog = {"blinds_beaten": 0, "bosses_beaten": 0, "won": False, "ante": 1, "phi": 0.0,
+        self._prog = {"blinds_beaten": 0, "bosses_beaten": 0, "won": False, "ante": 1, "phi": 0.0, "hardest": 0,
                       "final_boss": False, "near_win": False, "blinds_passed": 0}
         if self.phi_loaded:
             self.H._phi_cache = None
@@ -267,6 +267,10 @@ class Sim:
                                   and self._marks_prev.get(k) not in ("Defeated", "Skipped"))
         self._marks_prev = marks
         p["bosses_beaten"] += 1 if "Boss" in newly else 0
+        # The hardest blind beaten (docs/hypotheses-v7.md, 2026-12-21, the shop search): 3 x (ante - 1) + 1, 2, 3 for Small, Big, Boss,
+        # in the ante the blind was played in. Hieroglyph lowers the ante, so unlike blinds_beaten it can't grow by playing antes again.
+        for k in newly:
+            p["hardest"] = max(p["hardest"], 3 * (int(self._prog["ante"]) - 1) + {"Small": 1, "Big": 2, "Boss": 3}[k])
         won = bool(game_won)
         if won:
             if self.sticker_input and not p["won"] and self.stake == GOLD:
