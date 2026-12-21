@@ -1572,3 +1572,48 @@ Blue Deck Gold games say whether that specialist can stand in for add7 elsewhere
 
 **Limits.** One run, one seed. 10 hours from one start. The logs describe what changed, not why. best.pt is chosen on the run's own
 eval seeds, so the test uses new ones.
+
+## Added 2026-12-20, after chud's message (the v7xs-jokerless task): jokerless-test, registered before its data
+
+The run is chud's, reviewed by Claude. J1 to J10 are Claude's, reviewed by chud; chud gave none. Form: `experiments/jokerless-test.toml`.
+
+**Question.** After 10 hours of PPO on Jokerless alone, does v7xs-jokerless beat more Jokerless blinds than add7 on the same new seeds, win any, and play differently in the ways its game logs show?
+
+**Why.** J1 and J5 hit: training on one challenge works, and the other challenges add7 rarely wins (challenge-baseline) get the same kind of run. J1 misses: 10 hours of PPO from add7 can't move it on this board, and a Jokerless win needs search or a teacher instead. J3 misses: a Jokerless win can come from the policy, and a save's challenge runs can use it. The Blue Deck Gold games say whether the specialist can stand in for add7 elsewhere.
+
+**Steps**
+1. add7 (v7xs-add7 best.pt), frozen, at temperature 0, plays Jokerless on 1,000 fresh seeds drawn from the seed name jokerless-test (common.seed_set).
+2. v7xs-jokerless best.pt, at temperature 0, plays Jokerless on the same 1,000 seeds.
+3. v7xs-jokerless latest.pt (where the run stopped), at temperature 0, plays Jokerless on the same 1,000 seeds.
+4. v7xs-jokerless best.pt, at temperature 0, plays Blue Deck at Gold Stake on 1,000 fresh seeds drawn from the seed name jokerless-test-blue. No prediction.
+5. add7, at temperature 0, plays Blue Deck at Gold Stake on the same 1,000 seeds.
+
+**Measured by** `{python} tools/eval_ladder.py --src {src} --workers 12 --compare jk_add7={out}/jk_add7.jsonl jk_best={out}/jk_best.jsonl jk_latest={out}/jk_latest.jsonl blue_best={out}/blue_best.jsonl blue_add7={out}/blue_add7.jsonl --pairs best_vs_add7=jk_best:jk_add7 latest_vs_add7=jk_latest:jk_add7 blue_best_vs_add7=blue_best:blue_add7 --play-log jk_add7 jk_best jk_latest`
+
+**Already seen, so not predictions**
+- challenge-baseline: add7 won 0 of its 50 Jokerless games.
+- ante in an eval's games.jsonl is the ante the game ended in: Hieroglyph lowers it (one game beat 11 blinds and ended in ante 2). This test counts blinds beaten.
+- A replay of those 50 losses: about 68% of income went to rerolls. Jokerless's shop sells no jokers, but still sells planets and tarots.
+- Reroll probe (2026-12-20, a cloud chat, unregistered, exploratory): frozen add7, temperature 0, 200 paired seeds (seed set jokerless-probe). As it is: 0 wins, 4.38 blinds a game, best game 13, 2 of 200 games at 12 blinds or more, 3.2 rerolls and 0.1 vouchers a game. Rerolls blocked: 0 wins, 4.92 blinds, +0.54 [0.23, 0.85]. Rerolls and consumable sales blocked: 0 wins, 4.90, +0.52 [0.21, 0.83]. A win without skips or Hieroglyph is 24 blinds.
+- With rerolls blocked the money went to packs (1.4 to 3.6 opened a game); the best hand level at the end rose only from 2.5 to 2.8. The most-played hand took 40% of a game's plays on average: add7 doesn't stack one hand.
+- phi_build responds on a Jokerless board: over 60 games it rose 0.05 on average per planet or tarot bought and used at once, 0.00 per reroll.
+- v7xs-fresh, -noent and -winonly: 35 rounds of PPO from add7's line on fresh data neither gained nor lost wins measurably on 1,000 seeds.
+- Smoke run of the measure (6 Jokerless seeds of seed set smoke-jk, add7 against itself): every game's moves replay to its recorded blinds; add7 rerolled 2.7 times and used 2.5 planets a game, best hand level 3.0, 40% of plays on the most-played hand.
+
+**Predictions**
+- J1: best.pt beats more Jokerless blinds than add7 on the same seeds: the 95% interval of the paired difference is above 0: 80%. Decided by `pairs.best_vs_add7.blinds_low95 > 0`.
+- J2: best.pt's gain is at least 1 blind a game: 50%. Decided by `pairs.best_vs_add7.blinds_diff >= 1.0`.
+- J3: best.pt still wins no Jokerless game of the 1,000: 70%. Decided by `arms.jk_best.won == 0`.
+- J4: At least 3% of best.pt's Jokerless games beat 12 blinds or more: 55%. Decided by `arms.jk_best.share12 >= 0.03`.
+- J5: latest.pt beats more Jokerless blinds than add7 too: the 95% interval of the paired difference is above 0: 70%. Decided by `pairs.latest_vs_add7.blinds_low95 > 0`.
+- J6: best.pt rerolls fewer times a game than add7: 70%. Decided by `pairs.best_vs_add7.log.rerolls < 0`.
+- J7: best.pt uses more planets a game than add7 (the game's own count): 70%. Decided by `pairs.best_vs_add7.log.planets > 0`.
+- J8: best.pt's best hand level at the end is at least 0.5 above add7's, on average: 50%. Decided by `pairs.best_vs_add7.log.top_level >= 0.5`.
+- J9: best.pt puts a larger share of a game's plays on its most-played hand than add7 does: 60%. Decided by `pairs.best_vs_add7.log.top_share > 0`.
+- J10: best.pt redeems Observatory in fewer than 5% of its Jokerless games: 80%. Decided by `arms.jk_best.log.observatory < 0.05`.
+
+**Limits**
+- One run, one training seed: a gain or its absence is this run's, not PPO's in general.
+- best.pt is picked on the run's own 120 eval seeds (sampled play); this test is on new seeds at temperature 0, so it can rank best.pt below latest.pt.
+- The game logs say what changed, not why it helps.
+- 1,000 games: a win rate under 0.3% can't be told from 0.
