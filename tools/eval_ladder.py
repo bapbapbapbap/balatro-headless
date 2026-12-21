@@ -19,6 +19,12 @@ Output: one line per game (resumes), with the moves, so every win is a route tha
 menu starts it); --challenges all (or a comma list) plays every one, each on the same seeds, into one file whose lines say
 their challenge. The summary then gives the wins per challenge; --summary FILE --json prints them as one JSON line (finished,
 runs, hours, won, by_challenge) for an experiment's measure.
+
+--compare NAME=FILE ... [--pairs NAME=ARM:BASE ...] [--play-log ARM ... --src SRC] compares eval files of the same seeds, as one
+JSON line for an experiment's measure (experiments/jokerless-test.toml): each arm's wins, blinds a game and share of games at 12
+blinds or more; each pair's difference paired by seed, with 95% intervals; and, for the --play-log arms, what their games show
+when their moves are replayed on the game (rerolls, vouchers redeemed, planets used and Observatory by the game's own counters,
+the best hand level at the end, the share of plays on the most-played hand), with any game that doesn't replay counted.
 """
 import argparse
 import json
@@ -172,6 +178,116 @@ def summarize(path):
         print(f"  no win: the win rate is below {3 / n:.2%} (95%, rule of three)")
 
 
+# --compare: several eval files of the same seeds, paired by seed (docs/hypotheses-v7.md, 2026-12-20, v7xs-jokerless and
+# jokerless-test). --play-log replays each game's moves on the game and reads its own counters at the end.
+LOG_LUA = """function()
+  local g = G.GAME or {}
+  local u = g.consumeable_usage_total or {}
+  local lvl, top, all = 1, 0, 0
+  for _, h in pairs(g.hands or {}) do
+    if h.level and h.level > lvl then lvl = h.level end
+    local p = h.played or 0
+    all = all + p
+    if p > top then top = p end
+  end
+  local obs = (g.used_vouchers or {}).v_observatory and 1 or 0
+  return (u.planet or 0) .. "|" .. obs .. "|" .. lvl .. "|" .. top .. "|" .. all
+end"""
+
+
+def init_log(src, actions, enc):
+    from sim import Sim
+    G["sim"] = Sim(src, None, mode=actions, enc=enc)
+    G["log_lua"] = G["sim"].env.lua.eval(LOG_LUA)
+
+
+def play_log(job):
+    """One game's moves replayed: rerolls, vouchers redeemed, planets used (the game's own count), Observatory redeemed,
+    the best hand level at the end, and the share of plays on the most-played hand."""
+    seed, back, stake, ch, acts, blinds = job
+    sim = G["sim"]
+    try:
+        o, done, rerolls, redeems = sim.reset(seed, back, stake, ch), False, 0, 0
+        for k, a in enumerate(acts):
+            if done or a >= len(o["act"]):
+                return {"seed": seed, "mismatch": f"step {k}"}
+            kind = str(sim.H.action_desc(a + 1)).split(" ")[0]
+            rerolls += kind == "reroll"
+            redeems += kind == "redeem"
+            _, _, done = sim.step(a)
+            if not done:
+                o = sim.observe()
+        planets, obs, lvl, top, all_ = (float(x) for x in str(G["log_lua"]()).split("|"))
+        if sim.progress["blinds_beaten"] != blinds:
+            return {"seed": seed, "mismatch": f"{sim.progress['blinds_beaten']} blinds, recorded {blinds}"}
+        return {"seed": seed, "rerolls": rerolls, "vouchers": redeems, "planets": planets, "observatory": obs,
+                "top_level": lvl, "top_share": top / all_ if all_ else 0.0}
+    except Exception:
+        return {"seed": seed, "mismatch": traceback.format_exc()[-500:]}
+
+
+def paired(xs, z=1.96):
+    """Mean of paired differences and its 95% interval (normal approximation)."""
+    n = len(xs)
+    if n < 2:
+        return None, None, None
+    m = sum(xs) / n
+    sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
+    return round(m, 4), round(m - z * sd / math.sqrt(n), 4), round(m + z * sd / math.sqrt(n), 4)
+
+
+def compare(arms, pairs, logged, src, workers):
+    """arms: {name: games file}; pairs: {name: (arm, arm it is compared with)}; logged: arms whose games are replayed for the
+    play log. One dict: finished, runs, hours, each arm's results, and each pair's differences, paired by seed."""
+    import torch
+    files = {k: [json.loads(l) for l in open(p) if l.strip()] for k, p in arms.items()}
+    runs = {k: v[0]["run"] for k, v in files.items()}
+    games = {k: {r["seed"]: r for r in v[1:] if "seed" in r and not r.get("error")} for k, v in files.items()}
+    out = {"finished": all(len(games[k]) >= runs[k]["games"] for k in arms), "runs": sum(len(g) for g in games.values()),
+           "hours": round(sum(r["seconds"] for g in games.values() for r in g.values()) / 3600, 3), "arms": {}, "pairs": {}}
+    for k, g in games.items():
+        n, w = len(g), sum(r["won"] for r in g.values())
+        b = [r["blinds"] for r in g.values()]
+        out["arms"][k] = {"games": n, "won": w, "rate": round(w / n, 4) if n else None,
+                          "blinds_mean": round(sum(b) / n, 4) if n else None,
+                          "share12": round(sum(x >= 12 for x in b) / n, 4) if n else None,
+                          "best": max(b, default=None), "errors": sum(1 for r in files[k][1:] if r.get("error")),
+                          "challenge": (runs[k].get("challenges") or [None])[0], "back": runs[k]["back"],
+                          "stake": runs[k]["stake"]}
+    logs = {}
+    if logged:
+        cfg = torch.load(runs[logged[0]]["weights"], map_location="cpu", weights_only=False)["provenance"]["config"]
+        jobs = [(s, runs[k]["back"], runs[k]["stake"], r.get("challenge"), r["acts"], r["blinds"])
+                for k in logged for s, r in sorted(games[k].items())]
+        with mp.Pool(workers, initializer=init_log, initargs=(src, cfg["actions"], cfg["enc"])) as pool:
+            got = pool.map(play_log, jobs, chunksize=8)
+        i = 0
+        for k in logged:
+            logs[k] = {}
+            for s in sorted(games[k]):
+                logs[k][s] = got[i]
+                i += 1
+            ok = [x for x in logs[k].values() if "mismatch" not in x]
+            out["arms"][k]["log"] = {m: round(sum(x[m] for x in ok) / len(ok), 4) if ok else None
+                                     for m in ("rerolls", "vouchers", "planets", "observatory", "top_level", "top_share")}
+            out["arms"][k]["log"]["mismatches"] = len(logs[k]) - len(ok)
+    for name, (a, b) in pairs.items():
+        seeds = sorted(set(games[a]) & set(games[b]))
+        d, lo, hi = paired([games[a][s]["blinds"] - games[b][s]["blinds"] for s in seeds])
+        wd, wlo, whi = paired([int(games[a][s]["won"]) - int(games[b][s]["won"]) for s in seeds])
+        p = {"games": len(seeds), "blinds_diff": d, "blinds_low95": lo, "blinds_high95": hi,
+             "won_diff": wd, "won_low95": wlo, "won_high95": whi,
+             "better": sum(games[a][s]["blinds"] > games[b][s]["blinds"] for s in seeds),
+             "worse": sum(games[a][s]["blinds"] < games[b][s]["blinds"] for s in seeds)}
+        if a in logs and b in logs:
+            both = [s for s in seeds if "mismatch" not in logs[a].get(s, {"mismatch": 1})
+                    and "mismatch" not in logs[b].get(s, {"mismatch": 1})]
+            p["log"] = {m: round(sum(logs[a][s][m] - logs[b][s][m] for s in both) / len(both), 4) if both else None
+                        for m in ("rerolls", "vouchers", "planets", "observatory", "top_level", "top_share")}
+        out["pairs"][name] = p
+    return out
+
+
 def wilson(k, n, z=1.96):
     p = k / n
     c = (p + z * z / (2 * n)) / (1 + z * z / n)
@@ -206,7 +322,22 @@ def main():
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out")
     ap.add_argument("--summary")
+    ap.add_argument("--compare", nargs="*", default=[], metavar="NAME=FILE",
+                    help="eval files of the same seeds: one JSON line (finished, runs, hours, arms, pairs), paired by seed")
+    ap.add_argument("--pairs", nargs="*", default=[], metavar="NAME=ARM:BASE",
+                    help="with --compare: ARM minus BASE on the seeds both played (blinds and wins, with 95%% intervals)")
+    ap.add_argument("--play-log", nargs="*", default=[], metavar="ARM",
+                    help="with --compare (and --src): replay these arms' games for rerolls, vouchers, planets used, "
+                         "Observatory, the best hand level and the share of plays on the most-played hand")
     a = ap.parse_args()
+    if a.compare:
+        arms = dict(x.split("=", 1) for x in a.compare)
+        pairs = {k: tuple(v.split(":")) for k, v in (x.split("=", 1) for x in a.pairs)}
+        bad = [x for x in list(a.play_log) + [y for p in pairs.values() for y in p] if x not in arms]
+        if bad or (a.play_log and not a.src):
+            ap.error(f"--pairs and --play-log name arms of --compare ({', '.join(bad)}); --play-log needs --src")
+        print(json.dumps(compare(arms, pairs, a.play_log, a.src, a.workers)), flush=True)
+        return
     if a.summary:
         if a.json:
             print(json.dumps(by_challenge(a.summary)), flush=True)

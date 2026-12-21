@@ -359,8 +359,14 @@ def verify_route(sim, args, ep):
 
 def replay_games(sim, reward_fn, args, routes):
     """Self-imitation: replays saved games into training data (observation, action, reward per step).
-    Saved routes are exact, so this regenerates the very states the bot saw when it played them."""
+    Saved routes are exact, so this regenerates the very states the bot saw when it played them.
+    As play_games does in training (docs/hypotheses-v7.md, 2026-12-20, v7xs-jokerless): each observation carries the
+    network its state names (--phase-split), and phi_build is on exactly when --build-shaping is, whatever round the
+    worker played last, so a replayed game earns the rewards it earned when it was played."""
     out = []
+    split = getattr(args, "phase_split", False)
+    if getattr(sim, "phi_loaded", False):
+        sim.build_phi = bool(getattr(args, "build_shaping", 0))
     for r in routes:
         o = sim.reset(r["seed"], *game_config(r["seed"], args))
         steps, done, bad, gam = [], False, None, []
@@ -368,6 +374,8 @@ def replay_games(sim, reward_fn, args, routes):
             if done or a >= len(o["act"]) or sim.H.action_desc(a + 1) != r["desc"][k]:
                 bad = f"step {k} differs from the saved game"
                 break
+            if split:
+                o["member"] = phase_member(sim.H.state_name())
             prev, cur, done = sim.step(a)
             g_t = step_discount(prev, cur, args)[0]
             steps.append((o, a, reward_fn(prev, cur) + args.shaping * shaping(prev, cur, g_t)

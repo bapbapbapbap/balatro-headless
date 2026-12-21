@@ -88,6 +88,9 @@ CHECKS = {
     "challenge-loop": ("challenge runs past C+: base-012 plays 10, each the rule's pick with its challenge set; all replay and are selectable",
                        ["tests/challenge_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/base/base-012.jsonl"],
                        "", "ALL PASS"),
+    "sil-phase": ("self-imitation with the phase split: saved Jokerless games replay with each network's decisions, one PPO update uses them",
+                  ["tests/sil_phase_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt",
+                   "{work}/experiments/challenge-baseline/games.jsonl"], "", "ALL PASS"),
 }
 # set by the launcher, never by a config
 OWNED = {"src", "run", "out", "hours", "workers", "resume", "init_weights", "warm_start", "mirror_dir", "spill_dir"}

@@ -32,9 +32,11 @@ def check_settings(args):
     assert not args.imitate or args.phase_split, "--imitate is model v6's: it trains v5's phase-split networks"
     assert not args.imitate_only or args.imitate, "--imitate-only needs --imitate"
     if args.phase_split:
-        assert not (args.moe or args.stop_ante or args.bc or args.sil_buffer or args.pin_hand or args.init_weights), \
+        # --sil-buffer is allowed since v7xs-jokerless (docs/hypotheses-v7.md, 2026-12-20): replay_games now routes each
+        # replayed decision to its network, as play_games does (tests/sil_phase_check.py)
+        assert not (args.moe or args.stop_ante or args.bc or args.pin_hand or args.init_weights), \
             "--phase-split (v4) trains two networks from random weights on whole games; --moe, --stop-ante, --bc, " \
-            "--sil-buffer, --pin-hand and --init-weights are off"
+            "--pin-hand and --init-weights are off"
         parse_schedule(args.shop_ent or args.ent)
 
 
