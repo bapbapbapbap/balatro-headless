@@ -12,6 +12,11 @@
 
 Registered in [docs/hypotheses-v7.md](../hypotheses-v7.md) (2026-12-20, the v7xs-jokerless task), with predictions J1-J10.
 
+**Smoke run (2026-12-20, `--smoke`, 3 rounds):** pre-flight all PASS, `sil-phase` included. Every saved game, 72 training and 24
+eval, is ("b_challenge", 1, "c_jokerless_1"); so is `game_config` on 2,000 other seeds and the 120 eval seeds. The observation
+carries `challenge:c_jokerless_1` at encoding 4, and best.pt's config says `best_by = "blinds"`. Rounds 0-1 were critic rounds.
+Round 2's update used the self-imitation buffer: 8 of its 48 games replayed (540 decisions), sil_pi 0.0043.
+
 **Status:** registered, not launched. Launch, from Windows:
 `wsl bash -lc "cd ~/balatro/balatro-headless && bash train/launch.sh v7xs-jokerless --work ~/balatro-work"`
 
