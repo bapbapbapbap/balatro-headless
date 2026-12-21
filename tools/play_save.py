@@ -18,6 +18,11 @@ Seeds are random as the game deals them: a fixed stream from the save's file nam
 is chosen, skipped or replayed by its outcome. A run that hits the step cap, the game's own dead end (Immolate
 with a pack open, env.lua H.dead_end) or the harness's zero-legal-actions state is kept as an abandoned run, with its moves so far (a player can always start a new run).
 
+With --challenge-weights c_jokerless_1=<weights> (docs/hypotheses-v7.md, 2026-12-21, the jokerless-search task) that challenge is
+played with those weights and every other run with --weights; --challenge-search c_jokerless_1 adds the shop search
+(train/shop_search.py) in that challenge. Each run records the weights it was played with and the search it used ("search_used"); its
+replay needs neither. The weights must be for the same game settings (vocabulary, encoding, actions, Sim options).
+
 After each run the player goes to the main menu (unless --no-menu), where the game checks its career unlocks
 (Game:main_menu); the run's record says so (menu_after), and every replay makes the same visit.
 
@@ -72,6 +77,28 @@ def load(a):
     model.load_state_dict(ck["model"])
     model.eval()
     return args, sim, model, ck.get("iteration", 0)
+
+
+def challenge_state(a, path, args, sim, model):
+    """The state dict of other weights for some challenge's runs, checked to fit this save's model and game settings."""
+    import torch
+    from argparse import Namespace
+    from sim import sim_kwargs
+    ck = torch.load(path, map_location="cpu", weights_only=False)
+    if str(ck.get("format", "")).startswith("balatro-headless-weights"):
+        ck = {"provenance": ck["trained"]["provenance"], "model": ck["state_dict"], "vocab": ck["vocab"]}
+    cfg = ck["provenance"]["config"]
+    if list(sim.vocab) != list(ck["vocab"]):
+        raise SystemExit(f"{path}: checkpoint vocabulary differs from this game's")
+    for k in ("actions", "enc", "phase_split", "moe"):
+        if cfg.get(k) != getattr(args, k, None):
+            raise SystemExit(f"{path}: {k} is {cfg.get(k)}, {a.weights} has {getattr(args, k, None)}")
+    if sim_kwargs(Namespace(**cfg)) != sim_kwargs(args):
+        raise SystemExit(f"{path}: its Sim options differ from {a.weights}'s")
+    mine = model.state_dict()
+    if set(mine) != set(ck["model"]) or any(mine[k].shape != ck["model"][k].shape for k in mine):
+        raise SystemExit(f"{path}: not the same network as {a.weights}")
+    return ck["model"]
 
 
 def parse_plan(text):
@@ -165,6 +192,10 @@ def main():
                     "many challenge runs, each the first challenge by id the game offers and hasn't recorded as won")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
                     "joker that still needs a sticker against keeping it (train/unlock_search.py BossSells; part 4)")
+    ap.add_argument("--challenge-weights", action="append", default=[], metavar="CHALLENGE=WEIGHTS",
+                    help="play that challenge with these weights, every other run with --weights (may be given more than once)")
+    ap.add_argument("--challenge-search", action="append", default=[], metavar="CHALLENGE",
+                    help="the shop search (train/shop_search.py) in this challenge's runs (may be given more than once)")
     ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
                     "can be given the same ones")
     ap.add_argument("--no-menu", action="store_true", help="never go to the main menu between runs (attempt 1's "
@@ -177,6 +208,7 @@ def main():
     from rewards import REWARDS
     from rehearse import Rehearser
     from unlock_search import BossSells, Chain, FeatCheck, UnlockRehearser
+    from shop_search import ShopSearch
     from train import play_games
     plan = parse_plan(a.unlock_plan)
     if (a.past_cplus or a.rehearse or a.unlock_runs) and not a.stickers:
@@ -185,8 +217,17 @@ def main():
         raise SystemExit("--boss-sells goes with --rehearse")
     if a.rehearse and a.temp:
         raise SystemExit("--rehearse plays its copies at temperature 0, so the run must be too")
+    if a.challenge_search and a.temp:
+        raise SystemExit("--challenge-search plays its copies at temperature 0, so the run must be too")
     args, sim, model, it = load(a)
     state = model.state_dict()
+    by_challenge = {}       # challenge id -> (weights path, its state dict), --challenge-weights
+    for spec in a.challenge_weights:
+        ch, path = spec.split("=", 1)
+        by_challenge[ch] = (os.path.abspath(path), challenge_state(a, path, args, sim, model))
+    unknown = (set(by_challenge) | set(a.challenge_search)) - set(sim.env.challenge_ids())
+    if unknown:
+        raise SystemExit(f"--challenge-weights/--challenge-search: no such challenge: {', '.join(sorted(unknown))}")
 
     played = []
     if os.path.exists(a.save):
@@ -242,9 +283,12 @@ def main():
         boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus and not unlocking and not challenge else None
         parts = [FeatCheck() if a.feats else None, UnlockRehearser() if unlocking else None, boss,
                  BossSells(lambda: saves.needs_sticker(sim)) if boss and a.boss_sells else None]
+        search = ShopSearch() if challenge and challenge in a.challenge_search else None
+        parts.append(search)
         args.chooser = Chain(parts) if any(parts) else None
+        weights, run_state = by_challenge.get(challenge, (os.path.abspath(a.weights), state))
         locked, needed, t0 = saves.locked_jokers(sim), saves.needs_sticker(sim), time.time()
-        ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (state, [seed], "eval", it, 0), set())[0]
+        ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (run_state, [seed], "eval", it, 0), set())[0]
         assert (ep["back"], ep["stake"], ep["challenge"]) == (*nxt, challenge), \
             f"played {ep['back']} stake {ep['stake']} challenge {ep['challenge']}, scheduled {nxt} {challenge}"
         r = {"seed": ep["seed"], "back": ep["back"], "stake": ep["stake"], "challenge": ep["challenge"],
@@ -253,7 +297,7 @@ def main():
              "abandoned": "dead end" if ep["progress"].get("dead_end") else
                           ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-             "weights": os.path.abspath(a.weights), "temp": a.temp, "seconds": round(time.time() - t0, 1),
+             "weights": weights, "search_used": search.name if search else None, "temp": a.temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
              "continue": sim.env.continue_next,
              "continued": sim.env.continued, "phase": "unlocks" if unlocking else "challenges" if challenge else None}
