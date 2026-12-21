@@ -21,15 +21,15 @@ limits = [
   "If the timing put a game over 10 minutes, the copies stop at the end of the next ante's boss and add phi_build / 10, which is the run's own build potential, not a win.",
   "A win rate under about 1% can't be told from 0 in a few hundred games.",
 ]
-checks = ["repo", "experiment", "rehearse"]
+checks = ["repo", "experiment", "rehearse", "shop-search"]
 
 [[step]]
 name = "policy"
 what = """v7xs-jokerless best.pt, frozen, at temperature 0, plays Jokerless on the first N seeds of seed set jokerless-search (common.seed_set), \
 as it plays. N is set from the timing (at least 300, so that the search arm fits in 8 hours on 12 workers) and written into this form \
-before it runs."""
+before it runs: N = 1,000 (docs/hypotheses-v7.md, 2026-12-21, the timing section)."""
 cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/policy.jsonl",
-       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "300", "--seed-set", "jokerless-search", "--workers", "12"]
+       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "1000", "--seed-set", "jokerless-search", "--workers", "12"]
 
 [[step]]
 name = "search"
@@ -38,7 +38,7 @@ move and up to 2 others it gives at least 3%, each played on by the policy in 8 
 same 8 for each choice; another move is taken only when its mean gain in worth over the policy's move is more than one standard \
 error of the paired differences."""
 cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/search.jsonl",
-       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "300", "--seed-set", "jokerless-search", "--workers", "12",
+       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "1000", "--seed-set", "jokerless-search", "--workers", "12",
        "--search", "shop"]
 
 [measure]   # paired by seed; every win replayed on the untouched game

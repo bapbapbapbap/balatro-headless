@@ -1725,3 +1725,20 @@ The task is chud's (2026-12-21), reviewed by Claude. The search's design and K1 
 - 8 futures a choice: a small gain can't be told from noise in one decision, so most decisions keep the policy's move.
 - If the timing put a game over 10 minutes, the copies stop at the end of the next ante's boss and add phi_build / 10, which is the run's own build potential, not a win.
 - A win rate under about 1% can't be told from 0 in a few hundred games.
+
+## Added 2026-12-21 (the jokerless-search task): jokerless-search's horizon and number of games, from the timing, before its data
+
+Claude's, reviewed by chud. For the two jokerless-search sections above. Written before any game of the test.
+
+**The timing**, as the design section says: 12 games of Jokerless with the shop search (horizon "end": every copy plays to the end of
+the run), seeds `common.seed_set("jokerless-search-timing", 12)`, on chud's laptop, 12 workers side by side. Only the seconds were
+read; no outcome of these games was looked at. Seconds a game: 138, 163, 181, 181, 187, 199, 218, 238, 259, 267, 268, 351 (mean 221;
+the longest 5.9 minutes).
+
+**Horizon: "end".** No game took over 10 minutes on one worker, so the copies play to the end of the run and phi_build isn't used.
+
+**Number of games: 1,000 a arm** (the form's steps say `--games 1000`). At the timing's mean, 1,000 games on 12 workers take about
+5.1 hours, and 8 hours holds a mean up to about 345 s a game, more than the timing's longest game but one; the search arm's games can
+grow longer if it gets further. The arm without search takes minutes. At least 300 was required.
+
+**The form's checks** add `shop-search` (tests/shop_search_check.py), which exists now.
