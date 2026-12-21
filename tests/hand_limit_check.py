@@ -1,5 +1,5 @@
 """A hand bigger than 24 cards (docs/hypotheses-v7.md, 2026-12-21, the unlock-rehearsal memory crash), in the action set and encoding
-the saves are played with (ordered-capped, encoding 4):
+the saves are played with (ordered-capped, encoding 4, and the Sim options of the weights given: add7 scores every play):
 1. a game given 30 cards in hand builds its legal moves and its observation with the Lua heap under 400 MB, and offers exactly the plays
    and discards of the sets of 1 to 5 of the first 24 cards (before the fix the copy building them died at LuaJIT's ceiling, as unl-001's
    rehearsal copy did);
@@ -8,15 +8,16 @@ the saves are played with (ordered-capped, encoding 4):
    discard holds it, with the sets of 0 to 4 of the first 24 beside it;
 4. a play from the limited list is made and the game goes on.
 
-  python3 tests/hand_limit_check.py <game source>
+  python3 tests/hand_limit_check.py <game source> <weights>
 """
 import os
 import sys
+import time
 from math import comb
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, d) for d in ("train", "harness")]
-MODE, ENC, LIMIT, HEAP_KB = "ordered-capped", 4, 24, 400 * 1024
+LIMIT, HEAP_KB = 24, 400 * 1024
 
 GROW = """function(n)
   G.hand.config.card_limit = n
@@ -49,16 +50,22 @@ def sets(n):
 
 
 def main():
+    import torch
+    from argparse import Namespace
     from rehearse import in_a_copy
-    from sim import Sim
-    src = sys.argv[1]
+    from sim import Sim, sim_kwargs
+    src, weights = sys.argv[1:3]
+    cfg = dict(torch.load(weights, map_location="cpu", weights_only=False)["provenance"]["config"])
+    kw = sim_kwargs(Namespace(**cfg))
+    kw.update(unlock_profile=None, sticker_profile=None)
     fails = []
 
     def check(name, ok, note=""):
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"  ({note})" if note and not ok else ""), flush=True)
         fails.extend([] if ok else [name])
 
-    sim = Sim(src, mode=MODE, enc=ENC)
+    sim = Sim(src, mode=cfg["actions"], enc=cfg["enc"], **kw)
+    print(f"Sim: {cfg['actions']}, encoding {cfg['enc']}, {kw}", flush=True)
 
     def to_hand(seed):
         """A new White Red Deck game at its first hand; returns the moves made."""
@@ -75,10 +82,16 @@ def main():
 
     def thirty():
         held = grown(30)
+        # the heap at its highest while the moves are built: sampled every 100,000 Lua instructions (compiled code calls no hook)
+        sim.env.lua.execute("""jit.off(); jit.flush(); HEADLESS_PEAK = 0
+          debug.sethook(function() local k = collectgarbage("count"); if k > HEADLESS_PEAK then HEADLESS_PEAK = k end end, "", 100000)""")
+        t = time.time()
         o = sim.observe()
-        heap = float(sim.env.lua.eval('collectgarbage("count")'))
+        secs = round(time.time() - t, 1)
+        sim.env.lua.execute("debug.sethook()")
+        heap = max(float(sim.env.lua.eval("HEADLESS_PEAK")), float(sim.env.lua.eval('collectgarbage("count")')))
         plays, discards, top = sim.env.lua.eval(COUNT)(sim.H)
-        return {"held": held, "heap_kb": heap, "plays": plays, "discards": discards, "top": top, "acts": len(o["act"])}
+        return {"held": held, "peak_kb": round(heap), "plays": plays, "discards": discards, "top": top, "acts": len(o["act"]), "seconds": secs}
 
     to_hand("HANDLIM1")
     try:
@@ -86,10 +99,11 @@ def main():
     except RuntimeError as e:
         got = {"died": str(e)}
     want = sets(LIMIT)
-    check(f"30 cards in hand: the moves and observation are built, heap under {HEAP_KB // 1024} MB, the plays and discards of the first "
+    check(f"30 cards in hand: the moves and observation are built, the heap at most {HEAP_KB // 1024} MB, the plays and discards of the first "
           f"{LIMIT} cards ({want:,} each)",
-          got.get("held") == 30 and got.get("heap_kb", 1e12) < HEAP_KB and got.get("plays") == want and got.get("discards") == want
+          got.get("held") == 30 and got.get("peak_kb", 1e12) < HEAP_KB and got.get("plays") == want and got.get("discards") == want
           and got.get("top") == LIMIT, str(got))
+    print(f"     {got}", flush=True)
 
     for n in (8, 12, 20, LIMIT):
         to_hand(f"HANDLIM{n}")
