@@ -71,6 +71,30 @@ a log setup or a scoring script: add what's missing to `train/saves.py`, `tools/
   put the chain in a `.sh` in `balatro-work/gold/` that tees its own log.
 - Times come from chud's message timestamps; never run a command to check the time.
 
+## Handing a task to Claude Code (chud, 2026-12-20)
+- **Where it runs:** Claude Code is installed on Windows, not in WSL. chud starts it from PowerShell with `claude`; it reaches
+  the repo with `wsl bash -lc "..."` (setup: `docs/REPRODUCE.md`, section 2, step 6). `claude` inside a `wsl` command fails with
+  "command not found".
+- **It may not load this file by itself,** because it isn't started in the WSL clone. Every task says to read it first.
+- **The task is a file, never a pasted block.** The chat writes `balatro-work/<task>/PROMPT.md`, with any data beside it, and
+  gives chud one line to paste into Claude Code:
+  `Read C:\Users\<you>\balatro-work\<task>\PROMPT.md and do the task in it.`
+  A multi-line prompt pasted into PowerShell runs line by line as commands.
+- One task has one current PROMPT.md. A new version replaces the file and says so in its first lines; STATUS names it.
+
+PROMPT.md's parts, in order:
+
+    # Task: <name>, <the result in one sentence>
+    <Which earlier prompt this replaces, if any.>
+    Read AGENTS.md first. Repo: ~/balatro/balatro-headless in WSL, from an up-to-date main; run everything there.
+    List open PRs, and name any file another open session owns.
+    ## What is already known     each result with where it came from; these go under "Already seen"
+    ## 1. Register first         design, predictions and whose they are; committed before any code
+    ## 2. Build                  each change with the check that fails before it and passes after it
+    ## 3. Test                   seed set (new), what it is compared with, what is measured
+    ## 4. Finish                 one branch, one PR, check_repo ALL PASS, chud's commands
+    ## Don't                     launches chud makes himself, files and results to leave alone
+
 ## Git hygiene (chud, 2026-11-25)
 - `main` is the only long-lived branch. One branch per task, named for it; open its PR in the same session.
 - Before starting a branch, list open PRs and unmerged branches (`gh api repos/bapbapbapbap/balatro-headless/pulls`).
