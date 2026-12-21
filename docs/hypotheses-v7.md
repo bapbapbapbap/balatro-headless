@@ -1818,3 +1818,29 @@ The task is chud's (2026-12-21), reviewed by Claude. The design's details and P1
 - The pick rule isn't changed: a challenge that is never won holds back every challenge after it by id once the game offers it.
 - Runs past C+ are fixed before the start, from a timing, so the run ends by 2026-12-24 18:00; whether more runs would add stickers is read from the curve, not tested.
 - Hours are play with 12 saves side by side on chud's laptop; they compare only with sets played the same way.
+
+## Added 2026-12-21 (the cplus3-save task): the unlock-rehearsal memory crash is the harness's action list, and its fix; committed before the code
+
+Claude's, reviewed by chud. Found on a copy of unl-001 (the original is untouched), with the current code.
+
+**What it is.** In run 1127 (Anaglyph, White, an unlock run), rehearsal copy 2967 weighs a skip of the ante 7 Big Blind (seed
+`unlock-rehearsal-RCRE2NZ2-b_anaglyph-1-40-future-0`). After the skip the hand limit goes from 9 to 30 and the boss (The Club) deals 30
+cards. In the `subsets` action set, `H.legal_actions` (harness/env.lua) offers a play and a discard for every set of 1 to 5 cards in hand
+with no limit: C(30, 1..5) = 174,436 of each, and the encoder asks the game's `get_poker_hand_info` for every play. The Lua heap goes from
+49 MB to LuaJIT 2.0's ceiling while one observation is built (traceback: encode.lua -> state_events.lua `get_poker_hand_info` ->
+misc_functions.lua `get_X_same`), the copy dies, and the rehearsal raises "a rehearsal died". The game's own code does nothing wrong;
+a player in that state picks 5 of 30 cards. +21 hand size is seven Juggle Tags' worth (+3 each); held Double Tags copy the next tag
+gained, and unlock runs skip often. The check logs the tags to confirm it.
+
+**How big hands have been.** Over the 77,571 runs on file (every save and experiment folder), the highest action index chosen is 43,409,
+which fits a 20-card hand (21,699 plays and as many discards, then the jokers' and consumables' moves); the highest card position
+played or discarded is 16.
+
+**The fix.** With more than 24 cards in hand, plays and discards are offered for the sets of 1 to 5 of the first 24 cards in the hand's
+own order (the order on screen); with 24 or fewer, exactly as before, so no recorded run changes. Every move offered is still a move the
+game allows, and a replay builds the same list. The limit is in `harness/env.lua`, beside the subsets it limits, and the observation says
+nothing new. Not changed: the `controls` action set (one toggle a card), consumable targets (at most 3 cards), Balatro's code.
+
+**Checks** (`tests/hand_limit_check.py`, launch check `hand-limit`): a game given 30 cards in hand builds its legal moves and observation
+with the Lua heap under a set bound and with exactly the plays and discards of the first 24 cards (before the fix, it fails); hands of
+5 to 24 cards give exactly C(n, 1..5) plays and discards as before; the unl-001 copy plays run 1127 past copy 2967.
