@@ -118,3 +118,66 @@ The hypothesis that C++ can take fewer games is chud's (13:15), reviewed by Clau
 - 12 of the 36 saves: base-001 to base-012, picked by number before any was played on.
 - A fixed 500 runs past C+, not to C++. The ten jokers still locked on these saves are not attempted.
 - One deck, Blue. Hours include the time rehearsals take, with 12 saves side by side on chud's laptop.
+
+## Correction 2026-12-21: rehearsals could see the deck's real order
+
+Claude's, reviewed by chud. Written after chud's message of 2026-12-21 (the jokerless-search task), before the fix's code. It edits no
+section above; Transparent Changes TC-145 points here.
+
+**What was claimed.** Algorithm 2 (the first section of this file) and the unlock search's parts 3 and 4 (`docs/hypotheses-v7.md`,
+2026-12-18) play their choices out "in copies of this process whose random streams are dealt again from made-up seeds: a copy knows
+what a player knows, not what this seed holds."
+
+**What is true.** `H.redeal` in `train/rehearse.py` deals every random stream again but leaves the deck in its real order. A copy
+therefore draws the real hidden cards until the game next shuffles. Found 2026-12-21 in a cloud chat (exploratory, unregistered):
+- In the shop: 26 of 26 packs that deal a hand (Arcana, Spectral) dealt the copy the real hand. With the deck shuffled too, 0 of 26.
+- In a blind: 217 of 217 discards drew the real cards. With the deck shuffled too, 0 of 217.
+- Check C2 of `tests/rehearse_check.py` (and U2 and B1 of `tests/unlock_search_check.py`) couldn't see it: they replace the streams, not
+  the deck.
+- The game shuffles at cash_out and at the start of each round, and `pseudoshuffle` sorts by `sort_id` first, so a copy is clean again
+  from the next round on.
+- The runs themselves are real: their moves replay exactly on the untouched game. What is in doubt is the claim that the choices used
+  only what a player sees.
+
+**What it reaches, result by result.**
+- **rehearsal-test** (Results 2026-12-17 above: S1, S2, S3 hit; 138 new stickers against 93, 1.48 times; 64 wins against 68). Only the
+  rehearsed arm, and only where the policy, in a copy of the last shop, opens an Arcana or Spectral pack before the boss: that pack's hand
+  is the real one. The boss itself starts with a shuffle. The plain arm uses no copy and is untouched.
+- **cplusplus-baseline** (C1 to C6 hit; 66.2 new stickers a save with rehearsal, 33.4 without, 1.98 times; scored on the laptop,
+  TC-002). The same reach as above, in the rehearsed arm only.
+- **unlock-search** (not finished, not scored: TC-009). `UnlockRehearser` (part 3) wherever a copy draws before the next shuffle: a
+  pack opened in the shop, or a choice made in a blind (a Tarot used there) and the blind played on. `BossSells` (part 4) fully, since it rehearses inside the boss, where every draw is from the real order. 91
+  boss-sale decisions are on file in `saves/past-unlock` (65 sell, 26 keep).
+- Nothing else: save-baseline, unlock-run, challenge-loop, challenge-baseline, jokerless-test and every Gold result use no copy.
+
+**What follows.** The fix (`H.redeal` also shuffles the deck from the made-up seed) is its own commit, with checks that fail before it.
+rehearsal-test is played again with it (rehearsal-fair, registered below), and it decides whether cplusplus-baseline's rehearsed arm has
+to be played again before the paper uses its 1.98. unlock-search is left as it is: whoever scores it reads this section first. The
+grades above stand as scored.
+
+## Added 2026-12-21, after chud's message (the jokerless-search task): rehearsal-fair, registered before its data
+
+Claude's, reviewed by chud. R1 and R2 are Claude's; chud gave none. Form: `experiments/rehearsal-fair.toml`.
+
+**Question.** With rehearsals that can no longer see the deck's real order, does rehearsing the last boss still earn at least 1.25 times as many new Gold stickers, and about as many more as before?
+
+**Why.** Both hit: cplusplus-baseline stands, with the correction beside it. Either misses: cplusplus-baseline's rehearsed arm is played again before the paper uses its 1.98. The plain arm uses no copy, so it must come out game for game as in rehearsal-test: the measure compares it with rehearsal-test's games, and if any plain game differs the test is void, not scored.
+
+**Steps**
+1. Play the 600 seeds of rehearsal-test (seed set s2-2026-12-17) on Blue Deck at Gold at temperature 0, each twice: as add7 plays, and with the final jokers rehearsed in copies whose streams and deck are dealt again. cplus2u's 10 locked jokers are locked and its 30 Gold stickers count as already earned. No seed is chosen or skipped.
+
+**Measured by** `{python} tools/rehearsal_test.py --src {src} --weights {work}/runs/v7xs-add7/best.pt --profile {work}/saves/cplus2u_profile.json --games 600 --workers 1 --seed-set s2-2026-12-17 --out {out}/games.jsonl --before {work}/experiments/rehearsal-test/games.jsonl`
+
+**Already seen, so not predictions**
+- rehearsal-test (2026-12-17, the same 600 seeds, s2-2026-12-17): 596 scored; new stickers 93 without rehearsal, 138 with (1.48 times); Gold wins 68 and 64; 37.2 s a game with rehearsal, 4.1 s without. 4 games failed in the rehearsed arm on LuaJIT's memory ceiling (fixed since: the copies collect garbage).
+- The peek (2026-12-21, a cloud chat, exploratory): with streams re-dealt only, 26 of 26 packs that deal a hand dealt a shop copy the real hand; with the deck shuffled too, 0 of 26. It reaches rehearsal-test only where the policy opens such a pack in a copy of the last shop.
+- cplusplus-baseline: 66.2 new stickers a save with rehearsal, 33.4 without, 1.98 times.
+
+**Predictions**
+- R1: At least 1.25 times as many new stickers with rehearsal as without: 85%. Decided by `times_as_many >= 1.25`.
+- R2: The new ratio is within 0.15 of rehearsal-test's 1.48: 75%. Decided by `times_as_many >= 1.33` and `times_as_many <= 1.63`.
+
+**Limits**
+- The same seeds as rehearsal-test, so a change is the fix's, not the seeds'; but these seeds have been seen, and their numbers are known.
+- It reaches only the last shop of a Gold run; it says nothing direct about unlock-search's parts 3 and 4.
+- The 4 seeds that failed in rehearsal-test can finish now; the totals are over the seeds both runs scored and over all of this run's, side by side.

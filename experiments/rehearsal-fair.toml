@@ -1,0 +1,47 @@
+# rehearsal-test again, with the peek fixed (docs/hypotheses-cplusplus.md, Correction 2026-12-21): H.redeal now shuffles the deck too.
+# Same 600 seeds, both arms. Run: python3 tools/experiment.py run rehearsal-fair --work <work folder>
+
+question = "With rehearsals that can no longer see the deck's real order, does rehearsing the last boss still earn at least 1.25 times as many new Gold stickers, and about as many more as before?"
+why = """Both hit: cplusplus-baseline stands, with the correction beside it. Either misses: cplusplus-baseline's rehearsed arm is played \
+again before the paper uses its 1.98. The plain arm uses no copy, so it must come out game for game as in rehearsal-test: the measure \
+compares it with rehearsal-test's games, and if any plain game differs the test is void, not scored."""
+by = "Claude's, reviewed by chud. R1 and R2 are Claude's; chud gave none."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "rehearsal-test (2026-12-17, the same 600 seeds, s2-2026-12-17): 596 scored; new stickers 93 without rehearsal, 138 with (1.48 times); Gold wins 68 and 64; 37.2 s a game with rehearsal, 4.1 s without. 4 games failed in the rehearsed arm on LuaJIT's memory ceiling (fixed since: the copies collect garbage).",
+  "The peek (2026-12-21, a cloud chat, exploratory): with streams re-dealt only, 26 of 26 packs that deal a hand dealt a shop copy the real hand; with the deck shuffled too, 0 of 26. It reaches rehearsal-test only where the policy opens such a pack in a copy of the last shop.",
+  "cplusplus-baseline: 66.2 new stickers a save with rehearsal, 33.4 without, 1.98 times.",
+]
+limits = [
+  "The same seeds as rehearsal-test, so a change is the fix's, not the seeds'; but these seeds have been seen, and their numbers are known.",
+  "It reaches only the last shop of a Gold run; it says nothing direct about unlock-search's parts 3 and 4.",
+  "The 4 seeds that failed in rehearsal-test can finish now; the totals are over the seeds both runs scored and over all of this run's, side by side.",
+]
+checks = ["repo", "experiment", "rehearse"]
+
+[[step]]
+name = "play"
+what = """Play the 600 seeds of rehearsal-test (seed set s2-2026-12-17) on Blue Deck at Gold at temperature 0, each twice: as add7 plays, \
+and with the final jokers rehearsed in copies whose streams and deck are dealt again. cplus2u's 10 locked jokers are locked and its 30 \
+Gold stickers count as already earned. No seed is chosen or skipped."""
+cmd = ["{python}", "tools/rehearsal_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--profile", "{work}/saves/cplus2u_profile.json", "--games", "600", "--workers", "12", "--seed-set", "s2-2026-12-17",
+       "--out", "{out}/games.jsonl"]
+
+[measure]
+cmd = ["{python}", "tools/rehearsal_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--profile", "{work}/saves/cplus2u_profile.json", "--games", "600", "--workers", "1", "--seed-set", "s2-2026-12-17",
+       "--out", "{out}/games.jsonl", "--before", "{work}/experiments/rehearsal-test/games.jsonl"]
+
+[[prediction]]
+id = "R1"
+says = "At least 1.25 times as many new stickers with rehearsal as without"
+when = [["times_as_many", ">=", 1.25]]
+confidence = 0.85
+
+[[prediction]]
+id = "R2"
+says = "The new ratio is within 0.15 of rehearsal-test's 1.48"
+when = [["times_as_many", ">=", 1.33], ["times_as_many", "<=", 1.63]]
+confidence = 0.75

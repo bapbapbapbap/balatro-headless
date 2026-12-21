@@ -1257,3 +1257,22 @@ made (`docs/ledger.md`).
 - G. IDs given by the audit to untagged calls: 35
 - H. Rows in the ledger that are not counted as calls: 7
 - In all: 144
+
+## TC-145 (2026-12-21). Rehearsals could see the deck's real order: rehearsal-test, cplusplus-baseline, unlock-search
+
+- **Kind:** a result's method found faulty after it was scored; grades kept (none of kinds A to H fits; the correction is a new section,
+  nothing is edited)
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-17, after chud's 13:15 and 13:24 CST messages: two algorithms that need
+  no training" (algorithm 2: copies whose "random streams are dealt again from made-up seeds: a copy knows what a player knows"), with
+  rehearsal-test (S1-S3) and cplusplus-baseline (C1-C6); `docs/hypotheses-v7.md`, the unlock search's parts 3 and 4 (2026-12-18).
+- **What happened:** `H.redeal` (train/rehearse.py) dealt every random stream again but left the deck in its real order, so a copy drew
+  the real hidden cards until the game next shuffled: 26 of 26 hand-dealing packs in shop copies, 217 of 217 discards in blind copies
+  (2026-12-21, a cloud chat). The checks C2, U2 and B1 replaced the streams only. The runs' moves replay exactly; what is in doubt is
+  that the choices used only what a player sees.
+- **When:** found 2026-12-21; written up in `docs/hypotheses-cplusplus.md`, "Correction 2026-12-21: rehearsals could see the deck's real
+  order", before the fix's code.
+- **Effect:** rehearsal-test and cplusplus-baseline: the rehearsed arms only, where a copy of the last shop opens an Arcana or Spectral
+  pack. unlock-search (not scored): part 3 where a copy draws before the next shuffle, part 4 fully. Grades as scored are kept.
+- **Owed:** rehearsal-fair (rehearsal-test again with the fix, registered in the same file) and, if R1 or R2 misses, cplusplus-baseline's
+  rehearsed arm played again before its 1.98 is used.
+- **Ledger rows:** 9 (S1-S3 of rehearsal-test, C1-C6 of cplusplus-baseline)

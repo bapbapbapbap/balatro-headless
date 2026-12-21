@@ -1617,3 +1617,111 @@ The run is chud's, reviewed by Claude. J1 to J10 are Claude's, reviewed by chud;
 - best.pt is picked on the run's own 120 eval seeds (sampled play); this test is on new seeds at temperature 0, so it can rank best.pt below latest.pt.
 - The game logs say what changed, not why it helps.
 - 1,000 games: a win rate under 0.3% can't be told from 0.
+
+## Results 2026-12-21: v7xs-jokerless and jokerless-test (J1 to J10 all hit; no Jokerless win in 1,000 games)
+
+Claude's, reviewed by chud. For the two 2026-12-20 sections above (the v7xs-jokerless task). Written after chud's message of 2026-12-21
+(the jokerless-search task), from `balatro-work/runs/v7xs-jokerless/` and `balatro-work/experiments/jokerless-test/` (report.md,
+measure.json).
+
+**The run.** Launched from 4b8cee9; stopped on its 10.0 h limit at round 1,109, 106,464 games. Evals went from 4.28 blinds a game to
+about 7.4 by round 200 and stayed there (best eval 7.93; the last, 7.54). In training it won 23 games, all 23 replay-verified: 21 on
+retried seeds, 2 on fresh seeds in 53,356 fresh games, at temperature 1.
+
+**jokerless-test.** 5,000 games, 2.62 h of play, 0.28 h on the clock. Every game's moves replay to its recorded blinds (0 mismatches in
+the play log).
+
+| Arm (Jokerless, temperature 0, 1,000 seeds) | Wins | Blinds a game | Games at 12+ blinds | Best game | Planets used | Best hand level at the end | Rerolls |
+|---|---|---|---|---|---|---|---|
+| add7 | 0 | 4.27 | 0.9% | 14 | 2.0 | 2.4 | 3.2 |
+| best.pt | 0 | 8.12 | 17.2% | 26 | 9.3 | 5.2 | 2.3 |
+| latest.pt | 0 | 7.82 | 12.9% | 24 | 8.7 | 4.9 | 1.8 |
+
+- best.pt minus add7, paired by seed: +3.85 blinds [3.60, 4.10]; better on 776 seeds, worse on 101. latest.pt: +3.55 [3.31, 3.78].
+- J1 to J10 all hit; Brier score 0.13. Observatory was redeemed in no game of any arm.
+- **Blue Deck at Gold** (no prediction): best.pt wins 3.9%, add7 11.3%: -7.4 points [-9.4, -5.4]; -1.22 blinds a game [-1.67, -0.77].
+  The specialist can't stand in for add7 anywhere but Jokerless.
+- **What it decides, as registered:** J1 and J5 hit, so training on one challenge works, and the other challenges add7 rarely wins get
+  the same kind of run. J3 hit: the policy alone wins no Jokerless game, so a win needs search or a teacher.
+
+**A fault in Claude's design of the run (found after it stopped).** The self-imitation buffer keeps the 64 games of highest return, and
+the return is blinds beaten. Hieroglyph lowers the ante, and the blinds of an ante played again count again, so a loss can beat 25 to 29
+blinds while a win without Hieroglyph beats 24. Losses outranked wins: at the end the buffer held 4 wins of 64 (lowest return in it, 27),
+although the run had won 23. Whether that caused the plateau from round 200 isn't known; nothing here tests it. A buffer for a run
+that is meant to win should rank wins first. The jokerless-search worth (registered below) counts the hardest blind beaten, not
+blinds, for the same reason.
+
+**Limits.** One run and one training seed. 1,000 games can't tell a win rate under 0.3% from 0.
+
+## Added 2026-12-21, after chud's message (the jokerless-search task): the shop search on Jokerless, its design; committed before the code
+
+The task, its arms and what each outcome decides are chud's (2026-12-21), reviewed by Claude. The search's details below and the
+predictions K1 to K3 are Claude's, reviewed by chud; chud gave none. Its test, jokerless-search, is registered in the next
+section, with its form.
+
+**Question.** v7xs-jokerless's best.pt loses because its build is too weak (Results 2026-12-21 above; in the blind it loses it has
+scored a median 66% of what it needs). Can a search over its shop and pack moves, at play time and with no training, make it win?
+
+**The search** (`train/shop_search.py`, a chooser beside the others: `args.chooser`, asked by `rollout.play_games`; on in
+`tools/eval_ladder.py` and `tools/play_save.py`).
+- **When:** in the shop and in an open pack. Never during a hand, never at the blind choice.
+- **Choices:** the policy's own move, and up to 2 others that the policy gives at least 3% (its probabilities at temperature 1), most
+  likely first. With no such other, the policy's move stands and nothing is tried.
+- **Trying one:** each choice is played, then the policy plays on (temperature 0), in copies of the process (`rehearse.in_a_copy`) whose
+  random streams and deck are dealt again from made-up seeds (`H.redeal`, with the peek fixed). The same 8 made-up seeds for every
+  choice of one decision, so the choices are compared future for future.
+- **Worth of a future:** the hardest blind beaten, counted 3 x (ante - 1) + 1, 2 or 3 for Small, Big and Boss (24 = the ante 8 boss),
+  read from the ante the blind was played in; a win counts 30. Hieroglyph lowers the ante, so a count of blinds beaten would pay for
+  playing antes again (the fault in v7xs-jokerless's buffer); the hardest blind can't be raised that way.
+- **Taking another move:** only when its mean gain in worth over the policy's move, over the 8 paired futures, is more than one standard
+  error of those 8 differences (and above 0). Of several such, the largest mean gain.
+- **Cost:** timed first on 12 games on chud's laptop, seeds from `jokerless-search-timing`, looking at seconds only (no outcome is read).
+  If a game takes over 10 minutes on one worker, every copy stops at the end of the next ante's boss (the boss of the ante after the one
+  being played) instead of the end of the run, and adds phi_build / 10 to its worth. Which one is used, and why, is written in a dated
+  section before the test's data.
+- **Log:** each tried decision, as the other choosers log theirs: the policy's move, the move played, and each choice's worth.
+
+**Also built, for saves (no prediction).** `tools/play_save.py` and `tools/play_saves.py` take `--challenge-weights c_jokerless_1=<weights>`
+(that challenge is played with those weights, every other run with `--weights`) and `--challenge-search c_jokerless_1` (the shop search on
+in that challenge). Each run records the weights and search it used; its replay needs neither.
+
+**Predictions (Claude's; the form holds the bounds).**
+- K1: with search it gets further on the same seeds (95% interval of the paired difference in the hardest blind beaten above 0). 85%.
+- K2: it wins at least one game. 60%.
+- K3, as chud's task gives it: it wins at least 1% of games, 35%. The form takes only confidences of 50% or more, so it holds the
+  opposite: fewer than 1%, 65%. A HIT of the form's K3 is a miss of the task's.
+
+**What it decides.** K2 hit: saves can finish the challenges with it. The task's K3 missed (the form's K3 hit): the next step is a
+specialist trained on the searched games, wins ranked first.
+
+## Added 2026-12-21, after chud's message (the jokerless-search task): jokerless-search, registered before its data
+
+The task is chud's (2026-12-21), reviewed by Claude. The search's design and K1 to K3 are Claude's, reviewed by chud; chud gave none. Form: `experiments/jokerless-search.toml`.
+
+**Question.** Does searching its shop and pack moves in copies with re-dealt futures make the frozen Jokerless specialist get further on the same new seeds, and win Jokerless?
+
+**Why.** K2 hits: saves can finish the Jokerless challenge with the specialist and the search (tools/play_save.py --challenge-weights, --challenge-search). K3 hits (fewer than 1% won): the next step is a specialist trained on the searched games, with wins ranked first. K1 misses: the search, at this cost, doesn't move the policy, and shop choices aren't where its games are lost.
+
+**Steps**
+1. v7xs-jokerless best.pt, frozen, at temperature 0, plays Jokerless on the first N seeds of seed set jokerless-search (common.seed_set), as it plays. N is set from the timing (at least 300, so that the search arm fits in 8 hours on 12 workers) and written into this form before it runs.
+2. The same policy on the same N seeds with the shop search (train/shop_search.py): in the shop and in an open pack, the policy's move and up to 2 others it gives at least 3%, each played on by the policy in 8 copies with re-dealt futures (streams and deck), the same 8 for each choice; another move is taken only when its mean gain in worth over the policy's move is more than one standard error of the paired differences.
+
+**Measured by** `{python} tools/eval_ladder.py --src {src} --workers 12 --compare policy={out}/policy.jsonl search={out}/search.jsonl --pairs search_vs_policy=search:policy --verify-wins`
+
+**Already seen, so not predictions**
+- jokerless-test (5,000 games): best.pt beats 8.12 blinds a game, add7 4.27; 17.2% of best.pt's games beat 12 or more; 0 wins in 1,000 for each arm.
+- In training, v7xs-jokerless won 23 games: 21 on retried seeds, 2 on fresh seeds in 53,356 fresh games at temperature 1.
+- 250 of best.pt's test games replayed (exploratory): in the blind it loses, it has scored a median 66% of what it needs; 22% of losses reach 80% or more, 29% are under half. The build is too weak, more than its hands are misplayed.
+- Search during hands (4 moves, 8 futures, to the end of the blind), 10 games (exploratory): mean +0.9 blinds, standard error 1.0; 84 s a game on a cloud core. Not a result.
+- Search in the shop (3 moves, 8 futures, to the end of the run), exploratory: not one game finished in 8 minutes on a cloud core. Those copies could also see the deck's real order (the peek, fixed before this test).
+
+**Predictions**
+- K1: With search it gets further on the same seeds: the 95% interval of the paired difference in the hardest blind beaten is above 0: 85%. Decided by `pairs.search_vs_policy.hardest_low95 > 0`.
+- K2: With search it wins at least one game: 60%. Decided by `arms.search.won >= 1`.
+- K3: With search it still wins fewer than 1% of games (the task put it as its opposite: at least 1%, 35%): 65%. Decided by `arms.search.rate < 0.01`.
+
+**Limits**
+- One frozen policy at temperature 0. The search can only pick among the moves this policy gives at least 3%.
+- 8 futures a choice: a small gain can't be told from noise in one decision, so most decisions keep the policy's move.
+- If the timing put a game over 10 minutes, the copies stop at the end of the next ante's boss and add phi_build / 10, which is the run's own build potential, not a win.
+- A win rate under about 1% can't be told from 0 in a few hundred games.

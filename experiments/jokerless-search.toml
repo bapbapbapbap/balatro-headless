@@ -1,0 +1,65 @@
+# Shop search on Jokerless (docs/hypotheses-v7.md, 2026-12-21, the jokerless-search task): the frozen specialist with shop search and
+# without, on the same new seeds. Run: python3 tools/experiment.py run jokerless-search --work <work folder>
+
+question = "Does searching its shop and pack moves in copies with re-dealt futures make the frozen Jokerless specialist get further on the same new seeds, and win Jokerless?"
+why = """K2 hits: saves can finish the Jokerless challenge with the specialist and the search (tools/play_save.py --challenge-weights, \
+--challenge-search). K3 hits (fewer than 1% won): the next step is a specialist trained on the searched games, with wins ranked first. K1 misses: the \
+search, at this cost, doesn't move the policy, and shop choices aren't where its games are lost."""
+by = "The task is chud's (2026-12-21), reviewed by Claude. The search's design and K1 to K3 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "jokerless-test (5,000 games): best.pt beats 8.12 blinds a game, add7 4.27; 17.2% of best.pt's games beat 12 or more; 0 wins in 1,000 for each arm.",
+  "In training, v7xs-jokerless won 23 games: 21 on retried seeds, 2 on fresh seeds in 53,356 fresh games at temperature 1.",
+  "250 of best.pt's test games replayed (exploratory): in the blind it loses, it has scored a median 66% of what it needs; 22% of losses reach 80% or more, 29% are under half. The build is too weak, more than its hands are misplayed.",
+  "Search during hands (4 moves, 8 futures, to the end of the blind), 10 games (exploratory): mean +0.9 blinds, standard error 1.0; 84 s a game on a cloud core. Not a result.",
+  "Search in the shop (3 moves, 8 futures, to the end of the run), exploratory: not one game finished in 8 minutes on a cloud core. Those copies could also see the deck's real order (the peek, fixed before this test).",
+]
+limits = [
+  "One frozen policy at temperature 0. The search can only pick among the moves this policy gives at least 3%.",
+  "8 futures a choice: a small gain can't be told from noise in one decision, so most decisions keep the policy's move.",
+  "If the timing put a game over 10 minutes, the copies stop at the end of the next ante's boss and add phi_build / 10, which is the run's own build potential, not a win.",
+  "A win rate under about 1% can't be told from 0 in a few hundred games.",
+]
+checks = ["repo", "experiment", "rehearse"]
+
+[[step]]
+name = "policy"
+what = """v7xs-jokerless best.pt, frozen, at temperature 0, plays Jokerless on the first N seeds of seed set jokerless-search (common.seed_set), \
+as it plays. N is set from the timing (at least 300, so that the search arm fits in 8 hours on 12 workers) and written into this form \
+before it runs."""
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/policy.jsonl",
+       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "300", "--seed-set", "jokerless-search", "--workers", "12"]
+
+[[step]]
+name = "search"
+what = """The same policy on the same N seeds with the shop search (train/shop_search.py): in the shop and in an open pack, the policy's \
+move and up to 2 others it gives at least 3%, each played on by the policy in 8 copies with re-dealt futures (streams and deck), the \
+same 8 for each choice; another move is taken only when its mean gain in worth over the policy's move is more than one standard \
+error of the paired differences."""
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/search.jsonl",
+       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "300", "--seed-set", "jokerless-search", "--workers", "12",
+       "--search", "shop"]
+
+[measure]   # paired by seed; every win replayed on the untouched game
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--workers", "12",
+       "--compare", "policy={out}/policy.jsonl", "search={out}/search.jsonl",
+       "--pairs", "search_vs_policy=search:policy", "--verify-wins"]
+
+[[prediction]]
+id = "K1"
+says = "With search it gets further on the same seeds: the 95% interval of the paired difference in the hardest blind beaten is above 0"
+when = [["pairs.search_vs_policy.hardest_low95", ">", 0]]
+confidence = 0.85
+
+[[prediction]]
+id = "K2"
+says = "With search it wins at least one game"
+when = [["arms.search.won", ">=", 1]]
+confidence = 0.6
+
+[[prediction]]
+id = "K3"
+says = "With search it still wins fewer than 1% of games (the task put it as its opposite: at least 1%, 35%)"
+when = [["arms.search.rate", "<", 0.01]]
+confidence = 0.65
