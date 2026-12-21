@@ -60,6 +60,28 @@ local function subsets(n, lo, hi, must)
   return out
 end
 
+-- A hand of more than HAND_LIMIT cards is offered the plays and discards of the first HAND_LIMIT (in the hand's own order, as on
+-- screen), plus any card the game forces into the selection. Every set of 1 to 5 of 30 cards is 174,436 plays and as many discards,
+-- and building them ran LuaJIT 2.0 out of memory (docs/hypotheses-v7.md, 2026-12-21, the unlock-rehearsal memory crash). The most any
+-- recorded run has been offered fits a 20-card hand, so up to HAND_LIMIT nothing changes.
+local HAND_LIMIT = 24
+local function hand_subsets(lo, hi, must)
+  local n = #G.hand.cards
+  if n <= HAND_LIMIT then return subsets(n, lo, math.min(hi, n), must) end
+  local pool, inpool = {}, {}
+  for i = 1, HAND_LIMIT do pool[#pool + 1] = i; inpool[i] = true end
+  for _, i in ipairs(must or {}) do if not inpool[i] then pool[#pool + 1] = i; inpool[i] = true end end
+  table.sort(pool)
+  local at = {}
+  for k, i in ipairs(pool) do at[i] = k end
+  local mustk = {}
+  for _, i in ipairs(must or {}) do mustk[#mustk + 1] = at[i] end
+  local out = subsets(#pool, lo, math.min(hi, #pool), mustk)
+  for _, s in ipairs(out) do for k, j in ipairs(s) do s[k] = pool[j] end end
+  return out
+end
+H.HAND_LIMIT = HAND_LIMIT
+
 local function forced_indices()
   local out = {}
   for i, c in ipairs(G.hand and G.hand.cards or {}) do
@@ -263,8 +285,7 @@ function H.legal_actions()
       if can_play and nh >= 1 and nh <= 5 then add(acts, { type = "play" }) end
       if can_discard and nh >= 1 then add(acts, { type = "discard" }) end
     else
-      local n = #G.hand.cards
-      for _, s in ipairs(subsets(n, 1, math.min(G.hand.config.highlighted_limit, n), forced_indices())) do
+      for _, s in ipairs(hand_subsets(1, G.hand.config.highlighted_limit, forced_indices())) do
         if can_play and #s <= 5 then
           if H.mode == "ordered" and order_matters(s) then
             for _, lead in ipairs(scoring_positions(s)) do add(acts, { type = "play", cards = s, lead = lead }) end

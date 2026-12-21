@@ -27,7 +27,7 @@ limits = [
   "Hours are play with 12 saves side by side on chud's laptop; they compare only with sets played the same way.",
 ]
 checks = ["repo", "experiment", "save-loop", "reopen", "rehearse", "deal-order", "unlock-search", "challenge-loop", "challenge-weights",
-          "shop-search"]
+          "shop-search", "hand-limit"]
 
 [[step]]
 name = "play"
