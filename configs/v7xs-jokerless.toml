@@ -1,0 +1,65 @@
+# Model v7, the Jokerless challenge (docs/hypotheses-v7.md, 2026-12-20 v7xs-jokerless section; run page docs/runs/v7xs-jokerless.md):
+# PPO from v7xs-add7's best.pt (fresh optimizer, round 0) on Jokerless alone. Every training and eval game is
+# ("b_challenge", 1, "c_jokerless_1"). Reward: blinds beaten, plus the potential-based shaping and build shaping; self-imitation
+# on the run's 64 best games. From configs/v7xs-unlock.toml, changed only as registered. The registered test is
+# experiments/jokerless-test.toml after the run; the run's own eval (blinds beaten) picks best.pt.
+#
+#   bash train/launch.sh v7xs-jokerless --work ~/balatro-work [--smoke]
+
+[run]
+start = "warm:{work}/runs/v7xs-add7/best.pt"
+hours = 10
+workers = 12
+checks = ["repo", "fixture-replay", "ordered", "v4-phase", "v5-play", "enc4-blinds", "save-moves", "sil-phase"]
+mirror_dir = "/mnt/f/balatro data/{run}"
+spill_dir = "/mnt/f/balatro data"
+publish_on_stop = false
+
+# train.py's settings (train/options.py); anything not listed keeps its default there.
+[train]
+# the model: v7xs's (two networks, encoding 4, ordered actions with the joker-drag cap, offer and play values)
+phase_split = true
+d = 96
+layers = 2
+heads = 4
+enc = 4
+actions = "ordered-capped"
+offer_values = true
+play_values = true
+growth = "az-gold-a"
+# what it wants: blinds beaten; how credit reaches its moves (v6g's), with build shaping on
+reward = "blinds"
+shaping = 1.0
+build_shaping = 1
+gamma_blind = 0.95
+lam_blind = 0.95
+lam_hand = 0.8
+shop_ent = "0.001"
+# training: v6g's PPO settings, with the critic warm-up; no overlap; self-imitation on the 64 best games
+seed = 3
+lr = 5e-5
+critic_rounds = 10
+overlap = 0
+sil_buffer = 64
+# the game: Jokerless only (the challenge sets stake 1 and its own deck); no other deck is played
+back = "b_challenge"
+backs = []
+challenges = ["c_jokerless_1"]
+challenge_share = 1.0
+stake = 1
+best_by = "blinds"
+# evals and stops: no stall stop
+eval_games = 120
+eval_every = 20
+stall_evals = 1000000
+max_wins = 100000000
+
+# --smoke: runs/v7xs-jokerless-smoke, 3 rounds (2 of them critic rounds, then one that uses the self-imitation buffer), a 12-game
+# eval, then stop
+[smoke]
+iterations = 3
+critic_rounds = 2
+eval_games = 12
+eval_every = 2
+games_per_worker = 2
+hours = 1
