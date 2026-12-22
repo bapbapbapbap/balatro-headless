@@ -1892,3 +1892,118 @@ the Jokerless search (about 18 h at the median), then the unlock runs (about 8 h
 
 **P8 (hours, Claude's).** The play step (experiment.py's own time for it, in its report) takes between 38 and 52 hours: 0.8. It is not in
 the form, since the measure reads hours of play (the seconds runs record), not the time a step takes.
+
+## Added 2026-12-22, after chud's message (the cplus3-finish task): cplus3-save stopped, and the parts already built connected for its 12 saves, with no new training: the design; committed before the code
+
+The task is chud's (2026-12-22), reviewed by Claude: use what exists, no new method, no training. The details below and every prediction
+are Claude's, reviewed by chud; chud gave none.
+
+**cplus3-save was stopped by chud on 2026-12-22 after 9.2 h, with its play step unfinished.** Its P1 to P8 aren't scored from it: they
+were about the finished set. Its 12 saves (`saves/cplus3`) are kept as they are and are what this task is for.
+
+**Already seen** (the 12 saves' run lists and logs, read before this was written)
+- 10 saves have their 100 unlock runs, cpp3-007 has 97 and cpp3-012 has 98. Throwback, Astronomer and Stuntman are unlocked on none of the
+  12; Hit the Road is locked on 9. Merry Andy and Wee Joker are unlocked on 12 of 12. An unlock run took about 300 s, 12 side by side.
+- Challenges: at most 15 of 20 on a save; Jokerless 0 wins in 13 runs, with the shop search. Gold stickers: at most 55 (cpp3-011).
+  cpp3-002, -003, -004 and -011 have played all 400 challenge runs of cplus3-save's cap, with 13, 9, 13 and 13 won.
+- unlock-run unlocked Throwback on its first run with `play_save.py --continue-run`; `play_saves.py` never passes it.
+- cplus2 discovered 10 of 12 Planets; the best hand on record is about 6 million of Stuntman's 100 million chips.
+- v7xs-jokerless best.pt at temperature 0 won 0 of 2,000 Jokerless games (jokerless-test and jokerless-search's policy arm); in training its
+  2 wins on fresh seeds were at temperature 1, in rounds 969 and 974 (best.pt is round 980). Temperature 1 was never tested after training.
+
+**1. Jokerless at three temperatures** (the form jokerless-temp, next section). It runs first.
+What its result means for the saves, fixed now: a save's chance of winning Jokerless within n runs is 1 - (1 - p)^n. **A sane number is at
+most 2,000 Jokerless runs for a 90% chance, so p must be at least 0.00115** (35 wins in 30,000), by the best arm's own rate. Below that,
+Jokerless is left out of what a resumed save is expected to win, and chud is told; the next step on record is training, which is his to decide.
+
+**2. What is built** (each with a check that fails before it and passes after it)
+- **A. Throwback.** `play_save.py --continue-locked`: while a joker whose unlock condition is the game's `continue_game` is locked, the run
+  makes the save-and-continue that `--continue-run` makes (boot.lua `H.save_continue`). Once it unlocks, no more are made. `play_saves.py` passes
+  it to every save. The condition is read from the game; no joker is named.
+- **B. The unlock cap.** `unlocking` counts the runs past Completionist+ whose `phase` is "unlocks", as the challenge cap counts challenge
+  runs, instead of the position in the list. A replay doesn't read either, so runs on file replay the same.
+  `--unlocks-only` stops a save when its unlock runs are done, so the test of C plays nothing else.
+- **C. The shop, scored by unlocks.** `ShopSearch` can take the unlock search's worth: jokers unlocked in the copy, plus `H.unlock_worth`.
+  In place of the hardest blind only; the choices (the policy's move and up to 2 others at 3% or more), the 8 re-dealt futures and the rule
+  (mean gain above one standard error) stay. It uses the horizon it already has, "boss" (the end of the next ante's boss), because at the end
+  of a run `H.unlock_worth` keeps only discoveries, and a stronger hand (Stuntman) would count for nothing. A copy that reaches the win counts as
+  alive: Endless Mode is open to it. A copy already in Endless Mode plays on (the sim's `game_won` stays true there).
+  **In an open pack only the unlock search decides; the shop search acts in the shop only.** The unlock search weighs every card of the pack,
+  the shop search only those the policy gives 3%, and packs then stay as they were in the 100 unlock runs on file, so the shop is what
+  the test changes. In the shop the shop search is asked first, then the unlock search, whose one act there is using a held Tarot.
+  `play_save.py --unlock-shop` turns it on in unlock runs.
+- **D. A temperature by challenge.** `--challenge-temp CHALLENGE=T`, beside `--challenge-weights`; each run records the temperature it was
+  played at. A challenge with a temperature above 0 can't also have `--challenge-search`.
+- **E. The pick rule.** `saves.next_challenge` takes the offered, unwon challenge with the fewest runs so far on the save, ties by id. Before:
+  the first by id, so one never won held back those after it. This is Claude's call, for chud to overrule in review.
+
+**3. The test of C** (the form unlock-shop, below) is on copies of the 12 saves, launched by chud. Its number of runs is set from a timing and
+written into the form in a dated section before its data. It is compared with the 100 unlock runs each save has on file; no baseline is
+replayed, so it isn't paired. Seeds come from a new name, so a resumed save doesn't meet the test's games.
+First, free: `tools/unlock_reach.py` on cpp3-009 and cpp3-010, for the Planets missing and the best hand.
+
+**4. The saves go on** under a third form, registered after jokerless-temp's result and before any of its data, launched by chud after the test.
+
+## Added 2026-12-22, after chud's message (the cplus3-finish task): jokerless-temp, registered before its data
+
+The task is chud's (2026-12-22), reviewed by Claude. T1 to T5 are Claude's, reviewed by chud; chud gave none. Form: `experiments/jokerless-temp.toml`.
+
+**Question.** How often does the frozen Jokerless specialist (v7xs-jokerless best.pt) win Jokerless at temperature 0, 0.5 and 1, on the same new seeds?
+
+**Why.** A save needs Jokerless for all 20 challenges. Without search a game takes seconds, so a small win rate can be enough if it is known. At least 35 wins in 30,000 (0.00115) in the best arm: a save wins it with a 90% chance within 2,000 runs, and the saves play it at that temperature. Fewer: Jokerless isn't reachable with these weights in a sane number of runs, and the next step on record is training, which is chud's decision.
+
+**Steps**
+1. v7xs-jokerless best.pt, frozen, no search, at temperature 0, plays Jokerless on the first 30,000 seeds of the new seed set jokerless-temp.
+2. v7xs-jokerless best.pt, frozen, no search, at temperature 0.5, plays Jokerless on the first 30,000 seeds of the new seed set jokerless-temp.
+3. v7xs-jokerless best.pt, frozen, no search, at temperature 1, plays Jokerless on the first 30,000 seeds of the new seed set jokerless-temp.
+
+**Measured by** `{python} tools/eval_ladder.py --src {src} --workers 12 --compare t0={out}/t0.jsonl t05={out}/t05.jsonl t1={out}/t1.jsonl --pairs t1_vs_t0=t1:t0 t05_vs_t0=t05:t0 --verify-wins`
+
+**Already seen, so not predictions**
+- best.pt at temperature 0: 0 wins in 2,000 games (jokerless-test 1,000, jokerless-search's policy arm 1,000), 8.12 blinds a game.
+- In training at temperature 1: 23 replay-verified wins in 106,464 games, 21 of them on retried seeds; the 2 on fresh seeds (of 53,356 fresh games) came in rounds 969 and 974, and best.pt is round 980.
+- With the shop search at temperature 0: 1 of 1,000, at 340 s a game against 1.3 s without. On the 12 cplus3 saves: 0 of 13.
+
+**Predictions**
+- T1: At temperature 1 it wins at least 1 of 30,000: 85%. Decided by `arms.t1.won >= 1`.
+- T2: No arm wins 35 or more (0.00115, the rate a save needs): 80%. Decided by `arms.t0.won < 35` and `arms.t05.won < 35` and `arms.t1.won < 35`.
+- T3: Temperature 1 gets less far than temperature 0: the 95% interval of the paired difference in the hardest blind beaten is below 0: 80%. Decided by `pairs.t1_vs_t0.hardest_high95 < 0`.
+- T4: Temperature 0 wins at least 1 of 30,000: 75%. Decided by `arms.t0.won >= 1`.
+- T5: Every win replays on the untouched game to a win: 95%. Decided by `arms.t0.wins_replayed.bad == []` and `arms.t05.wins_replayed.bad == []` and `arms.t1.wins_replayed.bad == []`.
+
+**Limits**
+- best.pt only; the rate of other rounds isn't measured.
+- Outside a save: every card is unlocked here, and some jokers are locked on the saves. Jokerless has no jokers, but locked vouchers and other cards could change the rate.
+- At 30,000 games a rate under about 0.0001 can't be told from 0.
+
+## Added 2026-12-22, after chud's message (the cplus3-finish task): unlock-shop, registered before its data
+
+The task is chud's (2026-12-22), reviewed by Claude. The design's details and U1 to U5 are Claude's, reviewed by chud; chud gave none. Form: `experiments/unlock-shop.toml`.
+
+**Question.** With the shop search scored by unlocks added to the unlock runs, does Astronomer or Stuntman unlock on any copy of the 12 cplus3 saves?
+
+**Why.** A Gold sticker on all 150 jokers needs every joker unlocked, and these two haven't unlocked on any of the 12 saves. The unlock search never bought in the shop. If either unlocks, the resumed saves play their unlock runs with it. If neither does, buying within the policy's own choices doesn't reach them, and more unlock runs of this kind aren't worth their hours.
+
+**Steps**
+1. Copy the 12 saves of saves/cplus3 into this experiment's folder. The originals are only read.
+2. Each copy plays unlock runs until it has N in all, 100 or so of them on file (N is a placeholder, 120, until the timing sets it, so that the test ends within 8 hours with 12 side by side), as in cplus3-save (White, the 15 decks in turn, losses allowed, the feat check, choices rehearsed for unlocks), and now also the shop search scored by unlocks, and one save-and-continue while a joker needs it. Seeds from the new name cpp3shop. No challenge or sticker runs.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {out}/saves --name cpp3 --saves 12 --workers 12 --past-cplus 1`
+
+**Already seen, so not predictions**
+- The 12 saves' 1,195 unlock runs on file, with the unlock search and no shop search: Throwback, Astronomer and Stuntman 0 of 12 saves; Hit the Road unlocked on 3 of 12.
+- cplus2 discovered 10 of 12 Planets; the last are the secret ones, offered only after their hand has been played in that run. The best hand on record is about 6 million of Stuntman's 100 million chips.
+- unlock-run: one save-and-continue unlocked Throwback on its first run.
+- jokerless-search: the shop search scored by the hardest blind gave no gain in it (+0.06, 95% interval -0.11 to 0.23).
+
+**Predictions**
+- U1: Astronomer unlocks on no save: 88%. Decided by `unlocks.by_joker.j_astronomer.unlocked == 0`.
+- U2: Stuntman unlocks on no save: 95%. Decided by `unlocks.by_joker.j_stuntman.unlocked == 0`.
+- U3: Throwback is unlocked on all 12: 95%. Decided by `unlocks.by_joker.j_throwback.unlocked == 12`.
+- U4: Hit the Road unlocks on none of the 9 saves where it is locked (3 unlocked it before): 60%. Decided by `unlocks.by_joker.j_hit_the_road.unlocked <= 3`.
+- U5: All 12 replay on new profiles, every run the same and selectable: 93%. Decided by `mismatches == 0` and `unselectable == 0`.
+
+**Limits**
+- Not paired and no baseline arm: these runs come after the 100 on file, on saves where the easier jokers are already unlocked, with other seeds.
+- The search only weighs moves the policy gives at least 3%. A joker no such move helps can't be reached by it.
+- Copies: what unlocks here doesn't count on the saves.

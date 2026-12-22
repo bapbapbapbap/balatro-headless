@@ -1,0 +1,71 @@
+# The shop search scored by unlocks, in unlock runs on copies of the 12 cplus3 saves (docs/hypotheses-v7.md, 2026-12-22, the cplus3-finish
+# task). Run: python3 tools/experiment.py run unlock-shop --work <work folder>
+
+question = "With the shop search scored by unlocks added to the unlock runs, does Astronomer or Stuntman unlock on any copy of the 12 cplus3 saves?"
+why = """A Gold sticker on all 150 jokers needs every joker unlocked, and these two haven't unlocked on any of the 12 saves. The unlock search \
+never bought in the shop. If either unlocks, the resumed saves play their unlock runs with it. If neither does, buying within the policy's \
+own choices doesn't reach them, and more unlock runs of this kind aren't worth their hours."""
+by = "The task is chud's (2026-12-22), reviewed by Claude. The design's details and U1 to U5 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "The 12 saves' 1,195 unlock runs on file, with the unlock search and no shop search: Throwback, Astronomer and Stuntman 0 of 12 saves; Hit the Road unlocked on 3 of 12.",
+  "cplus2 discovered 10 of 12 Planets; the last are the secret ones, offered only after their hand has been played in that run. The best hand on record is about 6 million of Stuntman's 100 million chips.",
+  "unlock-run: one save-and-continue unlocked Throwback on its first run.",
+  "jokerless-search: the shop search scored by the hardest blind gave no gain in it (+0.06, 95% interval -0.11 to 0.23).",
+]
+limits = [
+  "Not paired and no baseline arm: these runs come after the 100 on file, on saves where the easier jokers are already unlocked, with other seeds.",
+  "The search only weighs moves the policy gives at least 3%. A joker no such move helps can't be reached by it.",
+  "Copies: what unlocks here doesn't count on the saves.",
+]
+checks = ["repo", "experiment", "rehearse", "unlock-search", "shop-search", "challenge-loop", "save-moves", "hand-limit"]
+
+[[step]]
+name = "copy"
+what = "Copy the 12 saves of saves/cplus3 into this experiment's folder. The originals are only read."
+cmd = ["bash", "-c", "mkdir -p {out}/saves && cp -n {work}/saves/cplus3/cpp3-0??.jsonl {out}/saves/"]
+
+[[step]]
+name = "play"
+what = """Each copy plays unlock runs until it has N in all, 100 or so of them on file (N is a placeholder, 120, until the timing sets it, so \
+that the test ends within 8 hours with 12 side by side), as in cplus3-save (White, the 15 decks in turn, losses allowed, the feat check, choices \
+rehearsed for unlocks), and now also the shop search scored by unlocks, and one save-and-continue while a joker needs it. Seeds from the \
+new name cpp3shop. No challenge or sticker runs."""
+cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{out}/saves",
+       "--name", "cpp3", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
+       "--seed-name", "cpp3shop", "--feats", "--unlock-runs", "120", "--unlock-shop", "--unlocks-only"]
+
+[measure]
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{out}/saves", "--name", "cpp3", "--saves", "12",
+       "--workers", "12", "--past-cplus", "1"]
+
+[[prediction]]
+id = "U1"
+says = "Astronomer unlocks on no save"
+when = [["unlocks.by_joker.j_astronomer.unlocked", "==", 0]]
+confidence = 0.88
+
+[[prediction]]
+id = "U2"
+says = "Stuntman unlocks on no save"
+when = [["unlocks.by_joker.j_stuntman.unlocked", "==", 0]]
+confidence = 0.95
+
+[[prediction]]
+id = "U3"
+says = "Throwback is unlocked on all 12"
+when = [["unlocks.by_joker.j_throwback.unlocked", "==", 12]]
+confidence = 0.95
+
+[[prediction]]
+id = "U4"
+says = "Hit the Road unlocks on none of the 9 saves where it is locked (3 unlocked it before)"
+when = [["unlocks.by_joker.j_hit_the_road.unlocked", "<=", 3]]
+confidence = 0.6
+
+[[prediction]]
+id = "U5"
+says = "All 12 replay on new profiles, every run the same and selectable"
+when = [["mismatches", "==", 0], ["unselectable", "==", 0]]
+confidence = 0.93
