@@ -1844,3 +1844,51 @@ nothing new. Not changed: the `controls` action set (one toggle a card), consuma
 **Checks** (`tests/hand_limit_check.py`, launch check `hand-limit`): a game given 30 cards in hand builds its legal moves and observation
 with the Lua heap under a set bound and with exactly the plays and discards of the first 24 cards (before the fix, it fails); hands of
 5 to 24 cards give exactly C(n, 1..5) plays and discards as before; the unl-001 copy plays run 1127 past copy 2967.
+
+## Added 2026-12-21 (the cplus3-save task): the smoke run, jokerless-search's answer, the timing, N = 900 and the search on in Jokerless; committed before the run
+
+Claude's, reviewed by chud. Everything here was done before any run of the form; nothing below reads a cplus3 outcome.
+
+**The memory crash fix on unl-001.** A copy of unl-001 (the original untouched), played with the fix and the same flags, rebuilt its
+1,126 runs and played run 1127 to the end (Anaglyph, won at ante 11), with no rehearsal dying. That is the third check the fix's
+section named. Two details of that section, as built: the smallest hand the check tries is 8 cards (a new hand holds 8, not 5), and the
+heap bound is 400 MB with add7's Sim options, every play scored (279 MB at the peak with 30 cards in hand, against the 800 MB it reached
+before the fix when it died).
+
+**The smoke run** (base-012 copied, as the only save, into a scratch folder; seeds `cpp3smoke`; the form's command with 1 unlock run,
+2 challenge runs and 4, then 6, runs past C+; one worker):
+- One command played every phase in order: the unlock run (run 660, `phase: unlocks`, unlocked Wee Joker), two challenge runs
+  (`phase: challenges`, City won, Knife lost, both with add7: only Jokerless gets the Jokerless weights), then the sticker runs on Blue at
+  Gold with the last boss rehearsed. Every record holds `weights`, `search_used` and `phase`.
+- A stopped run goes on: Claude Code stopped the first try in its last sticker run; the same command again rebuilt the 662 runs, played
+  no phase twice and played the one sticker run left.
+- `--past-cplus` can be raised: the same command with 6 played two more sticker runs and stopped. In the form, the measure's
+  `--past-cplus` is part of the fingerprint, and a finished play step isn't run again; so raising it after the run ends is play_saves.py
+  by hand, then `experiment.py run` to measure again, with a new section saying so.
+- measure_saves.py: 665 runs, 0 mismatches, 0 unselectable, finished; every metric P1 to P7 read is in its output.
+No code was missing for step 2B: play_saves.py already passed every flag, and resuming and raising work as built.
+
+**jokerless-search's answer** (finished 19:00, read after it ended): v7xs-jokerless with the shop search won 1 of 1,000 Jokerless games,
+and the win replays; without search 0 of 1,000. The search gives no gain in the hardest blind beaten (paired 95% interval -0.11 to
+0.23). The design said the search goes on in Jokerless if its arm wins a game that replays, so the form now has
+`--challenge-search c_jokerless_1` (the same search, horizon "end", as jokerless-search). Said plainly: one win in 1,000 is all there is
+on file; its rate's 95% interval is about 0.00003 to 0.006.
+
+What that means for C+++, as Claude's estimate from the pick-rule simulation (challenge-baseline's rates, Jokerless at 0.001): a save
+spends a median of about 185 challenge runs on Jokerless (10th to 90th percentile about 40 to 280), and about 1 save in 5 wins it.
+A save that does goes past 15. C+++ also needs all 150 stickers, which P1 holds at 0.97 will not happen; this attempt is very unlikely
+to reach C+++. P5 (no save wins more than 15 challenges, 0.85) was registered before jokerless-search ended. Claude now gives it about
+0.25: at a rate of 0.001, no save of 12 wins Jokerless with chance 0.11; a lower true rate raises it. P5 is scored as registered.
+
+**The timing** (seeds `cpp3-timing`, 12 saves from saves/base side by side, the form's flags with 4 unlock, 20 challenge and 20 sticker
+runs; only seconds read, from the gaps between runs): rebuilding a save takes 19 to 30 minutes; an unlock run 293 s on average (median
+217, 90th percentile 608); a challenge run without search 3 s; a sticker run 66 s on average (median 3, 90th percentile 187, longest
+4,662). A Jokerless game with the search takes 353 s with 12 side by side (jokerless-search: 8.18 h for 1,000).
+
+**N = 900 runs past C+** (100 unlock, up to 400 challenge, then sticker runs). A simulation that draws each save's phases from those times
+and its challenges from the pick rule gives, for the slowest of 12 saves: median 45 h, 90th percentile 49 h, 97.5th percentile 51 h
+(a median save 34 h). Launched by 2026-12-22 14:45 it ends by 2026-12-24 18:00 at the 97.5th percentile. Most of a save's time is
+the Jokerless search (about 18 h at the median), then the unlock runs (about 8 h).
+
+**P8 (hours, Claude's).** The play step (experiment.py's own time for it, in its report) takes between 38 and 52 hours: 0.8. It is not in
+the form, since the measure reads hours of play (the seconds runs record), not the time a step takes.

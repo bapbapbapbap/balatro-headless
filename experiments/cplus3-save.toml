@@ -19,6 +19,8 @@ seen = [
   "jokerless-test: v7xs-jokerless best.pt wins 0 of 1,000 Jokerless games (8.12 blinds a game); jokerless-search's arm without search 0 of 1,000. Its search arm was unfinished when this was registered.",
   "The pick rule (saves.next_challenge: the first by id that the game offers and hasn't recorded as won) and the game's menu (the first min(20, won + 5) challenges in G.CHALLENGES order, Jokerless last) were read before registering. With challenge-baseline's rates in a simulation (Claude's, exploratory): every save has 15 won when Jokerless is first offered, and Jokerless is then the pick for every challenge run left; that point comes after 207 challenge runs on average (median 191, 90th percentile 327).",
   "challenge-loop: base-012 played 10 challenge runs past C+ and replayed with 0 mismatches; 2 won.",
+  "jokerless-search (finished after registering, before this form's N was set): its search arm won 1 of 1,000 Jokerless games and the win replays; 340 s a game (8.18 h for 1,000 with 12 side by side); no gain in the hardest blind beaten (95% interval -0.11 to 0.23). So the search is on in Jokerless here, as the design said (docs/hypotheses-v7.md, 2026-12-21, N and the search set).",
+  "Timing (cpp3-timing, 12 saves side by side, 4 unlock, 20 challenge and 20 sticker runs each, seconds only read): rebuild 19 to 30 min; unlock run 293 s mean; challenge run 3 s; sticker run 66 s mean (median 3, most 4,662). N = 900 from it.",
 ]
 limits = [
   "One policy (add7) for every run but Jokerless (v7xs-jokerless best.pt); no training. 12 saves, all from save-baseline.",
@@ -39,12 +41,13 @@ deals the deck again. N, and whether the shop search is on in Jokerless (only if
 the timing and jokerless-search's report and written into this form before it runs."""
 cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{work}/saves/cplus3",
        "--name", "cpp3", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
-       "--past-cplus", "1500", "--seed-name", "cpp3", "--rehearse", "--feats", "--unlock-runs", "100", "--boss-sells",
-       "--challenge-runs", "400", "--challenge-weights", "c_jokerless_1={work}/runs/v7xs-jokerless/best.pt"]
+       "--past-cplus", "900", "--seed-name", "cpp3", "--rehearse", "--feats", "--unlock-runs", "100", "--boss-sells",
+       "--challenge-runs", "400", "--challenge-weights", "c_jokerless_1={work}/runs/v7xs-jokerless/best.pt",
+       "--challenge-search", "c_jokerless_1"]
 
 [measure]
 cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{work}/saves/cplus3", "--name", "cpp3", "--saves", "12",
-       "--workers", "12", "--past-cplus", "1500"]
+       "--workers", "12", "--past-cplus", "900"]
 
 [[prediction]]
 id = "P1"
