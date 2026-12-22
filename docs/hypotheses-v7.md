@@ -2007,3 +2007,31 @@ The task is chud's (2026-12-22), reviewed by Claude. The design's details and U1
 - Not paired and no baseline arm: these runs come after the 100 on file, on saves where the easier jokers are already unlocked, with other seeds.
 - The search only weighs moves the policy gives at least 3%. A joker no such move helps can't be reached by it.
 - Copies: what unlocks here doesn't count on the saves.
+
+## Added 2026-12-22 (the cplus3-finish task): jokerless-temp's result: 7, 6 and 5 wins in 30,000, too few for a save
+
+Claude's, reviewed by chud. Form: `experiments/jokerless-temp.toml`, fixed at 5e4db21. 90,000 games, 0 errors, 37.8 hours of play summed over
+the workers, about 3.7 hours on the clock.
+
+| Temperature | Wins of 30,000 | Rate | 95% interval | Runs for a 90% chance (from the interval) | Seconds a game |
+|---|---|---|---|---|---|
+| 0 | 7 | 0.00023 | 0.00011 to 0.00048 | 9,900 (4,800 to 20,400) | 1.70 |
+| 0.5 | 6 | 0.00020 | 0.00009 to 0.00044 | 11,500 (5,300 to 25,000) | 1.68 |
+| 1 | 5 | 0.00017 | 0.00007 to 0.00039 | 13,800 (5,900 to 32,400) | 1.16 |
+
+All 18 wins replay to a win on the untouched game. The arms can't be told apart by wins. Temperature 1 gets less far than 0: hardest blind
+-0.62 [-0.67, -0.58]; 0.5 too, by less: -0.13 [-0.17, -0.09]. So nothing here is a reason to play Jokerless at a temperature other than 0.
+
+T1 to T5 all hit (Brier score 0.033).
+
+**What it means for the saves.** The line registered before the data was at least 35 wins in 30,000 (90% within 2,000 runs). The best arm has
+7, and the top of its interval, 0.00048, is also under the line (0.00115). By that rule Jokerless isn't reachable with these weights, and the
+task stops there on Jokerless: whether to train further, or to pay for about 9,900 runs a save, is chud's decision. The line was set in
+runs, by Claude. In hours, seen only after the data: 9,900 runs at 1.7 s are about 4.7 hours a save, 12 side by side, plus their replay at
+every later rebuild. This doesn't change the outcome under the registered rule. The rate was also measured with every card unlocked, not on a save.
+
+**How the run went, against the form.** 1,000 games at temperatures 0 and 1 were timed first (233 s and 220 s, side by side, 6 workers each;
+their outcomes weren't read): about 2.8 hours for 90,000, under 4, so the games weren't cut. Claude Code stopped the run twice because Windows ran low on
+memory; each time it went on from the games on file. The last 15,652 games at temperature 1 were played by the form's own command run by hand
+with 4 workers in place of 12, to use less memory. Each game depends only on its own seed, not on the workers. The report's 2.04 hours leaves out
+the stopped parts and those 15,652 games.
