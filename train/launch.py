@@ -93,6 +93,8 @@ CHECKS = {
     "challenge-weights": ("weights by challenge: base-012 plays the rule's next challenge with other weights and the next with --weights; the save replays",
                           ["tests/challenge_weights_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/runs/v7xs-jokerless/best.pt",
                            "{work}/saves/base/base-012.jsonl"], "", "ALL PASS"),
+    "save-wiring": ("save-and-continue while a joker needs it, unlock runs counted by phase, the shop search by unlocks, temperature by challenge, the pick rule",
+                    ["tests/save_wiring_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "hand-limit": ("a hand of more than 24 cards: its moves are built within memory, from the first 24 and any forced card; up to 24, as before",
                    ["tests/hand_limit_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "sil-phase": ("self-imitation with the phase split: saved Jokerless games replay with each network's decisions, one PPO update uses them",

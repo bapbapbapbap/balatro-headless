@@ -127,6 +127,23 @@ def locked_jokers(sim):
     return set(sim.env.locked_keys().get("Joker", []))
 
 
+def continue_locked(sim):
+    """A joker is locked whose unlock is the game's continue_game: one save-and-continue opens it (boot.lua H.save_continue)."""
+    centers = sim.env.lua.globals().G.P_CENTERS
+    conditions = [centers[k].unlock_condition for k in locked_jokers(sim)]
+    return any(u is not None and u.type == "continue_game" for u in conditions)
+
+
+def unlock_runs(runs):
+    """The unlock runs in a save's list, by their phase (tools/play_save.py --unlock-runs)."""
+    return sum(1 for r in runs if r.get("phase") == "unlocks")
+
+
+def unlock_runs_due(runs, n):
+    """How many of n unlock runs are still to play: none before Completionist+; challenge and sticker runs don't count."""
+    return max(0, n - unlock_runs(runs)) if cplus_run(runs) else 0
+
+
 def record(sim):
     """The game's own record on this profile, against what each milestone asks for."""
     env, rec = sim.env, sim.env.progress_record()
@@ -173,13 +190,15 @@ def no_challenges(sim):
     return f"the game offers {p.challenges_unlocked} challenges (challenges_unlocked) and every one is won"
 
 
-def next_challenge(sim):
-    """(challenge id, None) for the next challenge run: the first by id that the game offers and its record doesn't show as won.
+def next_challenge(sim, played):
+    """(challenge id, None) for the next challenge run: of those the game offers and its record doesn't show as won, the one with the
+    fewest runs so far on this save (`played`, its run list), ties by id, so one that is never won doesn't hold back the others.
     (None, reason) when every challenge is won or the game offers none still to win."""
     ids, won = sim.env.challenge_ids(), set(sim.env.progress_record()["challenges"])
     if set(ids) <= won:
         return None, f"every challenge is won ({len(ids)})"
-    todo = sorted(c for c in sim.env.save_options()["challenges"] if c not in won)
+    runs = Counter(r.get("challenge") for r in played)
+    todo = sorted((c for c in sim.env.save_options()["challenges"] if c not in won), key=lambda c: (runs[c], c))
     return (todo[0], None) if todo else (None, no_challenges(sim))
 
 
