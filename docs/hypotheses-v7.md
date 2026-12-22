@@ -1742,3 +1742,153 @@ the longest 5.9 minutes).
 grow longer if it gets further. The arm without search takes minutes. At least 300 was required.
 
 **The form's checks** add `shop-search` (tests/shop_search_check.py), which exists now.
+
+## Added 2026-12-21, after chud's message (the cplus3-save task): a C+++ attempt from the saves at C+ with every rehearsal fair, its design; committed before the code
+
+The task is chud's (2026-12-21), reviewed by Claude. The details below and the predictions of the registration that follows are Claude's,
+reviewed by chud; chud gave none. Its test, cplus3-save, is registered in the next section, with its form.
+
+**What is played.** `tools/play_saves.py`, one command, from `saves/base` (base-001 to base-012, copied up to their Completionist+ run; the
+originals are read, never changed) into `saves/cplus3` (cpp3-001 to cpp3-012), seeds from the new name `cpp3`. Past C+, in the order
+`tools/play_save.py` already plays them: up to 100 unlock runs (part 3 of the unlock search); up to 400 challenge runs, each the pick of the
+existing rule (`saves.next_challenge`, not changed), Jokerless played with v7xs-jokerless best.pt (`--challenge-weights`) and every other
+run with add7; then the sticker runs on Blue Deck at Gold, with the last boss rehearsed (`--rehearse`) and sales in it rehearsed
+(`--boss-sells`). The feat check is on in every run. `--past-cplus` N counts every run past C+.
+
+**Fair throughout.** The base saves used no rehearsal, and every rehearsal here (last boss, boss sales, unlock choices, the shop search if
+it is on) plays in copies whose streams and deck are dealt again (`H.redeal`, the peek fixed in 734b25b). So the whole history of every
+save uses only what a player sees. `saves/past-reh` and `saves/past-unlock` were played before that fix and are not continued.
+**unlock-search's 11 finished saves used peeking rehearsals and aren't used here**, as starting points or as data.
+
+**Jokerless.** Nothing on file has won it: add7 0 of 50 (challenge-baseline), the specialist 0 of 1,000 (jokerless-test) and 0 of 1,000
+as it plays (jokerless-search's arm without search). The shop search is turned on in Jokerless only if jokerless-search's search arm wins
+at least one game, its win replayed; otherwise not. That is decided from its report, in a dated section before this test's data. If
+nothing wins Jokerless, this attempt cannot reach C+++: no strategy for it is written or trained here.
+
+**What the pick rule does with a challenge never won** (read from the code and the game, before registering). The game offers the first
+min(20, won + 5) challenges in its own order, Jokerless last; the rule picks the first by id among those not won. Jokerless is offered
+only at 15 won, and by then the nine whose ids sort before `c_jokerless_1` have been picked first and won; from then on Jokerless is the
+pick for every challenge run left. So a save that never wins Jokerless stops at 15 of 20, and its challenge runs after that are all
+Jokerless. 400 challenge runs a save covers the 207 a simulation with challenge-baseline's rates puts before that point (90th percentile 327).
+
+**Built first, each with a check that fails before it and passes after it.**
+1. The unlock-rehearsal memory crash (unl-001, run 1127: "a rehearsal died", LuaJIT's "not enough memory" in a copy). Reproduced on a copy
+   of unl-001 before the fix is written; the check is named in the results.
+2. Whatever `play_saves.py` lacks for this command: one launch from saves/base doing all of the above, a stopped launch going on where it
+   stopped, and `--past-cplus` raised later. Only what is missing is changed.
+
+**Runs.** N is set from a timing on chud's laptop after jokerless-search ends, so that 12 saves side by side finish by 2026-12-24 18:00,
+and written into the form, with a prediction on the hours, in a dated section before any of this test's data. Until then the form holds 1500 as a placeholder.
+
+## Added 2026-12-21, after chud's message (the cplus3-save task): cplus3-save, registered before its data
+
+The task is chud's (2026-12-21), reviewed by Claude. The design's details and P1 to P7 are Claude's, reviewed by chud; chud gave none. Form: `experiments/cplus3-save.toml`.
+
+**Question.** From the 12 saves at Completionist+ (saves/base), played on in one command with every rehearsal fair (unlock runs, challenge runs with the Jokerless weights, then the Gold sticker runs with the last boss and its sales rehearsed), does any save reach C+++, and how far does each get in Gold stickers and challenges?
+
+**Why.** C+++ is a Gold sticker on all 150 jokers and all 20 challenges won on one save. This is the first attempt whose whole history uses only what a player sees: the base saves used no rehearsal, and every rehearsal here deals the deck again (the peek fixed in 734b25b). If no save reaches it, the record says what is missing: the jokers still locked or without a sticker, and the challenges not won. A save stuck at 15 challenges with Jokerless the only pick says Jokerless is the wall; jokers never unlocked say the unlock search doesn't reach them.
+
+**Steps**
+1. Copy base-001 to base-012 up to their Completionist+ run into saves/cplus3 (cpp3-001 to cpp3-012), seeds from the new name cpp3. Play each on N runs past C+, in this order: up to 100 unlock runs (White, the 15 decks in turn, losses allowed, choices rehearsed for unlocks); then up to 400 challenge runs, each the rule's pick, Jokerless with v7xs-jokerless best.pt and every other with add7; then the sticker runs on Blue Deck at Gold, the last boss rehearsed and sales in it rehearsed. The feat check is on in every run. Every rehearsal deals the deck again. N, and whether the shop search is on in Jokerless (only if jokerless-search's search arm wins a game), are set from the timing and jokerless-search's report and written into this form before it runs.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {work}/saves/cplus3 --name cpp3 --saves 12 --workers 12 --past-cplus 1500`
+
+**Already seen, so not predictions**
+- save-baseline: 36 saves reached Completionist+, 0 mismatches in 27,448 runs. base-001 to base-012 are 12 of them; their runs used no rehearsal.
+- cplusplus-baseline (same 12 saves, 500 runs past C+ on Blue at Gold, last boss rehearsed, before the peek was fixed): 66.2 new stickers a save, 96 held a save at the end; stickers held after every 100 runs 30, 50, 65, 77, 88, 96.
+- Gold stickers held on one save, at most: 102 of 150 (past-reh reh-004, -005 and -010, 500 runs past C+ with the peeking rehearsal). 147 jokers have had one somewhere, in saves or rehearsal games; Astronomer, Hit the Road and Stuntman nowhere.
+- rehearsal-fair: with the deck dealt again, the last-boss rehearsal still earns 1.47 times the new stickers of plain play (rehearsal-test, with the peek: 1.48).
+- unlock-search: 11 of 12 saves finished, with rehearsals that could see the deck's real order; not scored, and not used here. Its unl-001 stops at run 1127 every time, LuaJIT's memory ceiling in an unlock rehearsal's copy.
+- challenge-baseline (add7, 50 seeds a challenge, outside a save): 19 of 20 challenges won at least once, 33.7% of games; Jokerless 0 of 50; Fragile, Golden Needle and Luxury Tax 1 of 50 each, Cruelty 3.
+- jokerless-test: v7xs-jokerless best.pt wins 0 of 1,000 Jokerless games (8.12 blinds a game); jokerless-search's arm without search 0 of 1,000. Its search arm was unfinished when this was registered.
+- The pick rule (saves.next_challenge: the first by id that the game offers and hasn't recorded as won) and the game's menu (the first min(20, won + 5) challenges in G.CHALLENGES order, Jokerless last) were read before registering. With challenge-baseline's rates in a simulation (Claude's, exploratory): every save has 15 won when Jokerless is first offered, and Jokerless is then the pick for every challenge run left; that point comes after 207 challenge runs on average (median 191, 90th percentile 327).
+- challenge-loop: base-012 played 10 challenge runs past C+ and replayed with 0 mismatches; 2 won.
+
+**Predictions**
+- P1: No save reaches 150 of 150 Gold stickers: 97%. Decided by `past_cplus.stickers_at_end.most < 150`.
+- P2: The most Gold stickers on one save is more than the 102 any save has held: 80%. Decided by `past_cplus.stickers_at_end.most > 102`.
+- P3: The most Gold stickers on one save is at most 140: 85%. Decided by `past_cplus.stickers_at_end.most <= 140`.
+- P4: No save wins all 20 challenges: 93%. Decided by `challenges.saves_all_won == 0`.
+- P5: No save wins more than 15 challenges (Jokerless is never won, so it holds back the four after it by id): 85%. Decided by `challenges.won_per_save.most <= 15`.
+- P6: Every save wins at least 13 challenges: 70%. Decided by `challenges.won_per_save.least >= 13`.
+- P7: All 12 saves replay on new profiles, every run the same and selectable: 90%. Decided by `mismatches == 0` and `unselectable == 0`.
+
+**Limits**
+- One policy (add7) for every run but Jokerless (v7xs-jokerless best.pt); no training. 12 saves, all from save-baseline.
+- The pick rule isn't changed: a challenge that is never won holds back every challenge after it by id once the game offers it.
+- Runs past C+ are fixed before the start, from a timing, so the run ends by 2026-12-24 18:00; whether more runs would add stickers is read from the curve, not tested.
+- Hours are play with 12 saves side by side on chud's laptop; they compare only with sets played the same way.
+
+## Added 2026-12-21 (the cplus3-save task): the unlock-rehearsal memory crash is the harness's action list, and its fix; committed before the code
+
+Claude's, reviewed by chud. Found on a copy of unl-001 (the original is untouched), with the current code.
+
+**What it is.** In run 1127 (Anaglyph, White, an unlock run), rehearsal copy 2967 weighs a skip of the ante 7 Big Blind (seed
+`unlock-rehearsal-RCRE2NZ2-b_anaglyph-1-40-future-0`). After the skip the hand limit goes from 9 to 30 and the boss (The Club) deals 30
+cards. In the `subsets` action set, `H.legal_actions` (harness/env.lua) offers a play and a discard for every set of 1 to 5 cards in hand
+with no limit: C(30, 1..5) = 174,436 of each, and the encoder asks the game's `get_poker_hand_info` for every play. The Lua heap goes from
+49 MB to LuaJIT 2.0's ceiling while one observation is built (traceback: encode.lua -> state_events.lua `get_poker_hand_info` ->
+misc_functions.lua `get_X_same`), the copy dies, and the rehearsal raises "a rehearsal died". The game's own code does nothing wrong;
+a player in that state picks 5 of 30 cards. +21 hand size is seven Juggle Tags' worth (+3 each); held Double Tags copy the next tag
+gained, and unlock runs skip often. The check logs the tags to confirm it.
+
+**How big hands have been.** Over the 77,571 runs on file (every save and experiment folder), the highest action index chosen is 43,409,
+which fits a 20-card hand (21,699 plays and as many discards, then the jokers' and consumables' moves); the highest card position
+played or discarded is 16.
+
+**The fix.** With more than 24 cards in hand, plays and discards are offered for the sets of 1 to 5 of the first 24 cards in the hand's
+own order (the order on screen); with 24 or fewer, exactly as before, so no recorded run changes. Every move offered is still a move the
+game allows, and a replay builds the same list. The limit is in `harness/env.lua`, beside the subsets it limits, and the observation says
+nothing new. Not changed: the `controls` action set (one toggle a card), consumable targets (at most 3 cards), Balatro's code.
+
+**Checks** (`tests/hand_limit_check.py`, launch check `hand-limit`): a game given 30 cards in hand builds its legal moves and observation
+with the Lua heap under a set bound and with exactly the plays and discards of the first 24 cards (before the fix, it fails); hands of
+5 to 24 cards give exactly C(n, 1..5) plays and discards as before; the unl-001 copy plays run 1127 past copy 2967.
+
+## Added 2026-12-21 (the cplus3-save task): the smoke run, jokerless-search's answer, the timing, N = 900 and the search on in Jokerless; committed before the run
+
+Claude's, reviewed by chud. Everything here was done before any run of the form; nothing below reads a cplus3 outcome.
+
+**The memory crash fix on unl-001.** A copy of unl-001 (the original untouched), played with the fix and the same flags, rebuilt its
+1,126 runs and played run 1127 to the end (Anaglyph, won at ante 11), with no rehearsal dying. That is the third check the fix's
+section named. Two details of that section, as built: the smallest hand the check tries is 8 cards (a new hand holds 8, not 5), and the
+heap bound is 400 MB with add7's Sim options, every play scored (279 MB at the peak with 30 cards in hand, against the 800 MB it reached
+before the fix when it died).
+
+**The smoke run** (base-012 copied, as the only save, into a scratch folder; seeds `cpp3smoke`; the form's command with 1 unlock run,
+2 challenge runs and 4, then 6, runs past C+; one worker):
+- One command played every phase in order: the unlock run (run 660, `phase: unlocks`, unlocked Wee Joker), two challenge runs
+  (`phase: challenges`, City won, Knife lost, both with add7: only Jokerless gets the Jokerless weights), then the sticker runs on Blue at
+  Gold with the last boss rehearsed. Every record holds `weights`, `search_used` and `phase`.
+- A stopped run goes on: Claude Code stopped the first try in its last sticker run; the same command again rebuilt the 662 runs, played
+  no phase twice and played the one sticker run left.
+- `--past-cplus` can be raised: the same command with 6 played two more sticker runs and stopped. In the form, the measure's
+  `--past-cplus` is part of the fingerprint, and a finished play step isn't run again; so raising it after the run ends is play_saves.py
+  by hand, then `experiment.py run` to measure again, with a new section saying so.
+- measure_saves.py: 665 runs, 0 mismatches, 0 unselectable, finished; every metric P1 to P7 read is in its output.
+No code was missing for step 2B: play_saves.py already passed every flag, and resuming and raising work as built.
+
+**jokerless-search's answer** (finished 19:00, read after it ended): v7xs-jokerless with the shop search won 1 of 1,000 Jokerless games,
+and the win replays; without search 0 of 1,000. The search gives no gain in the hardest blind beaten (paired 95% interval -0.11 to
+0.23). The design said the search goes on in Jokerless if its arm wins a game that replays, so the form now has
+`--challenge-search c_jokerless_1` (the same search, horizon "end", as jokerless-search). Said plainly: one win in 1,000 is all there is
+on file; its rate's 95% interval is about 0.00003 to 0.006.
+
+What that means for C+++, as Claude's estimate from the pick-rule simulation (challenge-baseline's rates, Jokerless at 0.001): a save
+spends a median of about 185 challenge runs on Jokerless (10th to 90th percentile about 40 to 280), and about 1 save in 5 wins it.
+A save that does goes past 15. C+++ also needs all 150 stickers, which P1 holds at 0.97 will not happen; this attempt is very unlikely
+to reach C+++. P5 (no save wins more than 15 challenges, 0.85) was registered before jokerless-search ended. Claude now gives it about
+0.25: at a rate of 0.001, no save of 12 wins Jokerless with chance 0.11; a lower true rate raises it. P5 is scored as registered.
+
+**The timing** (seeds `cpp3-timing`, 12 saves from saves/base side by side, the form's flags with 4 unlock, 20 challenge and 20 sticker
+runs; only seconds read, from the gaps between runs): rebuilding a save takes 19 to 30 minutes; an unlock run 293 s on average (median
+217, 90th percentile 608); a challenge run without search 3 s; a sticker run 66 s on average (median 3, 90th percentile 187, longest
+4,662). A Jokerless game with the search takes 353 s with 12 side by side (jokerless-search: 8.18 h for 1,000).
+
+**N = 900 runs past C+** (100 unlock, up to 400 challenge, then sticker runs). A simulation that draws each save's phases from those times
+and its challenges from the pick rule gives, for the slowest of 12 saves: median 45 h, 90th percentile 49 h, 97.5th percentile 51 h
+(a median save 34 h). Launched by 2026-12-22 14:45 it ends by 2026-12-24 18:00 at the 97.5th percentile. Most of a save's time is
+the Jokerless search (about 18 h at the median), then the unlock runs (about 8 h).
+
+**P8 (hours, Claude's).** The play step (experiment.py's own time for it, in its report) takes between 38 and 52 hours: 0.8. It is not in
+the form, since the measure reads hours of play (the seconds runs record), not the time a step takes.

@@ -1,0 +1,92 @@
+# A C+++ attempt from the 12 saves at Completionist+ (docs/hypotheses-v7.md, 2026-12-21, the cplus3-save task): every rehearsal fair,
+# unlock runs, challenge runs and the sticker runs in one command. Run: python3 tools/experiment.py run cplus3-save --work <work folder>
+
+question = "From the 12 saves at Completionist+ (saves/base), played on in one command with every rehearsal fair (unlock runs, challenge runs with the Jokerless weights, then the Gold sticker runs with the last boss and its sales rehearsed), does any save reach C+++, and how far does each get in Gold stickers and challenges?"
+why = """C+++ is a Gold sticker on all 150 jokers and all 20 challenges won on one save. This is the first attempt whose whole history uses only \
+what a player sees: the base saves used no rehearsal, and every rehearsal here deals the deck again (the peek fixed in 734b25b). If no save \
+reaches it, the record says what is missing: the jokers still locked or without a sticker, and the challenges not won. A save stuck at \
+15 challenges with Jokerless the only pick says Jokerless is the wall; jokers never unlocked say the unlock search doesn't reach them."""
+by = "The task is chud's (2026-12-21), reviewed by Claude. The design's details and P1 to P7 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "save-baseline: 36 saves reached Completionist+, 0 mismatches in 27,448 runs. base-001 to base-012 are 12 of them; their runs used no rehearsal.",
+  "cplusplus-baseline (same 12 saves, 500 runs past C+ on Blue at Gold, last boss rehearsed, before the peek was fixed): 66.2 new stickers a save, 96 held a save at the end; stickers held after every 100 runs 30, 50, 65, 77, 88, 96.",
+  "Gold stickers held on one save, at most: 102 of 150 (past-reh reh-004, -005 and -010, 500 runs past C+ with the peeking rehearsal). 147 jokers have had one somewhere, in saves or rehearsal games; Astronomer, Hit the Road and Stuntman nowhere.",
+  "rehearsal-fair: with the deck dealt again, the last-boss rehearsal still earns 1.47 times the new stickers of plain play (rehearsal-test, with the peek: 1.48).",
+  "unlock-search: 11 of 12 saves finished, with rehearsals that could see the deck's real order; not scored, and not used here. Its unl-001 stops at run 1127 every time, LuaJIT's memory ceiling in an unlock rehearsal's copy.",
+  "challenge-baseline (add7, 50 seeds a challenge, outside a save): 19 of 20 challenges won at least once, 33.7% of games; Jokerless 0 of 50; Fragile, Golden Needle and Luxury Tax 1 of 50 each, Cruelty 3.",
+  "jokerless-test: v7xs-jokerless best.pt wins 0 of 1,000 Jokerless games (8.12 blinds a game); jokerless-search's arm without search 0 of 1,000. Its search arm was unfinished when this was registered.",
+  "The pick rule (saves.next_challenge: the first by id that the game offers and hasn't recorded as won) and the game's menu (the first min(20, won + 5) challenges in G.CHALLENGES order, Jokerless last) were read before registering. With challenge-baseline's rates in a simulation (Claude's, exploratory): every save has 15 won when Jokerless is first offered, and Jokerless is then the pick for every challenge run left; that point comes after 207 challenge runs on average (median 191, 90th percentile 327).",
+  "challenge-loop: base-012 played 10 challenge runs past C+ and replayed with 0 mismatches; 2 won.",
+  "jokerless-search (finished after registering, before this form's N was set): its search arm won 1 of 1,000 Jokerless games and the win replays; 340 s a game (8.18 h for 1,000 with 12 side by side); no gain in the hardest blind beaten (95% interval -0.11 to 0.23). So the search is on in Jokerless here, as the design said (docs/hypotheses-v7.md, 2026-12-21, N and the search set).",
+  "Timing (cpp3-timing, 12 saves side by side, 4 unlock, 20 challenge and 20 sticker runs each, seconds only read): rebuild 19 to 30 min; unlock run 293 s mean; challenge run 3 s; sticker run 66 s mean (median 3, most 4,662). N = 900 from it.",
+]
+limits = [
+  "One policy (add7) for every run but Jokerless (v7xs-jokerless best.pt); no training. 12 saves, all from save-baseline.",
+  "The pick rule isn't changed: a challenge that is never won holds back every challenge after it by id once the game offers it.",
+  "Runs past C+ are fixed before the start, from a timing, so the run ends by 2026-12-24 18:00; whether more runs would add stickers is read from the curve, not tested.",
+  "Hours are play with 12 saves side by side on chud's laptop; they compare only with sets played the same way.",
+]
+checks = ["repo", "experiment", "save-loop", "reopen", "rehearse", "deal-order", "unlock-search", "challenge-loop", "challenge-weights",
+          "shop-search", "hand-limit"]
+
+[[step]]
+name = "play"
+what = """Copy base-001 to base-012 up to their Completionist+ run into saves/cplus3 (cpp3-001 to cpp3-012), seeds from the new name \
+cpp3. Play each on N runs past C+, in this order: up to 100 unlock runs (White, the 15 decks in turn, losses allowed, choices rehearsed for \
+unlocks); then up to 400 challenge runs, each the rule's pick, Jokerless with v7xs-jokerless best.pt and every other with add7; then the \
+sticker runs on Blue Deck at Gold, the last boss rehearsed and sales in it rehearsed. The feat check is on in every run. Every rehearsal \
+deals the deck again. N, and whether the shop search is on in Jokerless (only if jokerless-search's search arm wins a game), are set from \
+the timing and jokerless-search's report and written into this form before it runs."""
+cmd = ["{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{work}/saves/cplus3",
+       "--name", "cpp3", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
+       "--past-cplus", "900", "--seed-name", "cpp3", "--rehearse", "--feats", "--unlock-runs", "100", "--boss-sells",
+       "--challenge-runs", "400", "--challenge-weights", "c_jokerless_1={work}/runs/v7xs-jokerless/best.pt",
+       "--challenge-search", "c_jokerless_1"]
+
+[measure]
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{work}/saves/cplus3", "--name", "cpp3", "--saves", "12",
+       "--workers", "12", "--past-cplus", "900"]
+
+[[prediction]]
+id = "P1"
+says = "No save reaches 150 of 150 Gold stickers"
+when = [["past_cplus.stickers_at_end.most", "<", 150]]
+confidence = 0.97
+
+[[prediction]]
+id = "P2"
+says = "The most Gold stickers on one save is more than the 102 any save has held"
+when = [["past_cplus.stickers_at_end.most", ">", 102]]
+confidence = 0.8
+
+[[prediction]]
+id = "P3"
+says = "The most Gold stickers on one save is at most 140"
+when = [["past_cplus.stickers_at_end.most", "<=", 140]]
+confidence = 0.85
+
+[[prediction]]
+id = "P4"
+says = "No save wins all 20 challenges"
+when = [["challenges.saves_all_won", "==", 0]]
+confidence = 0.93
+
+[[prediction]]
+id = "P5"
+says = "No save wins more than 15 challenges (Jokerless is never won, so it holds back the four after it by id)"
+when = [["challenges.won_per_save.most", "<=", 15]]
+confidence = 0.85
+
+[[prediction]]
+id = "P6"
+says = "Every save wins at least 13 challenges"
+when = [["challenges.won_per_save.least", ">=", 13]]
+confidence = 0.7
+
+[[prediction]]
+id = "P7"
+says = "All 12 saves replay on new profiles, every run the same and selectable"
+when = [["mismatches", "==", 0], ["unselectable", "==", 0]]
+confidence = 0.9
