@@ -1,0 +1,77 @@
+# Model v7, the finisher (docs/hypotheses-cplusplus.md, 2026-12-23, the cplus3-list task's second PR; run page docs/runs/v7xs-finisher.md):
+# PPO from v7xs-jokerless's best.pt (fresh optimizer, round 0), paid for boxes ticked on the C+++ list (train/savelist.py). Blue Deck at
+# Gold and, in 7% of games, Jokerless, each game with an open list drawn from its seed. From configs/v7xs-jokerless.toml, changed only as
+# registered. No best.pt: a 120-game eval ticks a handful of boxes, so its pick would be luck.
+#
+#   bash train/launch.sh v7xs-finisher --work ~/balatro-work --smoke
+#   bash train/launch.sh v7xs-finisher --work ~/balatro-work [--workers 10]      200 rounds, then experiments/finisher-test.toml
+#   python3 tools/still_learning.py ~/balatro-work/runs/v7xs-finisher            did it still improve from round 100 to 200? Only then:
+#   bash train/launch.sh v7xs-finisher --work ~/balatro-work --rounds 400        goes on from latest.pt
+
+[run]
+start = "warm:{work}/runs/v7xs-jokerless/best.pt"
+hours = 10        # only a ceiling: the rounds end it (about 3.3 h on 12 workers, 4 h on 10)
+workers = 12
+checks = ["repo", "fixture-replay", "ordered", "v4-phase", "v5-play", "enc4-blinds", "save-moves", "sil-phase", "savelist", "save-reward"]
+mirror_dir = "/mnt/f/balatro data/{run}"
+spill_dir = "/mnt/f/balatro data"
+publish_on_stop = false
+
+# train.py's settings (train/options.py); anything not listed keeps its default there.
+[train]
+# the model: v7xs's (two networks, encoding 4, ordered actions with the joker-drag cap, offer and play values), plus the list input
+phase_split = true
+d = 96
+layers = 2
+heads = 4
+enc = 4
+actions = "ordered-capped"
+offer_values = true
+play_values = true
+growth = "az-gold-a"
+sticker_input = true
+lists = "practice"
+# what it wants: boxes ticked, 1 each. A blind pays 1/24 of what a win is worth: 1/24 in Jokerless, win_boxes/24 at Gold (boxes a Gold win of
+# the starting network ticks on these lists, measured on 39 wins). Both shapings are multiplied by the same
+reward = "save"
+win_boxes = 0.5174
+shaping = 1.0
+build_shaping = 1
+gamma_blind = 0.95
+lam_blind = 0.95
+lam_hand = 0.8
+shop_ent = "0.001"
+# training: v6g's PPO settings; the critics alone, their values starting at the mean blind pay (0.072/24 + 0.928 x 0.5174/24), until they explain
+# the new returns; v7xs-jokerless's 96 games a round on any number of workers; no overlap; self-imitation on the 64 best games
+seed = 3
+lr = 5e-5
+critic_scale = 0.023
+critic_fit = 1
+round_games = 96
+iterations = 200
+overlap = 0
+sil_buffer = 64
+# the games
+back = "b_blue"
+backs = []
+stake = 8
+challenges = ["c_jokerless_1"]
+challenge_share = 0.072        # Jokerless's share of the two steps' hours: 1.30 of 1.30 + 16.8
+# evals and stops: no best.pt, no stall stop; every eval keeps a checkpoint
+best_by = "none"
+eval_games = 120
+eval_every = 20
+stall_evals = 1000000
+max_wins = 100000000
+
+# --smoke: runs/v7xs-finisher-smoke, 3 rounds (2 critic rounds, then one policy update with the self-imitation buffer, gate off), a
+# 12-game eval, then stop
+[smoke]
+iterations = 3
+critic_rounds = 2
+critic_fit = 0
+eval_games = 12
+eval_every = 2
+games_per_worker = 2
+round_games = 0
+hours = 1

@@ -66,7 +66,7 @@ def main():
 
     ck = torch.load(weights, map_location="cpu", weights_only=False)
     cfg = dict(ck["provenance"]["config"])
-    cfg.update(src=src, unlock_profile=None, sticker_profile=None)
+    cfg.update(src=src, unlock_profile=None, lists=None, win_boxes=None)
     args = Namespace(**cfg)
     sim = Sim(src, args.mods, mode=args.actions, enc=args.enc, save_mode=True, **sim_kwargs(args))
     sim.env.lua.execute(diff_check.DUMP, sim.H)

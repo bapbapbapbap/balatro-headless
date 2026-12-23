@@ -25,9 +25,9 @@ class SeedArms:
         with seeds waiting. Within an arm, seeds with the fewest attempts go first.
         Returns (seeds per worker, None = a fresh one; {retried seed: its arm})."""
         args, pools = self.args, self.pools
-        n = args.workers * args.games_per_worker
+        n = getattr(args, "round_games", 0) or args.workers * args.games_per_worker
         if not args.retry:
-            return [[None] * args.games_per_worker for _ in range(args.workers)], {}
+            return [[None] * len(range(w, n, args.workers)) for w in range(args.workers)], {}
         floor = int(math.ceil(n * args.fresh_min))
         left = {a: len(pools[a]) for a in ARMS[1:]}
         alloc = {a: 0 for a in ARMS}

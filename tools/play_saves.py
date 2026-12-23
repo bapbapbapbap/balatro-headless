@@ -13,7 +13,7 @@ runs or to C+++; the seeds come from --seed-name, so two sets can share them. Ev
 (--finish-weights, --rehearse, --feats, --challenge-weights ...).
 
 usage: python3 tools/play_saves.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt --dir saves/base \\
-                                   --name base --saves 36 --workers 12 [-- --finish-weights runs/v7xs-finisher/games_100000.pt]
+                                   --name base --saves 36 --workers 12 [-- --finish-weights runs/v7xs-finisher/final.pt]
 """
 import argparse
 import os

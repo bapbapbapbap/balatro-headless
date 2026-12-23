@@ -19,6 +19,7 @@ itself stays where it is (`docs/hypotheses-v6.md`, `wins/`), unedited. Every ear
 | [v7xs-fresh](v7xs-fresh.md) | 2026-12-15 | the stale-data test: v7xs-unlock from round 20 with `--overlap 0` | stopped (2 h); updates ran whole, wins still fell |
 | [v7xs-noent](v7xs-noent.md) | 2026-12-15 → | v7xs-fresh with no entropy bonus | registered |
 | [v7xs-winonly](v7xs-winonly.md) | 2026-12-15 → | v7xs-fresh paid for winning only | registered |
+| [v7xs-finisher](v7xs-finisher.md) | not launched | PPO from v7xs-jokerless on Blue Gold and 7% Jokerless, paid for boxes ticked on the C+++ list | registered |
 | [v7xs-jokerless](v7xs-jokerless.md) | 2026-12-20 → 12-21 | PPO from add7 on the Jokerless challenge alone, paid for blinds beaten (build shaping on, self-imitation) | finished: 8.12 blinds a game against add7's 4.27, 0 wins in 1,000 |
 
 All: unmodded 1.0.1o. v6: Red Deck for training, except v6gd (all 15); v7: AnteZero's Gold games on Blue, Green, Yellow. Run folders on chud's machine: `balatro-work/runs/<run>/`.

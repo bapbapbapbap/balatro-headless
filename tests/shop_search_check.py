@@ -52,7 +52,7 @@ def main():
     cfg = dict(ck["provenance"]["config"])
     cfg.update(src=src, verify_wins=False, save_games="none", eval_temp=0.0, survive=0, shun_stickers=0, no_skip=0, back="b_challenge",
                stake=1, backs=[], stakes=[], challenges=[CH], challenge_share=1.0, stuck_ends=True, unlock_profile=None,
-               sticker_profile=None)
+               lists=None, win_boxes=None)
     args = Namespace(**cfg)
     sim = Sim(src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
     sim.env.lua.execute(diff_check.DUMP, sim.H)

@@ -22,6 +22,8 @@ def build_parser():
     ap.add_argument("--stake", type=int, default=1)
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--games-per-worker", type=int, default=8)
+    ap.add_argument("--round-games", type=int, default=0,
+                    help="games a round, however many workers play them; 0 = workers x --games-per-worker")
     ap.add_argument("--iterations", type=int, default=10**9)
     ap.add_argument("--hours", type=float, default=8.0, help="stop after this much wall time")
     ap.add_argument("--max-games", type=int, default=0, help="stop after this many training games in total (0 = no limit)")
@@ -90,8 +92,9 @@ def build_parser():
     ap.add_argument("--stop-ante", type=int, default=0,
                     help="early-game model: a game ends once this ante is reached (the boss before it beaten), "
                          "counted as 'reached', not as a win; 0 = off")
-    ap.add_argument("--best-by", choices=["blinds", "reached", "wins"], default="blinds",
-                    help="what picks best.pt from the evals: blinds per game, or share of games reaching --stop-ante")
+    ap.add_argument("--best-by", choices=["blinds", "reached", "wins", "none"], default="blinds",
+                    help="what picks best.pt from the evals: blinds per game, or share of games reaching --stop-ante; none = no best.pt "
+                         "(--save-at-games checkpoints are compared afterwards instead)")
     ap.add_argument("--moe", action="store_true",
                     help="joint training of the early-game model and the 8 hand experts (model.MoE; see play_games)")
     ap.add_argument("--moe-init", help="MoE: plain Net file the trunk and every head start from (e.g. weights/balatro-bot-0.2.pt)")
@@ -144,13 +147,13 @@ def build_parser():
     ap.add_argument("--unlock-bonus", type=float, default=0.0, help="reward per joker of the profile's locked set unlocked")
     ap.add_argument("--unlock-shaping", type=float, default=0.0, help="weight of the unlock potential's shaping")
     ap.add_argument("--sticker-input", action="store_true",
-                    help="phase 2: one more number per token, 1 on a visible joker with no Gold sticker yet "
-                         "(docs/hypotheses-v7.md 2026-12-15, after chud's 21:17 message)")
-    ap.add_argument("--sticker-profile", default=None,
-                    help="phase 2 practice: a save's profile JSON; each game draws its sticker record from its seed, from "
-                         "that save's count up. Unset = the game's own record (a save)")
-    ap.add_argument("--sticker-bonus", type=float, default=0.0,
-                    help="phase 2: reward per joker that gets its first Gold sticker at a Gold win; needs --sticker-input")
+                    help="one more number per token, 1 on a visible card that would tick an open box of the C+++ list in this game "
+                         "(train/savelist.py; docs/hypotheses-cplusplus.md 2026-12-23)")
+    ap.add_argument("--lists", choices=["practice", "real"], default=None,
+                    help="each game draws its open C+++ list from its seed (train/savelist.py draw): practice = 1 to 111 jokers open at "
+                         "random, real = a moment of the 12 finishing copies' sticker play. Unset = the game's own record (a save)")
+    ap.add_argument("--win-boxes", type=float, default=None,
+                    help="--reward save: boxes a Gold win ticks on these lists; a blind pays 1/24 of it (1/24 in a challenge)")
     ap.add_argument("--growth", default=None,
                     help="phi_build's per-round growth table for scaling jokers, a name in harness/growth/ (e.g. "
                          "az-gold-a, docs/hypotheses-v6.md 2026-12-01 18:38); default: build_phi.lua's GROWTH")
@@ -162,6 +165,12 @@ def build_parser():
     ap.add_argument("--critic-rounds", type=int, default=0,
                     help="v6g: for rounds 0 to N-1 train only the value heads (policy heads and shared trunks frozen, "
                          "so the policy is unchanged), then normal PPO (docs/hypotheses-v6.md, 2026-11-22 19:36 section)")
+    ap.add_argument("--critic-scale", type=float, default=1.0,
+                    help="with --warm-start: the value heads' last layer times this, for a reward on another scale (the policy is unchanged)")
+    ap.add_argument("--critic-fit", type=int, default=0,
+                    help="after --critic-rounds, go on training only the value heads until they explain the returns (explained variance "
+                         "above 0, each network, on games not yet trained on) this many rounds in a row; 0 = off. For a warm start whose "
+                         "critic learned another reward (docs/hypotheses-cplusplus.md 2026-12-23)")
     ap.add_argument("--agreement-from",
                     help="v6g: teacher data (as --imitate) to score the fixed agreement set on at every eval, "
                          "without running imitation")
