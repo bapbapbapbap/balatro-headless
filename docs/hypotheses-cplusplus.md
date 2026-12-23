@@ -584,3 +584,24 @@ chud's task file had P1 at 75% and P2 at 50%, over all real lists. Claude change
 - Games on drawn lists, not whole saves. A run that never reaches the last shop is the same in both arms.
 - P2 and P3 are decided on the measured value, with no interval.
 - Seconds are wall-clock on a laptop that may be running the untouched replay; back to back, both arms carry the same load.
+
+## Added 2026-12-23, before last-shop is run: the odds from the game's source, the measured time, and how the predictions are decided
+
+Claude's, reviewed by chud. The design, the predictions and their odds stand as registered above; the form was committed before the timing.
+
+**DNA in one look at the shop** (`tools/shop_odds.py`): **0.357%,** as expected (0.36%). From the game's code: 2 cards a look, 20 of 28 a joker, 5% of those Rare, 20 Rare jokers in the pool. The game's own reroll pressed 100,000 times showed it in 383 looks:
+0.383% (95% 0.345 to 0.421), which agrees. Blue Deck at Gold, first shop, nothing held.
+
+**Time** (300 pairs on other seeds, seed name last-shop-timing, 10 workers beside the untouched replay): **4.44 s a game with `Stake` alone, 5.00 s with the rule.** So 10,000 pairs take about 2.6 h, and a few minutes of checks. The extra time is in few games: one took
+97 s, two others 33 and 40 s.
+
+**Already seen in those 300 pairs, so not predictions.** 45 reached the last shop, with 176 rerolls by the rule. A needed joker came up in 3; one swap was made, and it won its sticker (The Family). Boxes: 1 with the rule, 0 without. Gold wins: 29 with the rule, 32 without (4 lost, 1
+gained; -1.0 points, 95% -2.5 to 0.5). That is far too few to say, but P3 is decided at -1 point, so it looks closer than its 75%. Nothing is changed for it. The two arms played every game that didn't reach the last shop move for move alike.
+
+**Decided by** (`experiments/last-shop.toml`): P1 `all.per_hour_diff > 0` and `all.boxes_low95 > 0`; P2 `all.per_hour_ratio >= 2`; P3 `all.won_points_diff > -1`. The rule's numbers for 1 to 3 and 4 to 10 open are under `open_1_3` and `open_4_10`.
+
+**Built as registered, with three details:**
+- With no free slot and nothing to sell that makes room, it doesn't reroll: nothing could be bought.
+- The rerolls of case 2 don't count toward the 8 rehearsed ones of case 3.
+- 10 workers, not 12, because the untouched replay may still be running.
+The checks (`tests/last_shop_check.py`) failed in 22 places with the rule switched off and pass with it. The destroyed joker they play is Mr. Bones, gone at a win; no Ceremonial Dagger case was among the saved runs looked at.
