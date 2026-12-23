@@ -393,3 +393,27 @@ for both networks, 3 rounds in a row, on games not trained on yet, after 10 crit
 
 **Already seen.** 320 games of v7xs-jokerless's best.pt under this config (6 boxes ticked, 2 of them stickers), the critics alone trained on them, 80 games a round. Unscaled, explained variance was -1,944 (table) and -521 (shop) before the first
 update and -31 and -6 after nine. Scaled, it was 0.22 and 0.10 before any update; after that the table's stayed above 0 and the shop's went from -0.25 to 0.14. The four rounds were reused, so only the first four readings are on new games.
+
+## Added 2026-12-23, after chud's 13:43 message ("gotta be nonarbitrary numbers"): the turns of the order from the record, registered before its code is committed
+
+This replaces the turns of the table above (10 min, 2 h, 1 h, 5 min, 40 min). The rest of that section stands. chud also asked for two PRs: the list and the order first, the reward and the training second, so the
+sections above on the reward, practice lists, run and test (and the critics' scale) are registered again, corrected, with the second one.
+
+A turn is the step's own mean time, so an impossible box can't hide the rest. The order and the turns don't change the total for steps that all have to finish.
+
+| Step | Turn | From |
+|---|---|---|
+| 1. climb | none | 0.52 h on the 12 cplus3 saves (0.43 to 0.61) |
+| 2. locks | each lock's mean, in minutes: Stuntman 10.67, Antimatter 2.45, Illusion 0.73, Onyx Agate 0.35, Rough Gem 0.33, Astronomer 0.15, Liquidation 0.13, Bloodstone 0.09, Arrowhead 0.06, Seeing Double 0.03 | the 12 copies |
+| | Golden Ticket and Satellite 0.88, The Duo 0.15, Hit the Road 0.007, Brainstorm 0.003, Throwback 0.002; any other 1 | goal-programs' "Already seen": one copy each, and a minute or so at most |
+| 3. gold | the longest any of the 12 saves took: 0.53 h | mean 0.31 h |
+| 4. challenges | the longest any of the 12 saves took to win the first 19: 0.45 h | mean 0.26 h |
+| 5. jokerless | 1.30 h | 6.48 h for 5 wins on the 12 saves |
+| 6. collection | 6.75 min | the 12 copies |
+| 7. stickers | 16.8 h | below |
+
+- Steps 3 and 4 are "none" in chud's task. With none, one impossible deck or challenge would hide every later step, which the task's own check forbids. The longest time on record almost never cuts an ordinary save short, and still frees the rest (Claude's).
+- A turn ends after the run that uses it up, so even the shortest gets one whole run a round.
+- Stickers: from cpp3-006's 39, each joker's rate is its stickers earned per hour it was open, over the 12 copies, taken as constant. 20,000 simulated saves: mean 16.8 h, median 14.8. DNA is the slowest (8 earned, 9.8 h each).
+- A lock still shut after its turn waits for a sticker turn. For Stuntman (37% of saves, if its time is exponential) that adds 0.1 h a save on average, in the same simulation.
+- A save that is meant to finish is never reset.
