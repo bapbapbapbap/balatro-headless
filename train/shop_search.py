@@ -12,21 +12,15 @@ mean gain over the policy's move is above 0 and more than one standard error of 
                                        # plus phi_build / 10
     a = s.choose(sim, policy, o, a)    # policy: rollout.Policy (policy(o), policy.probs(o))
 
-Scored by unlocks (docs/hypotheses-v7.md, 2026-12-22, the cplus3-finish task; tools/play_save.py --unlock-shop):
-ShopSearch(horizon="boss", value="unlocks", states=("SHOP",)) keeps the choices, futures and rule, and takes the unlock search's worth
-instead: jokers unlocked in the copy, plus H.unlock_worth where the copy stopped (a run that was lost keeps only its discoveries; at
-the win Endless Mode is still open, so it counts as going on). In an open pack the unlock search decides alone, so this one leaves packs.
-
 The real game is only read here; everything tried happens in a copy that is thrown away.
 """
 import math
 
-from unlock_search import PACK_STATES, load_lua, locked
+from unlock_search import PACK_STATES
 
 STATES = ("SHOP",) + PACK_STATES
 CHOICES, FLOOR, FUTURES, CAP, WIN = 3, 0.03, 8, 1500, 30.0
 HORIZONS = ("end", "boss")
-VALUES = {"hardest": "shop_search", "unlocks": "shop_unlocks"}      # what a future is worth, and the search's name in a run's record
 
 
 def hardest_after(ante, blind):
@@ -35,11 +29,11 @@ def hardest_after(ante, blind):
 
 
 class ShopSearch:
-    def __init__(self, choices=CHOICES, floor=FLOOR, futures=FUTURES, horizon="end", cap=CAP, tag="shop-search", value="hardest",
-                 states=STATES):
-        if horizon not in HORIZONS or value not in VALUES:
-            raise ValueError(f"horizon: one of {HORIZONS}; value: one of {tuple(VALUES)}")
-        self.value, self.states, self.name = value, states, VALUES[value]
+    name = "shop_search"
+
+    def __init__(self, choices=CHOICES, floor=FLOOR, futures=FUTURES, horizon="end", cap=CAP, tag="shop-search"):
+        if horizon not in HORIZONS:
+            raise ValueError(f"horizon: one of {HORIZONS}")
         self.choices, self.floor, self.futures, self.horizon, self.cap, self.tag = choices, floor, futures, horizon, cap, tag
         self.start(None)
 
@@ -51,20 +45,17 @@ class ShopSearch:
         if sim.H.redeal is None:
             from rehearse import LUA
             sim.env.lua.execute(LUA, sim.H)
-        if self.value == "unlocks":
-            load_lua(sim)
 
     # ---------------- one choice, played out in a copy ----------------
 
     def worth(self, sim, policy, text, seed):
         """What playing `text` now, then the policy, is worth in one future. None: the move isn't offered."""
         from rehearse import Rehearser, in_a_copy
-        horizon, cap, unlocks = self.horizon, self.cap, self.value == "unlocks"
+        horizon, cap = self.horizon, self.cap
 
         def play():
             sim.H.redeal(seed)
             sim.build_phi = False           # phi_build is read once at the end, if at all
-            before = locked(sim) if unlocks else None
             o = sim.observe()
             i = Rehearser.find(sim, o, text)
             if i is None:
@@ -74,16 +65,12 @@ class ShopSearch:
             while True:
                 _, p, done = sim.step(i)
                 n += 1
-                # in Endless Mode game_won stays true from the win on: there only the run's end (done) stops an unlock copy
-                if done or (sim.H.game_won and not unlocks) or n >= cap or (horizon == "boss" and p["hardest"] >= stop):
+                if done or sim.H.game_won or n >= cap or (horizon == "boss" and p["hardest"] >= stop):
                     break
                 o = sim.observe()
                 if not len(o["act"]):
                     break
                 i = policy(o)
-            if unlocks:
-                going = not done or bool(sim.H.game_won and not sim.H.endless_entered)
-                return len(before - locked(sim)) + float(sim.H.unlock_worth(going))
             if sim.H.game_won:
                 return WIN
             v = float(p["hardest"])
@@ -99,7 +86,7 @@ class ShopSearch:
     def choose(self, sim, policy, o, a):
         """The move for this decision: the policy's own, except where the search found a better one."""
         state = sim.H.state_name()
-        if state not in self.states:
+        if state not in STATES:
             return a
         self.seen += 1
         p = policy.probs(o)
@@ -107,8 +94,6 @@ class ShopSearch:
         if not others:
             return a
         self._lua(sim)
-        if self.value == "unlocks" and not locked(sim):
-            return a
         self.n += 1
         texts = [str(sim.H.action_desc(i + 1)) for i in [a] + others]
         seeds = [f"{self.tag}-{self.run}-{self.n}-{k}" for k in range(self.futures)]

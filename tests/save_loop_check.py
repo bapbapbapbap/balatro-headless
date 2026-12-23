@@ -1,10 +1,10 @@
 """Save after save (tools/play_saves.py) and its measure (tools/measure_saves.py), on short saves:
-1. a save counts as finished only with a Gold win on every deck;
+1. a save counts as finished only with every box ticked, or with --to-cplus a Gold win on every deck;
 2. a loop stopped in the middle and started again ends with the same saves, move for move, as one never stopped, and doesn't
    touch a finished save;
 3. no two saves share a seed;
 4. a save whose process keeps failing is reported, the loop ends with an error, and the others are still played;
-5. the measure counts the runs right, and isn't finished while a save is missing or short of Completionist+.
+5. the measure counts the runs and the challenges right, and isn't finished while a save is missing or short of Completionist+.
 
   python3 tests/save_loop_check.py <game source> <weights>
 """
@@ -18,7 +18,7 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
-from measure_saves import combine, combine_past, past_cplus  # noqa: E402
+from measure_saves import combine, combine_challenges, combine_past, past_cplus  # noqa: E402
 from play_saves import DECKS, copy_start, finished, paths  # noqa: E402
 
 
@@ -45,11 +45,17 @@ def main():
             p = os.path.join(d, "rule.jsonl")
             with open(p, "w") as f:
                 f.writelines(json.dumps({"back": b, "stake": s, "progress": {"won": w}}) + "\n" for b, s, w in wins)
-            return finished(p)
+            return finished(p, to_cplus=True)
         gold = [(f"b_{i}", 8, True) for i in range(DECKS)]
         check("finished = a Gold win on every deck, and nothing less",
               rule(gold) and not rule(gold[1:]) and not rule(gold[1:] + [("b_0", 8, False)]) and not rule(gold[1:] + [("b_0", 7, True)])
-              and not finished(os.path.join(d, "none.jsonl")))
+              and not finished(os.path.join(d, "none.jsonl"), to_cplus=True))
+
+        def ends(n):
+            with open(os.path.join(d, "open.jsonl"), "w") as f:
+                f.write(json.dumps({"back": "b_blue", "stake": 8, "progress": {"won": True}, "open": n}) + "\n")
+            return finished(os.path.join(d, "open.jsonl"))
+        check("finished without --to-cplus = no box left open", ends(0) and not ends(1))
 
         def line(b, won, held=()):
             return json.dumps({"back": b, "stake": 8, "progress": {"won": won}, "jokers_held": list(held), "seconds": 36}) + "\n"
@@ -58,7 +64,7 @@ def main():
         with open(src_save, "w") as f:
             f.writelines(start + [line("b_0", True, ["j_z"])])
         copy_start(src_save, on)
-        first = open(on).read() == "".join(start) and finished(on) and not finished(on, past=3)
+        first = open(on).read() == "".join(start) and finished(on, to_cplus=True) and not finished(on, past=3)
         with open(on, "a") as f:
             f.writelines([line("b_0", False, ["j_q"]), line("b_0", True, ["j_b", "j_c"]), line("b_0", True, ["j_c", "j_d"])])
         copy_start(src_save, on)
@@ -117,6 +123,18 @@ def main():
           and s["share_purple_up"] == 0.975 and s["by_stake"]["8"] == {"runs_per_save": 780.0, "won": round(45 / 2340, 4)}, str(s))
     check("a missing save, or one without Completionist+, isn't finished",
           not combine([save(600), save(800)], 3)["finished"] and not combine([save(600), save(800, False)], 2)["finished"])
+
+    def chline(ch, won):
+        return {"challenge": ch, "back": "b_challenge", "stake": 1, "progress": {"won": won}, "seconds": 36}
+    m = lambda done: {"challenges_done": done, "challenge_ids": ["c_a", "c_b", "c_c"]}
+    c = combine_challenges([[chline(None, True), chline("c_a", False), chline("c_a", True), chline("c_b", False)],
+                            [chline("c_a", True), chline("c_b", True), chline("c_c", True)]], [m(["c_a"]), m(["c_a", "c_b", "c_c"])])
+    check("the measure: wins per save by the record, runs per win, the challenges no save won",
+          c["runs"] == 6 and c["won"] == 4 and c["runs_per_win"] == 1.5 and c["won_per_save"]["mean"] == 2 and c["saves_all_won"] == 1
+          and c["by_challenge"]["c_b"] == {"runs": 2, "won": 1, "saves_won": 1} and c["won_by_no_save"] == [] and c["record_agrees"], str(c))
+    c = combine_challenges([[chline("c_a", False)]], [m(["c_b"])])
+    check("a record that doesn't match the run list is caught; no win is no runs-per-win",
+          not c["record_agrees"] and c["runs_per_win"] is None and c["won_by_no_save"] == ["c_a", "c_c"], str(c))
 
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}")
     raise SystemExit(1 if fails else 0)

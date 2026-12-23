@@ -63,8 +63,6 @@ CHECKS = {
                  ["tests/dead_end_check.py", "{src}"], "", "ALL PASS"),
     "main-menu": ("career unlocks are checked only at the main menu, as in the game",
                   ["tools/check_main_menu.py", "--src", "{src}"], "", "PASS"),
-    "unlock-plan": ("a save played for unlocks: the deck follows the locks, a real run plays, unlocks and replays",
-                    ["tests/unlock_plan_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "save-loop": ("save after save: a stopped loop ends with the same saves, finished ones are left alone, the measure counts right",
                   ["tests/save_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "reopen": ("closing and opening the game again puts back what its unlock check dropped; such a save replays (base-007's Ghost)",
@@ -73,7 +71,7 @@ CHECKS = {
                  ["tests/rehearse_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "experiment": ("experiments: predictions fixed at the start, steps resume, every outcome scored by its own bound",
                    ["tests/experiment_check.py"], "", "ALL PASS"),
-    "unlock-search": ("the unlock search: the real game untouched, built hands found and unlocked, choices rehearsed, runs replay",
+    "unlock-search": ("the unlock search: the real game untouched, built hands found and unlocked, last-boss sales rehearsed, runs replay",
                       ["tests/unlock_search_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "deal-order": ("practice games on a save's profile deal the same game in any order; a planted discovery is put back",
                    ["tests/deal_order_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/cplus2u_profile.json"],
@@ -85,16 +83,17 @@ CHECKS = {
                        "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",
                     ["tests/enc4_blind_check.py", "{src}", "--routes", "6"], "", "ALL PASS"),
-    "challenge-loop": ("challenge runs past C+: base-012 plays 10, each the rule's pick with its challenge set; all replay and are selectable",
-                       ["tests/challenge_loop_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/saves/base/base-012.jsonl"],
-                       "", "ALL PASS"),
     "shop-search": ("the shop search: the real game untouched, no peeking at hidden streams or the deck, only in the shop and packs, runs replay",
                     ["tests/shop_search_check.py", "{src}", "{work}/runs/v7xs-jokerless/best.pt"], "", "ALL PASS"),
-    "challenge-weights": ("weights by challenge: base-012 plays the rule's next challenge with other weights and the next with --weights; the save replays",
-                          ["tests/challenge_weights_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/runs/v7xs-jokerless/best.pt",
-                           "{work}/saves/base/base-012.jsonl"], "", "ALL PASS"),
-    "save-wiring": ("save-and-continue while a joker needs it, unlock runs counted by phase, the shop search by unlocks, temperature by challenge, the pick rule",
-                    ["tests/save_wiring_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
+    "challenge-weights": ("weights by step and by challenge: a challenge with its own weights, the next with --weights, the last step with --finish-weights",
+                          ["tests/challenge_weights_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/runs/v7xs-jokerless/best.pt"],
+                          "", "ALL PASS"),
+    "save-wiring": ("temperature by challenge, the pick rule, weights with and without the list input side by side",
+                    ["tests/save_wiring_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "{work}/runs/v7xs-jokerless/best.pt"], "", "ALL PASS"),
+    "savelist": ("C+++ as one list: 525 boxes that agree with the game's own bar; the order names the right step and an impossible box hides none",
+                 ["tests/savelist_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "--profiles", "{work}/saves/cplus2u_profile.json", "{work}/cplus3-machine/cpp3-006.json", "{work}/cplus3-machine/finish/c07.json",
+                  "{work}/cplus3-machine/finish/c08.json", "{work}/cplus3-machine/finish/c10.json", "--save",
+                  "{work}/saves/cplus3/cpp3-006.jsonl"], "", "ALL PASS"),
     "hand-limit": ("a hand of more than 24 cards: its moves are built within memory, from the first 24 and any forced card; up to 24, as before",
                    ["tests/hand_limit_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "goals": ("the C+++ goal programs: one for every goal, moves right on built states, nothing hidden read, an unlock replays",
@@ -103,6 +102,8 @@ CHECKS = {
                   ["tests/sil_phase_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt",
                    "{work}/experiments/challenge-baseline/games.jsonl"], "", "ALL PASS"),
 }
+# checks that went with what they tested, still named by finished experiments' forms, which run at their own commits only
+RETIRED = {"unlock-plan", "challenge-loop"}         # 2026-12-23: the unlock plan and the counts of runs per phase (train/savelist.py ORDER)
 # set by the launcher, never by a config
 OWNED = {"src", "run", "out", "hours", "workers", "resume", "init_weights", "warm_start", "mirror_dir", "spill_dir"}
 # settings that only say where files go or how fast a machine is; ignored when comparing with a provenance

@@ -1,6 +1,6 @@
-"""Plays save after save: each from a new profile to Completionist+ (tools/play_save.py), and when one is done the next
-new one starts, with several going side by side. Run it again after any stop and it goes on: finished saves are left
-alone, an unfinished one is rebuilt from its file and continues.
+"""Plays save after save: each from a new profile to C+++ (tools/play_save.py; all 525 boxes of train/savelist.py), or to Completionist+
+with --to-cplus, and when one is done the next new one starts, with several going side by side. Run it again after any stop and it goes
+on: finished saves are left alone, an unfinished one is rebuilt from its file and continues.
 
 The number of saves is fixed before the start and every one of them is played to its end. Stopping after so many hours
 instead would keep the quick saves and cut off the slow ones, and make the bot look faster than it is.
@@ -8,15 +8,12 @@ instead would keep the quick saves and cut off the slow ones, and make the bot l
 Save 7 of `--name base` is <dir>/base-007.jsonl. Its seeds come from that name (play_save.py), so no two saves share them
 and none is chosen. Its progress is in <dir>/base-007.log. A save whose process fails is started again, twice at most.
 
-With --start-from, save 7 starts as a copy of that set's save 7 up to its Completionist+ run, and is played on for the Gold stickers:
---stickers, --past-cplus, --rehearse, --unlock-runs and --challenge-runs go to play_save.py, and the seeds come from --seed-name,
-so two sets can share them. --challenge-weights, --challenge-temp and --challenge-search go to every save's play_save.py. With
---unlocks-only a save is finished when its --unlock-runs are played, whatever else it holds.
-
-Every save makes one save-and-continue while a joker is locked that only that unlocks (play_save.py --continue-locked).
+With --start-from, save 7 starts as a copy of that set's save 7 up to its Completionist+ run and is played on from there, for --past-cplus
+runs or to C+++; the seeds come from --seed-name, so two sets can share them. Everything after `--` goes to every play_save.py
+(--finish-weights, --rehearse, --feats, --challenge-weights ...).
 
 usage: python3 tools/play_saves.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt --dir saves/base \\
-                                   --name base --saves 36 --workers 12
+                                   --name base --saves 36 --workers 12 [-- --finish-weights runs/v7xs-finisher/games_100000.pt]
 """
 import argparse
 import os
@@ -37,13 +34,12 @@ def paths(folder, name, n):
     return [os.path.join(folder, f"{name}-{i:03d}.jsonl") for i in range(1, n + 1)]
 
 
-def finished(path, last_run=0, past=0, unlocks=0):
-    """A Gold win on every deck is in the file, and `past` more runs, `unlocks` of them unlock runs (or it holds --last-run runs)."""
-    if not os.path.exists(path):
-        return False
-    runs = saves.read(path)
+def finished(path, last_run=0, to_cplus=False, past=0):
+    """Every box of the list is ticked (play_save.py's "open"); or Completionist+ (to_cplus); or as many runs as asked for."""
+    runs = saves.read(path) if os.path.exists(path) else []
     cplus = saves.cplus_run(runs, DECKS)
-    return cplus is not None and len(runs) - cplus >= past and saves.unlock_runs(runs) >= unlocks or bool(last_run and len(runs) >= last_run)
+    return bool(runs and runs[-1].get("open") == 0 or to_cplus and cplus or past and cplus and len(runs) - cplus >= past
+                or last_run and len(runs) >= last_run)
 
 
 def copy_start(source, path):
@@ -69,65 +65,37 @@ def main():
     ap.add_argument("--workers", type=int, default=12, help="saves going side by side")
     ap.add_argument("--last-run", type=int, default=0, help="stop every save after this run (for a short test)")
     ap.add_argument("--start-from", nargs=2, metavar=("DIR", "NAME"), help="play on from the saves of this finished set")
-    ap.add_argument("--stickers", default="", help="with --start-from: the deck to play at Gold (play_save.py)")
-    ap.add_argument("--past-cplus", type=int, default=0, help="with --start-from: runs to play past Completionist+")
-    ap.add_argument("--rehearse", action="store_true", help="with --start-from: rehearse the last boss (train/rehearse.py)")
+    ap.add_argument("--past-cplus", type=int, default=0, help="with --start-from: stop after this many runs past Completionist+")
+    ap.add_argument("--to-cplus", action="store_true", help="stop every save at Completionist+ (Gold on all 15 decks), not C+++")
     ap.add_argument("--seed-name", default="", help="with --start-from: deal seeds from this name, not --name")
-    ap.add_argument("--feats", action="store_true", help="the feat check at every hand (play_save.py)")
-    ap.add_argument("--unlock-runs", type=int, default=0, help="with --start-from: runs for the locked jokers first (play_save.py)")
-    ap.add_argument("--unlock-shop", action="store_true", help="with --unlock-runs: the shop search in them, scored by unlocks (play_save.py)")
-    ap.add_argument("--unlocks-only", action="store_true", help="with --unlock-runs, instead of --past-cplus: play those and stop")
-    ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: rehearse sales in the last boss (play_save.py)")
-    ap.add_argument("--challenge-weights", action="append", default=[], metavar="CHALLENGE=WEIGHTS",
-                    help="play that challenge with these weights (play_save.py)")
-    ap.add_argument("--challenge-temp", action="append", default=[], metavar="CHALLENGE=T",
-                    help="play that challenge at this temperature (play_save.py)")
-    ap.add_argument("--challenge-search", action="append", default=[], metavar="CHALLENGE",
-                    help="the shop search in this challenge's runs (play_save.py)")
-    ap.add_argument("--challenge-runs", type=int, default=0, help="with --start-from: up to this many challenge runs after any "
-                    "unlock runs, before the sticker runs (play_save.py)")
+    ap.add_argument("play", nargs="*", metavar="-- play_save.py options", help="for every save")
     a = ap.parse_args()
-    if bool(a.start_from) != bool(a.stickers and (a.past_cplus or a.unlocks_only)):
-        raise SystemExit("--start-from goes with --stickers and --past-cplus (or --unlocks-only)")
-    if (a.unlocks_only or a.unlock_shop) and not a.unlock_runs or a.unlocks_only and a.past_cplus:
-        raise SystemExit("--unlocks-only and --unlock-shop go with --unlock-runs; --unlocks-only replaces --past-cplus")
-    unlocks = a.unlock_runs if a.unlocks_only else 0
-    if a.challenge_runs and not a.start_from:
-        raise SystemExit("--challenge-runs goes with --start-from")
+    if (a.past_cplus or a.seed_name) and not a.start_from or a.to_cplus and a.start_from:
+        raise SystemExit("--past-cplus and --seed-name go with --start-from; --to-cplus doesn't")
     os.makedirs(a.dir, exist_ok=True)
     every = paths(a.dir, a.name, a.saves)
-    more = {p: [] for p in every}
+    more = {p: list(a.play) + (["--to-cplus"] if a.to_cplus else []) + (["--last-run", str(a.last_run)] if a.last_run else []) for p in every}
     if a.start_from:
         if os.path.abspath(a.start_from[0]) == os.path.abspath(a.dir) and a.start_from[1] == a.name:
             raise SystemExit("--start-from is the same set: the finished saves would be changed")
         for i, (source, p) in enumerate(zip(paths(*a.start_from, a.saves), every), 1):
             copy_start(source, p)
-            more[p] = ["--stickers", a.stickers, "--past-cplus", str(a.past_cplus), "--seed-name",
-                       f"{a.seed_name or a.name}-{i:03d}"] + (["--rehearse"] if a.rehearse else []) \
-                + (["--unlock-runs", str(a.unlock_runs)] if a.unlock_runs else []) + (["--boss-sells"] if a.boss_sells else []) \
-                + (["--challenge-runs", str(a.challenge_runs)] if a.challenge_runs else [])
-            more[p] = more[p] + (["--unlock-shop"] if a.unlock_shop else []) + (["--unlocks-only"] if a.unlocks_only else [])
-            if a.feats:
-                more[p] = more[p] + ["--feats"]
-    for p in every:
-        more[p] = more[p] + ["--continue-locked"] + [x for t in a.challenge_temp for x in ("--challenge-temp", t)] + [x for w in a.challenge_weights for x in ("--challenge-weights", w)] \
-            + [x for c in a.challenge_search for x in ("--challenge-search", c)]
-    todo = [p for p in every if not finished(p, a.last_run, a.past_cplus, unlocks)]
+            more[p] += ["--seed-name", f"{a.seed_name or a.name}-{i:03d}"]
+            if a.past_cplus:
+                more[p] += ["--last-run", str(saves.cplus_run(saves.read(p), DECKS) + a.past_cplus)]
+    todo = [p for p in every if not finished(p, a.last_run, a.to_cplus, a.past_cplus)]
     print(f"{a.saves} saves, {a.saves - len(todo)} finished before, {a.workers} side by side", flush=True)
     lock, failed, left = threading.Lock(), [], [len(todo)]
     todo.reverse()
 
     def play(path):
         cmd = [sys.executable, os.path.join(ROOT, "tools", "play_save.py"), "--src", a.src, "--weights", a.weights,
-               "--save", path, "--runs", "100000"] + (["--last-run", str(a.last_run)] if a.last_run else []) + more[path]
+               "--save", path, "--runs", "100000"] + more[path]
         for _ in range(TRIES):
             with open(path[:-len(".jsonl")] + ".log", "a") as log:
                 code = subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT).returncode
             if code == 0:
-                with open(path[:-len(".jsonl")] + ".log") as log:       # every sticker earned before the runs ran out
-                    end = log.read()[-3000:]
-                early = "STOP: every unlocked joker has a Gold sticker" in end or "STOP: the unlock runs are over" in end
-                return early or finished(path, a.last_run, a.past_cplus, unlocks)
+                return finished(path, a.last_run, a.to_cplus, a.past_cplus)
         return False
 
     def worker():

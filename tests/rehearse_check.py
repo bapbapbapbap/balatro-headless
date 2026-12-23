@@ -14,7 +14,6 @@ import os
 import random
 import sys
 from argparse import Namespace
-from types import SimpleNamespace as NS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, d) for d in ("train", "harness", "tools")]
@@ -87,7 +86,6 @@ def main():
     import diff_check
     import rollout
     from model import make_model
-    from play_save import next_run
     from rehearse import Rehearser, in_a_copy
     from rewards import REWARDS
     from saves import cplus_run
@@ -169,16 +167,6 @@ def main():
     pick = [Told({"buy": b, "end_shop": e}).decide(None, None) for b, e in ((1, 0), (1, 1), (0, 1), (None, 0))]
     check("more stickers wins; a tie, a worse choice or a move not offered leaves", pick == [["buy 1"], [], [], []], str(pick))
 
-    def stand_in(gold_decks, need, locked):
-        decks = ["b_blue", "b_red"]
-        return NS(env=NS(save_options=lambda: {"decks": dict.fromkeys(decks, 8)}, deck_keys=lambda: decks, joker_keys=lambda: ["j_a", "j_b"],
-                         locked_keys=lambda: {"Joker": locked},
-                         progress_record=lambda: {"decks": dict.fromkeys(gold_decks, 8), "jokers": {j: 8 for j in ("j_a", "j_b") if j not in need}}))
-    rows = [((["b_blue"], ["j_a"], []), ("b_red", 8)), ((["b_blue", "b_red"], ["j_a"], []), ("b_blue", 8)),
-            ((["b_blue", "b_red"], ["j_a"], ["j_a"]), None), ((["b_blue", "b_red"], [], []), None)]
-    check("the schedule: the last decks first, then the sticker deck, until no unlocked joker needs one",
-          all(next_run(stand_in(*x), (), "b_blue")[0] == want for x, want in rows)
-          and next_run(stand_in(["b_blue", "b_red"], ["j_a"], []))[0] is None)
     won = [{"stake": 8, "back": b, "progress": {"won": w}} for b, w in (("b_a", True), ("b_b", False), ("b_a", True), ("b_b", True), ("b_a", True))]
     check("Completionist+ is dated to the last deck's first Gold win", cplus_run(won, 2) == 4 and cplus_run(won, 3) is None)
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}")

@@ -41,8 +41,8 @@ def problems_in(form):
     out += [f"{k} must be a {t.__name__}" for k, t in FIELDS.items() if k in form and not isinstance(form[k], t)]
     if out:
         return out
-    from launch import CHECKS
-    out += [f"no check named '{c}' (train/launch.py CHECKS)" for c in form.get("checks", []) if c not in CHECKS]
+    from launch import CHECKS, RETIRED
+    out += [f"no check named '{c}' (train/launch.py CHECKS)" for c in form.get("checks", []) if c not in CHECKS and c not in RETIRED]
     for part in ("step", "prediction"):
         names = [x.get("name" if part == "step" else "id") for x in form[part]]
         if None in names or len(set(names)) != len(names):

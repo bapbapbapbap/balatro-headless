@@ -518,6 +518,39 @@ function H.discovered_keys()
   return out
 end
 
+-- Every card, blind and tag the collection counts (misc_functions.lua set_discover_tallies: 340). Read only.
+function H.collection_keys()
+  local out = {}
+  for k, v in pairs(G.P_CENTERS) do
+    if not v.omit and (v.set == "Joker" or v.consumeable or v.set == "Edition" or v.set == "Voucher" or v.set == "Back" or v.set == "Booster") then
+      out[#out + 1] = k end end
+  for k in pairs(G.P_BLINDS) do out[#out + 1] = k end
+  for k in pairs(G.P_TAGS) do out[#out + 1] = k end
+  table.sort(out)
+  return out
+end
+
+-- A practice game's list (train/savelist.py put): the profile's record holds exactly these, as collected, won at Gold with (decks),
+-- held in a Gold win (jokers) and won (challenges).
+function H.put_list(collected, decks, jokers, challenges)
+  local set = {}
+  for _, k in ipairs(collected) do set[k] = true end
+  for _, k in ipairs(H.collection_keys()) do
+    local v = G.P_CENTERS[k] or G.P_BLINDS[k] or G.P_TAGS[k]
+    v.discovered = set[k] or false
+  end
+  local p = G.PROFILES[G.SETTINGS.profile]
+  local function gold(ks)
+    local t = {}
+    for _, k in ipairs(ks) do t[k] = { count = 1, order = G.P_CENTERS[k].order, wins = { [8] = 1 }, losses = {} } end
+    return t
+  end
+  p.deck_usage, p.joker_usage = gold(decks), gold(jokers)
+  p.challenge_progress = { completed = {}, unlocked = p.challenge_progress and p.challenge_progress.unlocked or {} }
+  for _, id in ipairs(challenges) do p.challenge_progress.completed[id] = true end
+  quiet_tallies()
+end
+
 -- The profile table in the game's own packing (what it writes to profile.jkr). Read only.
 function H.profile_pack() return STR_PACK(G.PROFILES[G.SETTINGS.profile]) end
 

@@ -14,6 +14,8 @@ A run whose deck was dealt too little of the target is given up before its first
 Everything else is the policy's. Runner(program) is a chooser for rollout.play_games (args.chooser)."""
 from dataclasses import dataclass, field
 
+import savelist
+
 LUA = r"""
 local H = ...
 local function id(c) return c:get_id() end
@@ -448,15 +450,6 @@ class Stake:
 
 COLLECT = r"""
 local H = ...
--- Everything the collection counts (misc_functions.lua set_discover_tallies: 340) that this profile hasn't discovered: "<set> <key> <locked>"
-function H.g_missing()
-  local out = {}
-  for k, v in pairs(G.P_CENTERS) do
-    if not v.omit and not v.discovered and (v.set == "Joker" or v.consumeable or v.set == "Edition" or v.set == "Voucher" or v.set == "Back" or v.set == "Booster") then
-      out[#out+1] = v.set.." "..k.." "..(v.unlocked == false and 1 or 0) end end
-  for k, v in pairs(G.P_BLINDS) do if not v.discovered then out[#out+1] = "Blind "..k.." 0" end end
-  for k, v in pairs(G.P_TAGS) do if not v.discovered then out[#out+1] = "Tag "..k.." 0" end end
-  table.sort(out); return table.concat(out, "\n") end
 -- What is on offer and what a skip would give: "<move> <i> <key>"
 function H.g_shelf()
   local out = {}
@@ -473,18 +466,18 @@ def compile_collection(sim):
     """{key: Program} for everything not picked up yet. A tag is discovered by skipping the blind that offers it, a voucher by redeeming it (an
     upgrade needs its base voucher in the same run), a pack by opening it, a card by taking it, a blind by meeting it."""
     from env import to_py
-    if sim.H.g_missing is None:
+    if sim.H.g_shelf is None:
         sim.env.lua.execute(COLLECT, sim.H)
     G, out = sim.env.lua.globals().G, {}
     how = {"Tag": "skip the blind that offers it", "Voucher": "redeem it", "Booster": "open it", "Blind": "meet it", "Edition": "take a card that has it",
            "Back": "unlock the deck"}
-    for ln in filter(None, str(sim.H.g_missing()).split("\n")):
-        st, k, locked = ln.split()
+    for k in sorted(savelist.left(sim, "collect")):
+        st = "Blind" if G.P_BLINDS[k] else "Tag" if G.P_TAGS[k] else G.P_CENTERS[k].set
         p = Program("collect " + k, how.get(st, "take it"), get={k})
         if st == "Voucher":
             c = G.P_CENTERS[k]
             p.needs = list((to_py(c.requires) or {}).values()) if isinstance(to_py(c.requires), dict) else list(to_py(c.requires) or [])
-            p.condition = to_py(c.unlock_condition) if locked == "1" else None
+            p.condition = to_py(c.unlock_condition) if c.unlocked is False else None
         out[k] = p
     return out
 

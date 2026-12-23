@@ -295,3 +295,134 @@ The test is chud's (the cplus3-machine task, 2026-12-22), reviewed by Claude. It
 - Copies, not saves: nothing here changes a save, and what a program's runs cost or earn a save besides its joker isn't measured.
 - Seconds are with 12 copies side by side on chud's laptop.
 - Vouchers, decks, challenges and stickers aren't in it.
+
+## Added 2026-12-23, after chud's messages (the cplus3-list task): C+++ as one list, a reward that wants the list done, and v7xs-finisher, registered before its code
+
+The idea is chud's: C+++ is a single list of requirements, the reward wants the list done, and the Jokerless network carries on into the stickers. The mechanics below are
+Claude's, reviewed by chud. L1 to L3 are Claude's; chud gave none. This replaces the gap test's fix to `Stake` and any separate sticker expert.
+
+**The list.** 525 boxes on one save: 340 to collect, 15 decks at Gold, 150 jokers at Gold, 20 challenges. `train/savelist.py` names them and reads which are ticked from the
+game's own record. Nothing of ours counts them.
+
+**The reward, `save`:** 1 for each box a step ticks, whatever kind, plus 0.01 for each blind beaten (Jokerless is won too rarely to learn from its win alone). `shaping` and
+`build_shaping` go down to 0.01 with it. The critic starts from blinds, about 100 times too big: only it trains until its explained variance is above 0 for both networks on games
+it hasn't trained on, 3 rounds in a row, measured against the discounted returns themselves. No policy update before that, however many rounds it takes.
+
+**The input:** 1 on a visible card that would tick an open box in this game: a joker without Gold in a run at Gold, or anything not collected yet where the game collects (it collects nothing in a
+challenge). 0 elsewhere.
+
+**Practice lists.** Each game's list is drawn from its seed and put on the game's own profile, so reward and input read the same record they read on a save. Start: cpp3-006 past C+
+(39 Gold stickers), everything unlocked, the decks ticked, every challenge ticked but Jokerless in Jokerless games. Half the games have 1 to 20 jokers open, the other half 21 to all 111.
+The collection is one of the real leftovers under "Already seen", drawn at random.
+
+**The run, v7xs-finisher.** From v7xs-jokerless best.pt; Blue at Gold, a quarter of the games Jokerless; everything else as v7xs-jokerless. No best.pt: checkpoints every 10,000 games.
+- First 90 minutes, then the test: 2,000 new Gold games with 1 to 20 jokers open, the start weights against the 90-minute weights on the same seeds and lists, temperature 0. It passes if the 95% interval
+  of the paired difference in boxes ticked a game is above 0. If not, the run stops there.
+- If it passes, 10 more hours, then the checkpoints are compared on 2,000 other games.
+
+**The test of L1 to L3** (its form is registered on its own before its data). New seeds, temperature 0, runs and hours both reported. Games are independent: each starts from the same kind of list, none carries over.
+- L1: after the run, the network ticks more boxes per hour than add7 with `Stake`, both starting from cpp3-006's 39 Gold stickers (the other 111 open): 55%.
+- L2: it does so when only the last 10 stickers are open (which 10 is drawn by seed): 60%.
+- L3: Jokerless stays at 7 blinds a game or more: 65%.
+
+**Already seen, so not predictions**
+- v7xs-jokerless best.pt: 8.12 Jokerless blinds a game (add7 4.27); Blue Gold 3.9% (add7 11.3%).
+- PPO from add7 lost wins or gained nothing in every unlock run (v7xs-unlock -5.7 points; -fresh, -noent, -winonly no gain). It did work for Jokerless.
+- On 40 of c12's games (a cloud chat, not in the repo): this reward is 0.15 a game while the two shapings at 1.0 move 24, and the move that beats a blind nets -0.65 instead of +0.34.
+- `Stake` on 430 of c12's runs with only DNA missing: offered in 42, taken in 4, sold in all 4. "Always take it, never sell it": 0 stickers in 188 runs.
+- What the 12 cplus3 copies still had to collect when their first sticker run began, from their logs and from replaying the runs that found it (exploratory, today): nothing on four (c08, c09, c10, c11), else Ankh (c02, c04),
+  Black Hole (c01), Medium (c05), Wraith (c06), Ankh and Cryptid (c12), Ankh, Medium and Wraith (c03). c07 had one, not identified, so it is left out. A few of the replayed runs differed from the record, because the profile put on was the
+  copy's last one, not the one at that run.
+
+**Limits**
+- Boxes are rare: at about 4% Gold wins and 1 to 20 open jokers, something like 0.01 to 0.02 a game. With 2,000 pairs the 90-minute test sees a gain of about half or more; a smaller real gain fails it.
+- One run, one training seed. L1 and L2 compare policies on lists, not whole saves; a new save from run 1 to 525 boxes is its own registration.
+
+## Added 2026-12-23, after chud's 13:36 message (the cplus3-list task, "hardcoding is fine if it's for the list. the ordering!"): the order of the list, registered before its code
+
+The fixed order is chud's. The steps, what must come before each, and the details below are Claude's, reviewed by chud. It changes one thing in the section above: on a save, add7 plays steps 1 to 5 and
+the new network steps 6 and 7, not everything from C+ on.
+
+One table in `train/savelist.py`. The next run is the first step with an open box that can be played on the profile as it stands. It replaces `next_run`'s order, the unlock phase and the counts of runs per phase.
+
+| Step | Boxes | Deck, stake | Must come after |
+|---|---|---|---|
+| 1. climb | opens the 15 decks and their stakes | the unlocked deck furthest behind, up to stake 7 | nothing |
+| 2. locks | none itself: 45 jokers, the locked vouchers | each program's own deck | step 1 |
+| 3. collection | 340 | Ghost while a Spectral is open (its shops sell them; chud's), else Blue; White | step 2 |
+| 4. gold | 15 decks, and stickers | each deck at Gold | step 2 |
+| 5. challenges | 19 | the offered challenge with the fewest runs | 5 decks won |
+| 6. jokerless | 1 | the challenge | 15 challenges won |
+| 7. stickers | the rest of the 150 | Blue at Gold | steps 2 and 4 |
+
+- A lock with moves of its own (`train/goals.py`) holds up the later steps, Stuntman last among them. One that only comes with play (a career count, or a Legendary, which The Soul has to make) never does: the save
+  goes on, and the table comes back to what it opens. While only such boxes are left, step 7's runs go on, since play is what opens them.
+- A program's run ends when its lock opens, and is kept as a run cut short, as in goal-programs. The old unlock search (`UnlockRehearser`, 100 runs) goes.
+- Checked on real profiles from different points of saves: the table names the right step. No prediction: hours a step are measured on the new save, under its own registration.
+
+**Already seen, so not predictions.** Mean hours a step now, from the 12 cplus3 saves (steps 1, 4, 5, 6; some never won Jokerless) and the 12 copies (3, 7; 8 of 12 unfinished): 0.5; about 0.3 with the programs (8.5 with the
+old search; an estimate); 0.1; 0.3; 0.3; 0.5; about 10.
+
+## Added 2026-12-23, after chud's 13:39 message (the cplus3-list task): the order corrected before its code: when a step is done, and turns
+
+This replaces the table and the first bullet of the section above; no code for the order was committed before it. The order is chud's; the turns and details are Claude's, reviewed by chud.
+The next run belongs to the first step that isn't done, can be played, and hasn't used up its turn. When every open step has had its turn, it starts again from the top.
+
+| Step | Done when | Deck, stake | Can be played when | Turn | Hours now (mean) |
+|---|---|---|---|---|---|
+| 1. climb | all 15 decks can be picked at Gold | the deck with the lowest record, at its highest open stake | always | none | 0.5 |
+| 2. locks | nothing with a program is locked | the program's own | its deck is open | 10 min a lock | about 0.3; 8.5 with the old search |
+| 3. gold | 15 deck boxes | each deck, Gold | nothing left to climb | 2 h | 0.3 |
+| 4. challenges | the first 19 | the challenge | 5 decks won | 2 h | 0.3 |
+| 5. jokerless | its box | the challenge | 15 challenges won | 1 h | 1.3 to 2.0 a win |
+| 6. collection | 340 | Ghost while a Spectral is open, else Blue; White | always | 5 min | 0.1 |
+| 7. stickers | 150 | Blue, Gold | nothing left to climb | 40 min | about 10 |
+
+- The new network plays steps 5 and 7, add7 the others. Sticker pay (`goals.Stake`, reward 4, as on the copies) is on in every Gold run played by weights that don't read the list: step 3, and step 7 without the new network.
+- Steps 3 and 4 had no turn in the task. They get 2 hours (Claude's), because without one a single deck or challenge that is never won would hold up every later step. In both, the box with the fewest runs is next.
+- A turn is play time, read from the save's own run list, so a stopped save goes on where it was. A lock that comes with play, and a Legendary (The Soul has to make it), has no program here and holds up nothing.
+- Checks: a new profile starts at 1; on real profiles from different points the table names the right step; with any one box made impossible, every other box still gets its turns.
+
+**Already seen, so not predictions.** About 15 jokers were still locked at the 12 saves' first Gold run, and the climb after it opened fewer than one a save. Jokerless: 5 wins in 10,986 runs and 6.5 h over the 12 saves, 7 of which
+never won it; 7 in 30,000 in jokerless-temp. 338 boxes of the collection are open on a new save, 22 were left on cpp3-006 after 2,166 runs. Nobody has counted stickers an hour by deck.
+
+## Added 2026-12-23, before any training of v7xs-finisher: the critics start on the new reward's scale (Claude's, reviewed by chud)
+
+The value heads' last layer is multiplied by 0.01 at the warm start (`--critic-scale 0.01`), as the reward and both shapings went down about 100 times. The policy's weights don't change. The gate of the first section stays: explained variance above 0
+for both networks, 3 rounds in a row, on games not trained on yet, after 10 critic rounds.
+
+**Already seen.** 320 games of v7xs-jokerless's best.pt under this config (6 boxes ticked, 2 of them stickers), the critics alone trained on them, 80 games a round. Unscaled, explained variance was -1,944 (table) and -521 (shop) before the first
+update and -31 and -6 after nine. Scaled, it was 0.22 and 0.10 before any update; after that the table's stayed above 0 and the shop's went from -0.25 to 0.14. The four rounds were reused, so only the first four readings are on new games.
+
+## Added 2026-12-23, after chud's 13:43 message ("gotta be nonarbitrary numbers"): the turns of the order from the record, registered before its code is committed
+
+This replaces the turns of the table above (10 min, 2 h, 1 h, 5 min, 40 min). The rest of that section stands. chud also asked for two PRs: the list and the order first, the reward and the training second, so the
+sections above on the reward, practice lists, run and test (and the critics' scale) are registered again, corrected, with the second one.
+
+A turn is the step's own mean time, so an impossible box can't hide the rest. The order and the turns don't change the total for steps that all have to finish.
+
+| Step | Turn | From |
+|---|---|---|
+| 1. climb | none | 0.52 h on the 12 cplus3 saves (0.43 to 0.61) |
+| 2. locks | each lock's mean, in minutes: Stuntman 10.67, Antimatter 2.45, Illusion 0.73, Onyx Agate 0.35, Rough Gem 0.33, Astronomer 0.15, Liquidation 0.13, Bloodstone 0.09, Arrowhead 0.06, Seeing Double 0.03 | the 12 copies |
+| | Golden Ticket and Satellite 0.88, The Duo 0.15, Hit the Road 0.007, Brainstorm 0.003, Throwback 0.002; any other 1 | goal-programs' "Already seen": one copy each, and a minute or so at most |
+| 3. gold | the longest any of the 12 saves took: 0.53 h | mean 0.31 h |
+| 4. challenges | the longest any of the 12 saves took to win the first 19: 0.45 h | mean 0.26 h |
+| 5. jokerless | 1.30 h | 6.48 h for 5 wins on the 12 saves |
+| 6. collection | 6.75 min | the 12 copies |
+| 7. stickers | 16.8 h | below |
+
+- Steps 3 and 4 are "none" in chud's task. With none, one impossible deck or challenge would hide every later step, which the task's own check forbids. The longest time on record almost never cuts an ordinary save short, and still frees the rest (Claude's).
+- A turn ends after the run that uses it up, so even the shortest gets one whole run a round.
+- Stickers: from cpp3-006's 39, each joker's rate is its stickers earned per hour it was open, over the 12 copies, taken as constant. 20,000 simulated saves: mean 16.8 h, median 14.8. DNA is the slowest (8 earned, 9.8 h each).
+- A lock still shut after its turn waits for a sticker turn. For Stuntman (37% of saves, if its time is exponential) that adds 0.1 h a save on average, in the same simulation.
+- A save that is meant to finish is never reset.
+
+## Found 2026-12-23 while building the order: on the cplus3 saves, some runs labelled add7 were played by the Jokerless weights
+
+`tools/play_save.py` kept add7's weights as `model.state_dict()`, a view of the live model. The first run played with `--challenge-weights` overwrote them, so every later `--weights` run of the same launch was played by those other weights
+while its record says add7. The networks and their training are not at fault.
+
+- At most 1,736 runs of the 12 saves (`saves/cplus3`): those labelled add7 after a save's first Jokerless run (7 to 362 a save), mostly the last challenges, 62 of them won. Fewer in fact, since a relaunch loaded add7 again. Which ones wasn't worked out.
+- Not touched: the Jokerless runs, `eval_ladder` tests and `finish_copy.py` (one network each), training, and every replay (the moves are recorded). cplus3-save's and cplus3-resume's hours and wins stand as played; only "add7 won these challenges" doesn't hold for those runs.
+- Fixed with the order. `tests/challenge_weights_check.py` plays two runs in one launch and in two, and wants the same moves: it fails with the old line and passes now.

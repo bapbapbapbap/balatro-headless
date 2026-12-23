@@ -10,6 +10,8 @@ import json
 import os
 from collections import Counter
 
+import savelist
+
 GOLD = 8
 NOT_REPLAYED = {"phi_build"}     # shaping values a replay does not compute (sim.py replay)
 
@@ -117,42 +119,17 @@ def cplus_run(runs, decks=15):
     return None
 
 
-def needs_sticker(sim):
-    """Jokers without a Gold sticker in the game's own record on this profile."""
-    rec = sim.env.progress_record()["jokers"]
-    return {j for j in sim.env.joker_keys() if rec.get(j, 0) < GOLD}
-
-
 def locked_jokers(sim):
     return set(sim.env.locked_keys().get("Joker", []))
 
 
-def continue_locked(sim):
-    """A joker is locked whose unlock is the game's continue_game: one save-and-continue opens it (boot.lua H.save_continue)."""
-    centers = sim.env.lua.globals().G.P_CENTERS
-    conditions = [centers[k].unlock_condition for k in locked_jokers(sim)]
-    return any(u is not None and u.type == "continue_game" for u in conditions)
-
-
-def unlock_runs(runs):
-    """The unlock runs in a save's list, by their phase (tools/play_save.py --unlock-runs)."""
-    return sum(1 for r in runs if r.get("phase") == "unlocks")
-
-
-def unlock_runs_due(runs, n):
-    """How many of n unlock runs are still to play: none before Completionist+; challenge and sticker runs don't count."""
-    return max(0, n - unlock_runs(runs)) if cplus_run(runs) else 0
-
-
 def record(sim):
     """The game's own record on this profile, against what each milestone asks for."""
-    env, rec = sim.env, sim.env.progress_record()
-    decks, jokers, chs = env.deck_keys(), env.joker_keys(), env.challenge_ids()
-    r = {"decks_gold": sorted(d for d in decks if rec["decks"].get(d, 0) >= GOLD), "decks": len(decks),
-         "jokers_gold": sorted(j for j in jokers if rec["jokers"].get(j, 0) >= GOLD), "jokers": len(jokers),
-         "challenges_done": sorted(c for c in chs if c in rec["challenges"]), "challenges": len(chs)}
-    r["completionist_plus"] = len(r["decks_gold"]) == len(decks)
-    r["completionist_plus_plus"] = len(r["jokers_gold"]) == len(jokers)
+    r = {"decks_gold": sorted(savelist.ticked(sim, "deck")), "decks": len(savelist.keys(sim, "deck")),
+         "jokers_gold": sorted(savelist.ticked(sim, "joker")), "jokers": len(savelist.keys(sim, "joker")),
+         "challenges_done": sorted(savelist.ticked(sim, "challenge")), "challenges": len(savelist.keys(sim, "challenge"))}
+    r["completionist_plus"] = len(r["decks_gold"]) == r["decks"]
+    r["completionist_plus_plus"] = len(r["jokers_gold"]) == r["jokers"]
     return r
 
 
@@ -181,31 +158,6 @@ def profile(sim, path, runs):
             "decks": rec["decks"], "save_options": sim.env.save_options(),
             # the rest of what the game keeps between sessions, so a practice game starts from exactly this (2026-12-18, part 1)
             "discovered": sim.env.discovered_keys(), "profile_pack": str(sim.H.profile_pack())}
-
-
-def no_challenges(sim):
-    """Why the game offers no challenge on this profile, by its own condition: the challenge menu opens once the profile has a
-    win at White or above on G.CHALLENGE_WINS decks (5), counted when a deck run is won (misc_functions.lua set_challenge_unlock);
-    from then on it offers the first min(20, challenges won + 5) of G.CHALLENGES."""
-    G = sim.env.lua.globals().G
-    p, rec = G.PROFILES[G.SETTINGS.profile], sim.env.progress_record()
-    decks = sum(1 for s in rec["decks"].values() if s > 0)
-    if p.challenges_unlocked is None:
-        return (f"the game offers no challenge: its menu opens at a deck win once {G.CHALLENGE_WINS} decks have a win "
-                f"(set_challenge_unlock); this profile has wins on {decks} and the menu isn't open")
-    return f"the game offers {p.challenges_unlocked} challenges (challenges_unlocked) and every one is won"
-
-
-def next_challenge(sim, played):
-    """(challenge id, None) for the next challenge run: of those the game offers and its record doesn't show as won, the one with the
-    fewest runs so far on this save (`played`, its run list), ties by id, so one that is never won doesn't hold back the others.
-    (None, reason) when every challenge is won or the game offers none still to win."""
-    ids, won = sim.env.challenge_ids(), set(sim.env.progress_record()["challenges"])
-    if set(ids) <= won:
-        return None, f"every challenge is won ({len(ids)})"
-    runs = Counter(r.get("challenge") for r in played)
-    todo = sorted((c for c in sim.env.save_options()["challenges"] if c not in won), key=lambda c: (runs[c], c))
-    return (todo[0], None) if todo else (None, no_challenges(sim))
 
 
 def totals(runs):
