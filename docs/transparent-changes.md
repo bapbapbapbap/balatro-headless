@@ -1276,3 +1276,14 @@ made (`docs/ledger.md`).
 - **Owed:** rehearsal-fair (rehearsal-test again with the fix, registered in the same file) and, if R1 or R2 misses, cplusplus-baseline's
   rehearsed arm played again before its 1.98 is used.
 - **Ledger rows:** 9 (S1-S3 of rehearsal-test, C1-C6 of cplusplus-baseline)
+
+## TC-146 (2026-12-22). The line for Jokerless changed from runs to hours after jokerless-temp's result
+
+- **Kind:** a decision rule changed after its data was seen; grades kept (none of kinds A to H fits)
+- **Registered:** `docs/hypotheses-v7.md`, the cplus3-finish design and jokerless-temp (2026-12-22): Jokerless is worth playing on the saves if the best
+  arm wins at least 35 of 30,000, a 90% chance within 2,000 runs. The line was Claude's.
+- **What happened:** The best arm won 7 (9,900 runs for 90%), under the line. chud then decided that the line is hours, not runs: 9,900 runs
+  at 1.70 s are about 4.7 hours a save.
+- **When:** 2026-12-22, after the result was committed and before any run of cplus3-resume.
+- **Effect:** On what the saves do next only. T1 to T5 keep their grades. U1 to U5 (unlock-shop) stay ungraded: chud decided not to run it.
+- **Ledger rows:** none yet (the ledger ends at jokerless-test)

@@ -36,7 +36,7 @@ def main():
         save, log = os.path.join(folder, "chw-001.jsonl"), os.path.join(folder, "chw-001.log")
         copy_start(base, save)
         sim, got = saves.replay(src, saves.read(save))
-        first = saves.next_challenge(sim)[0]
+        first = saves.next_challenge(sim, runs[:cplus])[0]
         del sim
 
         def play(n, extra):

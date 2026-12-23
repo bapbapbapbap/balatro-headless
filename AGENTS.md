@@ -81,6 +81,15 @@ a log setup or a scoring script: add what's missing to `train/saves.py`, `tools/
   `Read C:\Users\<you>\balatro-work\<task>\PROMPT.md and do the task in it.`
   A multi-line prompt pasted into PowerShell runs line by line as commands.
 - One task has one current PROMPT.md. A new version replaces the file and says so in its first lines; STATUS names it.
+- **Long runs go back to chud (chud, 2026-12-22).** A Claude Code session writes code and reads results; chud's own window runs things.
+  - Over 5 minutes expected, or unknown: the session doesn't run it, in the foreground or the background. That covers evals, smoke runs,
+    timings, save rebuilds, replays and slow checks. A check that hit its timeout counts as over 5 minutes.
+  - It hands the run over: one script that logs to the task's folder and resumes if stopped, tried for under a minute; then one
+    `wsl bash -lc "..."` line (no dollar sign inside), the expected time, and what to say when it's done. Then it ends its turn, without
+    polling or waiting. If other work is left that doesn't touch the code being run, it says what and chud chooses.
+  - The script uses the machine: 12 workers when the work splits, separate checks side by side when it doesn't; fewer only if free memory
+    minus 2 GB won't hold them (measure one worker first), and it says so.
+  - Everything ready to run goes into one handover, not one at a time.
 
 PROMPT.md's parts, in order:
 

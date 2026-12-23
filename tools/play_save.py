@@ -9,8 +9,8 @@ frozen and plays at the eval temperature (0 = its most likely move), each run as
 the game would let a player pick on it (ties by deck key). No challenges before Completionist+.
 
 With --challenge-runs N (docs/hypotheses-v7.md, 2026-12-20 challenge-loop section), once the save is at Completionist+ and
-after the --unlock-runs runs, each run is a challenge: the first by id that the game offers and its record doesn't show as
-won (saves.next_challenge). Losses count, and the menu visit after each run is as for any run. The phase ends when all 20
+after the --unlock-runs runs, each run is a challenge: of those the game offers and its record doesn't show as won, the
+one with the fewest runs so far on this save, ties by id (saves.next_challenge; the first by id until 2026-12-22). Losses count, and the menu visit after each run is as for any run. The phase ends when all 20
 are won, when N challenge runs are played, or when the game offers none still to win (the reason, by the game's own
 condition, is logged). Then the sticker runs go on as before; --past-cplus counts every run past Completionist+, these too.
 
@@ -22,6 +22,10 @@ With --challenge-weights c_jokerless_1=<weights> (docs/hypotheses-v7.md, 2026-12
 played with those weights and every other run with --weights; --challenge-search c_jokerless_1 adds the shop search
 (train/shop_search.py) in that challenge. Each run records the weights it was played with and the search it used ("search_used"); its
 replay needs neither. The weights must be for the same game settings (vocabulary, encoding, actions, Sim options).
+--challenge-temp c_jokerless_1=1 plays that challenge at its own temperature, every other run at --temp; each run records its own.
+
+With --continue-locked (docs/hypotheses-v7.md, 2026-12-22) a run makes one save-and-continue while a joker is locked whose unlock is the
+game's continue_game. With --unlock-shop the unlock runs also search the shop, scored by unlocks (train/shop_search.py).
 
 After each run the player goes to the main menu (unless --no-menu), where the game checks its career unlocks
 (Game:main_menu); the run's record says so (menu_after), and every replay makes the same visit.
@@ -101,6 +105,16 @@ def challenge_state(a, path, args, sim, model):
     return ck["model"]
 
 
+def challenge_temps(specs):
+    """["c_jokerless_1=1"] -> {challenge id: temperature}, --challenge-temp."""
+    return {ch: float(t) for ch, t in (spec.split("=", 1) for spec in specs)}
+
+
+def run_temp(challenge, temps, temp):
+    """The temperature of a run: its challenge's own, or --temp."""
+    return temps.get(challenge, float(temp))
+
+
 def parse_plan(text):
     """"b_checkered:j_arrowhead+j_bloodstone,b_yellow:j_satellite" -> [(deck, [joker keys])], in order."""
     return [(d, js.split("+")) for d, js in (step.split(":") for step in text.split(","))] if text else []
@@ -176,6 +190,8 @@ def main():
                     "Mode) until the run is lost; the win and its stickers are credited first")
     ap.add_argument("--continue-run", type=int, default=0, help="run number (1-based, in the whole save) that makes "
                     "one save-and-continue at its first autosave (unlocks Throwback); 0 = never")
+    ap.add_argument("--continue-locked", action="store_true", help="a run makes one save-and-continue while a joker is locked "
+                    "that the game's continue_game unlocks")
     ap.add_argument("--unlock-plan", default="", help="deck:joker+joker,deck:joker ...: play at White on the first "
                     "deck with a joker of its own still locked; stop when all are unlocked")
     ap.add_argument("--stickers", default="", help="after Completionist+ play on at Gold with this deck (b_blue) until "
@@ -188,12 +204,17 @@ def main():
     ap.add_argument("--unlock-runs", type=int, default=0, help="with --stickers: first play up to this many runs past Completionist+ "
                     "for the jokers still locked, at White on the 15 decks in turn, with choices rehearsed for unlocks "
                     "(train/unlock_search.py UnlockRehearser; docs/hypotheses-v7.md 2026-12-18, part 3), then the sticker runs")
+    ap.add_argument("--unlock-shop", action="store_true", help="with --unlock-runs: the shop search in those runs, scored by unlocks "
+                    "(train/shop_search.py)")
+    ap.add_argument("--unlocks-only", action="store_true", help="with --unlock-runs: stop when they are played")
     ap.add_argument("--challenge-runs", type=int, default=0, help="past Completionist+ and after any --unlock-runs: up to this "
-                    "many challenge runs, each the first challenge by id the game offers and hasn't recorded as won")
+                    "many challenge runs, each the unwon challenge the game offers with the fewest runs so far, ties by id")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
                     "joker that still needs a sticker against keeping it (train/unlock_search.py BossSells; part 4)")
     ap.add_argument("--challenge-weights", action="append", default=[], metavar="CHALLENGE=WEIGHTS",
                     help="play that challenge with these weights, every other run with --weights (may be given more than once)")
+    ap.add_argument("--challenge-temp", action="append", default=[], metavar="CHALLENGE=T",
+                    help="play that challenge at this temperature, every other run at --temp (may be given more than once)")
     ap.add_argument("--challenge-search", action="append", default=[], metavar="CHALLENGE",
                     help="the shop search (train/shop_search.py) in this challenge's runs (may be given more than once)")
     ap.add_argument("--seed-name", default="", help="deal seeds from this name instead of the file's, so two ways of playing "
@@ -217,17 +238,20 @@ def main():
         raise SystemExit("--boss-sells goes with --rehearse")
     if a.rehearse and a.temp:
         raise SystemExit("--rehearse plays its copies at temperature 0, so the run must be too")
-    if a.challenge_search and a.temp:
-        raise SystemExit("--challenge-search plays its copies at temperature 0, so the run must be too")
+    temps = challenge_temps(a.challenge_temp)
+    if any(run_temp(c, temps, a.temp) for c in a.challenge_search):
+        raise SystemExit("--challenge-search plays its copies at temperature 0, so that challenge must be played at 0 too")
+    if (a.unlock_shop or a.unlocks_only) and not a.unlock_runs:
+        raise SystemExit("--unlock-shop and --unlocks-only go with --unlock-runs")
     args, sim, model, it = load(a)
     state = model.state_dict()
     by_challenge = {}       # challenge id -> (weights path, its state dict), --challenge-weights
     for spec in a.challenge_weights:
         ch, path = spec.split("=", 1)
         by_challenge[ch] = (os.path.abspath(path), challenge_state(a, path, args, sim, model))
-    unknown = (set(by_challenge) | set(a.challenge_search)) - set(sim.env.challenge_ids())
+    unknown = (set(by_challenge) | set(a.challenge_search) | set(temps)) - set(sim.env.challenge_ids())
     if unknown:
-        raise SystemExit(f"--challenge-weights/--challenge-search: no such challenge: {', '.join(sorted(unknown))}")
+        raise SystemExit(f"--challenge-weights/-search/-temp: no such challenge: {', '.join(sorted(unknown))}")
 
     played = []
     if os.path.exists(a.save):
@@ -246,12 +270,15 @@ def main():
         if a.past_cplus and cplus and len(played) - cplus >= a.past_cplus:
             print(f"STOP: {a.past_cplus} runs past Completionist+ (run {cplus})", flush=True)
             break
-        unlocking = bool(a.unlock_runs and cplus and len(played) - cplus < a.unlock_runs and saves.locked_jokers(sim))
+        unlocking = bool(a.unlock_runs and saves.unlock_runs_due(played, a.unlock_runs) and saves.locked_jokers(sim))
+        if a.unlocks_only and cplus and not unlocking:
+            print(f"STOP: the unlock runs are over: {saves.unlock_runs(played)} played, {len(saves.locked_jokers(sim))} jokers locked", flush=True)
+            break
         challenge = None
         if cplus and not unlocking and not challenges_over:
             used = sum(1 for r in played[cplus:] if r.get("challenge"))
             challenge, why = (None, f"{used} challenge runs played (--challenge-runs)") if used >= a.challenge_runs \
-                else saves.next_challenge(sim)
+                else saves.next_challenge(sim, played)
             if challenge is None:       # the phase is over for good: nothing in it can change while the sticker runs go on
                 won = sum(1 for r in played[cplus:] if r.get("challenge") and r["progress"]["won"])
                 print(f"challenge runs over: {why}; {won} of {used} won", flush=True)
@@ -278,15 +305,17 @@ def main():
         args.back, args.stake = nxt
         args.challenges, args.challenge_share = [challenge] if challenge else [], 1.0     # common.game_config: always this one
         seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
-        saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1)
+        saves.set_moves(sim, a.endless, a.continue_run == len(played) + 1 or (a.continue_locked and saves.continue_locked(sim)))
         # a challenge run credits no sticker (state_events.lua win_game), so its last boss isn't rehearsed for one
         boss = Rehearser(lambda: saves.needs_sticker(sim)) if a.rehearse and cplus and not unlocking and not challenge else None
-        parts = [FeatCheck() if a.feats else None, UnlockRehearser() if unlocking else None, boss,
+        search = ShopSearch() if challenge and challenge in a.challenge_search else \
+            ShopSearch(horizon="boss", value="unlocks", states=("SHOP",)) if unlocking and a.unlock_shop else None
+        # the shop search before the unlock search: in the shop the latter only adds the use of a held Tarot; in a pack it decides alone
+        parts = [FeatCheck() if a.feats else None, search, UnlockRehearser() if unlocking else None, boss,
                  BossSells(lambda: saves.needs_sticker(sim)) if boss and a.boss_sells else None]
-        search = ShopSearch() if challenge and challenge in a.challenge_search else None
-        parts.append(search)
         args.chooser = Chain(parts) if any(parts) else None
         weights, run_state = by_challenge.get(challenge, (os.path.abspath(a.weights), state))
+        args.eval_temp = run_temp(challenge, temps, a.temp)
         locked, needed, t0 = saves.locked_jokers(sim), saves.needs_sticker(sim), time.time()
         ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (run_state, [seed], "eval", it, 0), set())[0]
         assert (ep["back"], ep["stake"], ep["challenge"]) == (*nxt, challenge), \
@@ -297,7 +326,7 @@ def main():
              "abandoned": "dead end" if ep["progress"].get("dead_end") else
                           ("stuck" if ep.get("stuck") else "step cap") if ep["capped"] else None,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-             "weights": weights, "search_used": search.name if search else None, "temp": a.temp, "seconds": round(time.time() - t0, 1),
+             "weights": weights, "search_used": search.name if search else None, "temp": args.eval_temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
              "continue": sim.env.continue_next,
              "continued": sim.env.continued, "phase": "unlocks" if unlocking else "challenges" if challenge else None}

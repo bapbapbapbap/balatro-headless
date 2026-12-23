@@ -2,7 +2,7 @@
 1. a new profile, with no deck won, is offered no challenge, and the reason given is the game's own condition;
 2. the measure counts challenges right (tools/measure_saves.py combine_challenges);
 3. base-012, copied up to its Completionist+ run, plays N challenge runs and stops: every one has its challenge field set,
-   on the challenge deck at stake 1, and is the first challenge by id that the game offered and hadn't recorded as won;
+   on the challenge deck at stake 1, and is, of the challenges offered and not won, the one with the fewest runs so far, ties by id;
 4. started again, it plays no more runs (the phase is over and doesn't spin);
 5. the whole save replays on a new profile: 0 mismatches, every run selectable, and the game's record holds exactly the
    challenges the run list shows won.
@@ -58,7 +58,7 @@ def main():
     if cplus is None:
         raise SystemExit(f"{a.base} hasn't reached Completionist+")
     fresh = saves.new_sim(a.src, runs[0])
-    pick, why = saves.next_challenge(fresh)
+    pick, why = saves.next_challenge(fresh, [])
     check("a new profile is offered no challenge, and the reason is the game's (5 decks won, set_challenge_unlock)",
           fresh.env.save_options()["challenges"] == [] and pick is None and "5 decks" in why and "set_challenge_unlock" in why, why)
     del fresh
@@ -94,10 +94,10 @@ def main():
 
     def each(i, run, sim):          # the pick the rule makes for the next run, on the profile as the replay has it
         if i >= cplus:
-            expected[i + 1] = saves.next_challenge(sim)[0]
+            expected[i + 1] = saves.next_challenge(sim, played[:i])[0]
     sim, got = saves.replay(a.src, played, each=each)
     picks = [(i, r["challenge"], expected.get(i)) for i, r in enumerate(played, 1) if i > cplus]
-    check("each run's challenge is the first by id that the game offered and hadn't recorded as won",
+    check("each run's challenge is the offered, unwon one with the fewest runs so far, ties by id",
           all(have == want for _, have, want in picks), str([p for p in picks if p[1] != p[2]][:3]))
     check("the whole save replays on a new profile: 0 mismatches, every run selectable",
           not got["mismatches"] and not got["unselectable"], f"mismatches {got['mismatches'][:2]}, unselectable {got['unselectable'][:5]}")

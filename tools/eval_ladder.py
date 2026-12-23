@@ -262,7 +262,9 @@ def compare(arms, pairs, logged, src, workers, verify=False):
     for k, g in games.items():
         n, w = len(g), sum(r["won"] for r in g.values())
         b = [r["blinds"] for r in g.values()]
-        out["arms"][k] = {"games": n, "won": w, "rate": round(w / n, 4) if n else None,
+        lo, hi = wilson(w, n) if n else (None, None)
+        out["arms"][k] = {"games": n, "won": w, "rate": round(w / n, 6) if n else None,
+                          "rate_low95": round(lo, 6) if n else None, "rate_high95": round(hi, 6) if n else None,
                           "blinds_mean": round(sum(b) / n, 4) if n else None,
                           "share12": round(sum(x >= 12 for x in b) / n, 4) if n else None,
                           "best": max(b, default=None), "errors": sum(1 for r in files[k][1:] if r.get("error")),

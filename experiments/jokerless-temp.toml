@@ -1,0 +1,74 @@
+# The frozen Jokerless specialist at three temperatures (docs/hypotheses-v7.md, 2026-12-22, the cplus3-finish task). No training, no search.
+# Run: python3 tools/experiment.py run jokerless-temp --work <work folder>
+
+question = "How often does the frozen Jokerless specialist (v7xs-jokerless best.pt) win Jokerless at temperature 0, 0.5 and 1, on the same new seeds?"
+why = """A save needs Jokerless for all 20 challenges. Without search a game takes seconds, so a small win rate can be enough if it is known. \
+At least 35 wins in 30,000 (0.00115) in the best arm: a save wins it with a 90% chance within 2,000 runs, and the saves play it at that \
+temperature. Fewer: Jokerless isn't reachable with these weights in a sane number of runs, and the next step on record is training, which is chud's decision."""
+by = "The task is chud's (2026-12-22), reviewed by Claude. T1 to T5 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "best.pt at temperature 0: 0 wins in 2,000 games (jokerless-test 1,000, jokerless-search's policy arm 1,000), 8.12 blinds a game.",
+  "In training at temperature 1: 23 replay-verified wins in 106,464 games, 21 of them on retried seeds; the 2 on fresh seeds (of 53,356 fresh games) came in rounds 969 and 974, and best.pt is round 980.",
+  "With the shop search at temperature 0: 1 of 1,000, at 340 s a game against 1.3 s without. On the 12 cplus3 saves: 0 of 13.",
+]
+limits = [
+  "best.pt only; the rate of other rounds isn't measured.",
+  "Outside a save: every card is unlocked here, and some jokers are locked on the saves. Jokerless has no jokers, but locked vouchers and other cards could change the rate.",
+  "At 30,000 games a rate under about 0.0001 can't be told from 0.",
+]
+checks = ["repo", "experiment"]
+
+[[step]]
+name = "t0"
+what = "v7xs-jokerless best.pt, frozen, no search, at temperature 0, plays Jokerless on the first 30,000 seeds of the new seed set jokerless-temp."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/t0.jsonl",
+       "--temp", "0", "--challenge", "c_jokerless_1", "--games", "30000", "--seed-set", "jokerless-temp", "--workers", "12"]
+
+[[step]]
+name = "t05"
+what = "v7xs-jokerless best.pt, frozen, no search, at temperature 0.5, plays Jokerless on the first 30,000 seeds of the new seed set jokerless-temp."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/t05.jsonl",
+       "--temp", "0.5", "--challenge", "c_jokerless_1", "--games", "30000", "--seed-set", "jokerless-temp", "--workers", "12"]
+
+[[step]]
+name = "t1"
+what = "v7xs-jokerless best.pt, frozen, no search, at temperature 1, plays Jokerless on the first 30,000 seeds of the new seed set jokerless-temp."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/t1.jsonl",
+       "--temp", "1", "--challenge", "c_jokerless_1", "--games", "30000", "--seed-set", "jokerless-temp", "--workers", "12"]
+
+[measure]   # paired by seed; every win replayed on the untouched game
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--workers", "12",
+       "--compare", "t0={out}/t0.jsonl", "t05={out}/t05.jsonl", "t1={out}/t1.jsonl",
+       "--pairs", "t1_vs_t0=t1:t0", "t05_vs_t0=t05:t0", "--verify-wins"]
+
+[[prediction]]
+id = "T1"
+says = "At temperature 1 it wins at least 1 of 30,000"
+when = [["arms.t1.won", ">=", 1]]
+confidence = 0.85
+
+[[prediction]]
+id = "T2"
+says = "No arm wins 35 or more (0.00115, the rate a save needs)"
+when = [["arms.t0.won", "<", 35], ["arms.t05.won", "<", 35], ["arms.t1.won", "<", 35]]
+confidence = 0.8
+
+[[prediction]]
+id = "T3"
+says = "Temperature 1 gets less far than temperature 0: the 95% interval of the paired difference in the hardest blind beaten is below 0"
+when = [["pairs.t1_vs_t0.hardest_high95", "<", 0]]
+confidence = 0.8
+
+[[prediction]]
+id = "T4"
+says = "Temperature 0 wins at least 1 of 30,000"
+when = [["arms.t0.won", ">=", 1]]
+confidence = 0.75
+
+[[prediction]]
+id = "T5"
+says = "Every win replays on the untouched game to a win"
+when = [["arms.t0.wins_replayed.bad", "==", []], ["arms.t05.wins_replayed.bad", "==", []], ["arms.t1.wins_replayed.bad", "==", []]]
+confidence = 0.95

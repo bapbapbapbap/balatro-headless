@@ -1,0 +1,85 @@
+# The 12 cplus3 saves played on for one night with the parts of the cplus3-finish task and no training (docs/hypotheses-v7.md, 2026-12-22).
+# Run: python3 tools/experiment.py run cplus3-resume --work <work folder>
+
+question = "Played on for one night with about 10,000 tries at Jokerless a save, how many of the 12 cplus3 saves win all 20 challenges?"
+why = """C+++ is a Gold sticker on all 150 jokers and all 20 challenges won on one save. No save has won Jokerless, and until 2026-12-22 the pick \
+rule held back the challenges after it. jokerless-temp measured the frozen specialist at 7 wins in 30,000 at temperature 0, 1.7 s a game: about \
+9,900 tries, 4.7 hours, for a 90% chance. If saves win all 20, what is left for C+++ is stickers and the locked jokers. If none does in \
+thousands of tries, the rate on a save is lower than the one measured with every card unlocked."""
+by = "The run and its settings are chud's (2026-12-22), reviewed by Claude. The time limit, the unlock run first, the numbers of runs and R1 to R6 are Claude's, reviewed by chud; chud gave no predictions."
+registered = "docs/hypotheses-v7.md"
+
+seen = [
+  "jokerless-temp: 7 wins in 30,000 at temperature 0 (0.00023, 95% interval 0.00011 to 0.00048), with every card unlocked. On the 12 saves: 0 wins in 13 runs, with the shop search.",
+  "The 12 saves before this run: at most 15 of 20 challenges won (001, 006, 008, 009, 010), 13 on three, 9 on two, none played on two; 2,877 challenge runs in all.",
+  "On a copy of cpp3-010 the new pick rule won Omelette, Rich, X-ray and Typecast in 10 challenge runs: 19 of 20, all but Jokerless (0 of 5, at temperature 1).",
+  "In the timing of unlock-shop, all 12 copies unlocked Throwback in their first run, by the save-and-continue.",
+  "The hardest other challenges on the saves: Fragile 8 wins in 1,430 runs, Golden Needle 5 in 417, Luxury 10 in 477.",
+]
+limits = [
+  "One night, not a fixed number of runs: the 9 hours start with the rebuild of each save (about 40 minutes), and a save that wins Jokerless early plays slower sticker runs for the rest. All 12 go side by side from the start, so the limit cuts off no save for being slow, but runs per save differ.",
+  "While another challenge is still unwon, the pick rule splits the tries between it and Jokerless.",
+  "The rate at Jokerless was measured outside a save; locked vouchers and cards could change it.",
+  "No baseline arm. Not cplus3-save's run: other settings, so P1 to P8 aren't scored from it.",
+]
+checks = ["repo", "experiment", "save-moves", "hand-limit"]
+
+[[step]]
+name = "backup"
+what = "Copy the 12 saves and their logs to saves/cplus3-before-resume, and compare every save with its copy byte by byte. Nothing else starts if one differs."
+cmd = ["bash", "-c", """mkdir -p {work}/saves/cplus3-before-resume && cp -n {work}/saves/cplus3/cpp3-0??.* {work}/saves/cplus3-before-resume/ && \
+for f in {work}/saves/cplus3/cpp3-0??.jsonl; do cmp "$f" {work}/saves/cplus3-before-resume/"$(basename "$f")" || exit 1; done && \
+[ "$(ls {work}/saves/cplus3-before-resume/cpp3-0??.jsonl | wc -l)" = 12 ] && echo "12 saves backed up and compared" """]
+
+[[step]]
+name = "play"
+what = """Play the 12 saves on for at most 9 hours, 12 side by side. Each first plays unlock runs until it has 101 (one more than on file for ten \
+of them), without the shop search: a save-and-continue unlocks nothing inside a challenge, so Throwback needs one deck run first. Then challenge \
+runs, up to 11,000 a save with those on file (at most 400), each the unwon challenge offered with the fewest runs so far: Jokerless with \
+v7xs-jokerless best.pt at temperature 0 and no search, every other with add7. Then the sticker runs on Blue Deck at Gold, as in cplus3-save. \
+Seeds go on from the name cpp3."""
+cmd = ["bash", "tools/for_hours.sh", "9", "{out}/play.lock",
+       "{python}", "tools/play_saves.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--dir", "{work}/saves/cplus3",
+       "--name", "cpp3", "--saves", "12", "--workers", "12", "--start-from", "{work}/saves/base", "base", "--stickers", "b_blue",
+       "--past-cplus", "12500", "--seed-name", "cpp3", "--rehearse", "--feats", "--unlock-runs", "101", "--boss-sells",
+       "--challenge-runs", "11000", "--challenge-weights", "c_jokerless_1={work}/runs/v7xs-jokerless/best.pt"]
+
+[measure]   # --past-cplus 1: the night ends by the clock, so no number of runs is asked of a save
+cmd = ["{python}", "tools/measure_saves.py", "--src", "{src}", "--dir", "{work}/saves/cplus3", "--name", "cpp3", "--saves", "12",
+       "--workers", "12", "--past-cplus", "1"]
+
+[[prediction]]
+id = "R1"
+says = "At least one save wins Jokerless"
+when = [["challenges.by_challenge.c_jokerless_1.saves_won", ">=", 1]]
+confidence = 0.93
+
+[[prediction]]
+id = "R2"
+says = "At least 6 of the 12 saves win all 20 challenges"
+when = [["challenges.saves_all_won", ">=", 6]]
+confidence = 0.65
+
+[[prediction]]
+id = "R3"
+says = "Not every save wins all 20"
+when = [["challenges.saves_all_won", "<", 12]]
+confidence = 0.8
+
+[[prediction]]
+id = "R4"
+says = "No save reaches 150 of 150 Gold stickers, so no C+++"
+when = [["past_cplus.stickers_at_end.most", "<", 150]]
+confidence = 0.98
+
+[[prediction]]
+id = "R5"
+says = "Throwback is unlocked on all 12"
+when = [["unlocks.by_joker.j_throwback.unlocked", "==", 12]]
+confidence = 0.96
+
+[[prediction]]
+id = "R6"
+says = "All 12 replay on new profiles, every run the same and selectable"
+when = [["mismatches", "==", 0], ["unselectable", "==", 0]]
+confidence = 0.9
