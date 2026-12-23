@@ -161,6 +161,10 @@ class BalatroEnv:
         """{"centers"|"blinds"|"tags": [keys]} the profile has discovered (boot.lua H.discovered_keys)."""
         return {k: list(v) for k, v in (to_py(self.H.discovered_keys()) or {}).items()}
 
+    def collection_keys(self):
+        """Every card, blind and tag the game's collection counts (boot.lua H.collection_keys): 340."""
+        return list(to_py(self.H.collection_keys()) or [])
+
     def jokers_held(self):
         return list(to_py(self.H.jokers_held()) or [])
 

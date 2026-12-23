@@ -417,3 +417,12 @@ A turn is the step's own mean time, so an impossible box can't hide the rest. Th
 - Stickers: from cpp3-006's 39, each joker's rate is its stickers earned per hour it was open, over the 12 copies, taken as constant. 20,000 simulated saves: mean 16.8 h, median 14.8. DNA is the slowest (8 earned, 9.8 h each).
 - A lock still shut after its turn waits for a sticker turn. For Stuntman (37% of saves, if its time is exponential) that adds 0.1 h a save on average, in the same simulation.
 - A save that is meant to finish is never reset.
+
+## Found 2026-12-23 while building the order: on the cplus3 saves, some runs labelled add7 were played by the Jokerless weights
+
+`tools/play_save.py` kept add7's weights as `model.state_dict()`, a view of the live model. The first run played with `--challenge-weights` overwrote them, so every later `--weights` run of the same launch was played by those other weights
+while its record says add7. The networks and their training are not at fault.
+
+- At most 1,736 runs of the 12 saves (`saves/cplus3`): those labelled add7 after a save's first Jokerless run (7 to 362 a save), mostly the last challenges, 62 of them won. Fewer in fact, since a relaunch loaded add7 again. Which ones wasn't worked out.
+- Not touched: the Jokerless runs, `eval_ladder` tests and `finish_copy.py` (one network each), training, and every replay (the moves are recorded). cplus3-save's and cplus3-resume's hours and wins stand as played; only "add7 won these challenges" doesn't hold for those runs.
+- Fixed with the order. `tests/challenge_weights_check.py` plays two runs in one launch and in two, and wants the same moves: it fails with the old line and passes now.

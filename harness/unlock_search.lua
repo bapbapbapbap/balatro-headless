@@ -60,38 +60,7 @@ function H.locked_joker_keys()
   return table.concat(out, " ")
 end
 
--- Part 3: what the game's state is worth for unlocks right now, without the jokers unlocked so far (the rehearsal counts those
--- itself): for every joker still locked, its progress (boot.lua H.unlock_progress). alive = false: the run is over, so only the
--- progress the profile keeps counts (the discovery count, 'discover_amount'); the rest is read off this run.
-function H.unlock_worth(alive)
-  local w = 0
-  for k, p in pairs(H.unlock_progress()) do
-    local u = G.P_CENTERS[k].unlock_condition
-    if alive or (u and u.type == 'discover_amount') then w = w + p end
-  end
-  return w
-end
-
 function H.ante_now() return G.GAME and G.GAME.round_resets and G.GAME.round_resets.ante or 0 end
-
--- The consumable slot of each offered use of a held Tarot card, by action index: "<index> <slot>" lines.
-function H.tarot_uses()
-  local out = {}
-  for i, a in ipairs(H._encoded_actions or {}) do
-    if a.type == "use_consumable" then
-      local c = G.consumeables.cards[a.i]
-      if c and c.ability.set == "Tarot" then out[#out + 1] = i .. " " .. a.i end
-    end
-  end
-  return table.concat(out, "\n")
-end
-
--- A key for "this decision point": the state, the round and the hand as it is. Tarot uses are screened once per key.
-function H.decision_key()
-  local g = G.GAME
-  return table.concat({ H.state_name(), g.round or 0, g.round_resets.ante or 0, g.current_round.hands_played or 0,
-                        g.current_round.discards_used or 0, #G.consumeables.cards, #(G.hand and G.hand.cards or {}) }, ":")
-end
 
 -- Part 4: the ante 8 Boss Blind of a run, being played (not won yet).
 function H.in_last_boss()

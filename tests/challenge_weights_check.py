@@ -1,63 +1,88 @@
-"""Weights by challenge, for saves (tools/play_save.py --challenge-weights, --challenge-search; docs/hypotheses-v7.md, 2026-12-21, the
-jokerless-search task), on a copy of base-012 up to its Completionist+ run:
-1. run 1 past C+ is the challenge the rule picks, played with the other weights given for it (--challenge-weights <it>=<weights>);
-2. run 2, launched with other weights only for c_jokerless_1 (and the search there), is played with --weights and no search;
-3. each run records the weights and the search it used;
-4. the whole save replays on a new profile: 0 mismatches, every run selectable. The replay needs neither the weights nor the search.
+"""Weights by step and by challenge, for saves (tools/play_save.py --finish-weights, --challenge-weights, --challenge-search;
+docs/hypotheses-v7.md, 2026-12-21, the jokerless-search task; docs/hypotheses-cplusplus.md, 2026-12-23, the cplus3-list task), on a copy of
+the first 12 runs of tests/fixtures/ghost_dropped.jsonl, with wins on 8 decks, so the game offers challenges (at run 13 a deck is due). The order is cut down to the step a
+run is wanted from; nothing else is changed:
+1. run 13, a challenge, is played with the other weights given for it (--challenge-weights <it>=<weights>);
+2. run 14, launched with other weights only for c_jokerless_1 (and the search there), is played with --weights and no search;
+3. run 15, from the last step (stickers), is played with --finish-weights;
+4. each run records its step, the weights and the search it used;
+5. two runs in one launch, the first with other weights, are the same as in two launches (until 2026-12-23 the second was played with
+   the first's weights);
+6. the whole save replays on a new profile: 0 mismatches, every run selectable. The replay needs neither the weights nor the search.
 
-The game offers Jokerless only once 15 challenges are won (set_challenge_unlock: completed + 5, in the game's order, Jokerless last),
-and no save on file has that, so run 1 is the rule's own pick rather than Jokerless; the rule isn't changed for a check.
-
-  python3 tests/challenge_weights_check.py <game source> <weights> <other weights> <base-012.jsonl>
+  python3 tests/challenge_weights_check.py <game source> <weights> <other weights>
 """
 import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, d) for d in ("tools", "train", "harness")]
+PATHS = sys.path[:3]
+import savelist  # noqa: E402
 import saves  # noqa: E402
-from play_saves import copy_start  # noqa: E402
+FIXTURE = os.path.join(ROOT, "tests", "fixtures", "ghost_dropped.jsonl")
+# play_save.py with the order cut down to one step; the stickers' step is given a run on the first deck (Blue isn't at Gold here)
+PLAY = """
+import sys
+sys.path[:0] = {paths!r}
+import savelist, play_save
+step = getattr(savelist, {step!r})
+if {step!r} == "stickers":
+    def stickers(sim, played, spent): return savelist.Run("stickers", "b_red", 1)
+    step = stickers
+savelist.ORDER = ((step, None),)
+sys.argv = ["play_save.py"] + sys.argv[1:]
+play_save.main()
+"""
 
 
 def main():
-    src, weights, other, base = sys.argv[1:5]
-    weights, other = os.path.abspath(weights), os.path.abspath(other)
+    src, weights, other = sys.argv[1], os.path.abspath(sys.argv[2]), os.path.abspath(sys.argv[3])
     fails = []
 
     def check(name, ok, note=""):
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"  ({note})" if note and not ok else ""), flush=True)
         fails.extend([] if ok else [name])
 
-    runs = saves.read(base)
-    cplus = saves.cplus_run(runs)
     with tempfile.TemporaryDirectory() as folder:
         save, log = os.path.join(folder, "chw-001.jsonl"), os.path.join(folder, "chw-001.log")
-        copy_start(base, save)
-        sim, got = saves.replay(src, saves.read(save))
-        first = saves.next_challenge(sim, runs[:cplus])[0]
+        start = open(FIXTURE).readlines()[:12]
+        open(save, "w").writelines(start)
+        sim, _ = saves.replay(src, saves.read(save))
+        first = savelist.challenges(sim, [], {}).challenge
         del sim
 
-        def play(n, extra):
-            cmd = [sys.executable, os.path.join(ROOT, "tools", "play_save.py"), "--src", src, "--weights", weights, "--save", save,
-                   "--challenge-runs", str(n)] + extra
+        def play(step, n, *extra, save=save):
+            cmd = [sys.executable, "-c", PLAY.format(paths=PATHS, step=step), "--src", src, "--weights", weights, "--save", save,
+                   "--last-run", str(n), *extra]
             with open(log, "a") as f:
                 return subprocess.run(cmd, stdout=f, stderr=subprocess.STDOUT).returncode
-        codes = [play(1, ["--challenge-weights", f"{first}={other}"]),
-                 play(2, ["--challenge-weights", f"c_jokerless_1={other}", "--challenge-search", "c_jokerless_1"])]
+        twice = os.path.join(folder, "one-launch", "chw-001.jsonl")         # the same name: the same seeds
+        os.makedirs(os.path.dirname(twice))
+        open(twice, "w").writelines(start)
+        pool = ThreadPoolExecutor(1)
+        both = pool.submit(play, "challenges", 14, "--challenge-weights", f"{first}={other}", save=twice)
+        codes = [play("challenges", 13, "--challenge-weights", f"{first}={other}"),
+                 play("challenges", 14, "--challenge-weights", f"c_jokerless_1={other}", "--challenge-search", "c_jokerless_1"),
+                 play("stickers", 15, "--finish-weights", other), both.result()]
         played = saves.read(save)
-        new = played[cplus:cplus + 2]
-        ok = codes == [0, 0] and len(new) == 2 and all(r.get("challenge") for r in new)
-        check(f"two challenge runs past C+ ({', '.join(str(r.get('challenge')) for r in new)})", ok, f"{codes} {open(log).read()[-600:]}")
+        new = played[12:]
+        ok = codes == [0, 0, 0, 0] and len(new) == 3
+        check(f"three runs: {', '.join(str(r['challenge'] or r['phase']) for r in new)}", ok, f"{codes} {open(log).read()[-900:]}")
         if ok:
-            check(f"run 1 ({new[0]['challenge']}, the rule's pick) was played with the other weights, run 2 ({new[1]['challenge']}) with "
-                  "--weights", new[0]["challenge"] == first and new[0]["weights"] == other and new[1]["weights"] == weights
-                  and new[1]["challenge"] != "c_jokerless_1", str([(r["challenge"], r["weights"]) for r in new]))
-            check("each run records the search it used: none for either", all("search_used" in r and r["search_used"] is None for r in new))
-            sim, got = saves.replay(src, played)
+            got = [(r["phase"], r["challenge"] == first, r["weights"]) for r in new]
+            check("the challenge's own weights, then --weights, then --finish-weights for the last step",
+                  got == [("challenges", True, other), ("challenges", False, weights), ("stickers", False, other)], str(got))
+            check("each run records the search it used: none", all(r["search_used"] is None for r in new))
+            one = [(r["challenge"], r["weights"], r["acts"]) for r in saves.read(twice)[12:]]
+            check("the same two runs in one launch: the same moves", one == [(r["challenge"], r["weights"], r["acts"]) for r in new[:2]],
+                  str([(c, w, len(m)) for c, w, m in one]))
+            _, bad = saves.replay(src, played)
             check(f"the whole save ({len(played)} runs) replays on a new profile: 0 mismatches, every run selectable",
-                  not got["mismatches"] and not got["unselectable"], f"{got['mismatches'][:2]} {got['unselectable'][:5]}")
+                  not bad["mismatches"] and bad["unselectable"] in ([], None), f"{bad['mismatches'][:2]} {bad['unselectable'][:5]}")
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}")
     raise SystemExit(1 if fails else 0)
 

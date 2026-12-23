@@ -7,7 +7,7 @@ game with save base-007's first 14 runs (tests/fixtures/ghost_dropped.jsonl):
 4. a save whose run says reopen_before replays with it: selectable, the same, Ghost unlocked;
 5. a reopen on a profile with nothing dropped changes nothing the game records;
 6. the rule (tools/play_save.py unstick): reopen once for the decks earned but locked, play the first deck at White until a
-   win, and stop if a win since the reopen didn't open them.
+   win, and let the order go on if a win since the reopen didn't open them.
 
   python3 tests/reopen_check.py <game source>
 """
@@ -70,17 +70,17 @@ def main():
     def run(won, reopen=None):
         return {"progress": {"won": won}, "reopen_before": reopen}
     rows = [
-        ([], [run(True)], (None, None)),                                                  # nothing earned: stop as before
-        (["b_ghost"], [run(True)], ((FIRST, ["b_ghost"]), None)),                         # earned and locked: reopen
-        (["b_ghost"], [run(True), run(False, ["b_ghost"])], ((FIRST, None), None)),       # reopened, lost: again, no reopen
-        (["b_ghost"], [run(True), run(False, ["b_ghost"]), run(False)], ((FIRST, None), None)),
-        (["b_ghost"], [run(False, ["b_ghost"]), run(True)], None),                        # reopened and won since: stop
-        (["b_ghost"], [run(True, ["b_nebula"]), run(True)], ((FIRST, ["b_ghost"]), None)),  # an earlier reopen for another deck
+        ([], [run(True)], (None, None)),                                          # nothing earned: the order goes on
+        (["b_ghost"], [run(True)], (FIRST, ["b_ghost"])),                         # earned and locked: reopen
+        (["b_ghost"], [run(True), run(False, ["b_ghost"])], (FIRST, None)),       # reopened, lost: again, no reopen
+        (["b_ghost"], [run(True), run(False, ["b_ghost"]), run(False)], (FIRST, None)),
+        (["b_ghost"], [run(False, ["b_ghost"]), run(True)], (None, None)),        # reopened and won since: the order goes on
+        (["b_ghost"], [run(True, ["b_nebula"]), run(True)], (FIRST, ["b_ghost"])),  # an earlier reopen for another deck
     ]
-    out = [unstick(stand_in(d), p) for d, p, _ in rows]
-    ok = all(o == want for o, (_, _, want) in zip(out, rows) if want is not None) and out[4][0] is None and out[4][1]
-    check("6. the rule: reopen once for decks earned but locked, the first deck at White until a win, stop if a win didn't do it",
-          ok, str(out))
+    got = [unstick(stand_in(d), p) for d, p, _ in rows]
+    out = [(r and (r.back, r.stake), again) for r, again in got]
+    check("6. the rule: reopen once for decks earned but locked, the first deck at White until a win, then the order goes on",
+          out == [want for *_, want in rows], str(out))
 
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}", flush=True)
     sys.exit(1 if fails else 0)

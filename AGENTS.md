@@ -29,7 +29,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | Ask and answer a question (any test with predictions) | `docs/experiments.md`, `experiments/<name>.toml`, `tools/experiment.py` (new, register, run, score) |
 | Play, prove, profile or measure a save | `tools/play_save.py`, `train/verify_games.py --save`, `tools/save_profile.py`, `tools/measure_save.py`; all replay through `train/saves.py` |
 | Play save after save, and measure what one takes | `tools/play_saves.py`, `tools/measure_saves.py` |
-| Play past Completionist+ for the Gold stickers | `tools/play_save.py --stickers b_blue [--rehearse]`, `train/rehearse.py`, `docs/hypotheses-cplusplus.md` |
+| Play on to C+++ in its fixed order, and see what is open | `train/savelist.py`, `tools/play_save.py`, `docs/hypotheses-cplusplus.md` |
 | C+++ (100% of the game) and the algorithm for each of its goals | `docs/hypotheses-cplusplus.md` (2026-12-22, the cplus3-machine task), `train/goals.py`, `tests/goals_check.py`; tried on copies of saves: `tools/goal_programs.py` |
 | The first full C+++ (replay pending): record, fingerprints, scripts, what is next | `docs/cplus3-first.md`, `analysis/cplus3_first/` |
 | The trainer | `train/train.py` = main loop; its docstring maps the parts (`options.py` = every setting, `rollout.py`, `ppo.py`, `credit.py`, `rewards.py`, `model.py`, `sim.py`, `imitate.py`, ...) |
