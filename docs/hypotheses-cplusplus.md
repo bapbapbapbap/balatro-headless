@@ -295,3 +295,45 @@ The test is chud's (the cplus3-machine task, 2026-12-22), reviewed by Claude. It
 - Copies, not saves: nothing here changes a save, and what a program's runs cost or earn a save besides its joker isn't measured.
 - Seconds are with 12 copies side by side on chud's laptop.
 - Vouchers, decks, challenges and stickers aren't in it.
+
+## Added 2026-12-23, after chud's messages (the cplus3-list task): C+++ as one list, a reward that wants the list done, and v7xs-finisher, registered before its code
+
+The idea is chud's: C+++ is a single list of requirements, the reward wants the list done, and the Jokerless network carries on into the stickers. The mechanics below are
+Claude's, reviewed by chud. L1 to L3 are Claude's; chud gave none. This replaces the gap test's fix to `Stake` and any separate sticker expert.
+
+**The list.** 525 boxes on one save: 340 to collect, 15 decks at Gold, 150 jokers at Gold, 20 challenges. `train/savelist.py` names them and reads which are ticked from the
+game's own record. Nothing of ours counts them.
+
+**The reward, `save`:** 1 for each box a step ticks, whatever kind, plus 0.01 for each blind beaten (Jokerless is won too rarely to learn from its win alone). `shaping` and
+`build_shaping` go down to 0.01 with it. The critic starts from blinds, about 100 times too big: only it trains until its explained variance is above 0 for both networks on games
+it hasn't trained on, 3 rounds in a row, measured against the discounted returns themselves. No policy update before that, however many rounds it takes.
+
+**The input:** 1 on a visible card that would tick an open box in this game: a joker without Gold in a run at Gold, or anything not collected yet where the game collects (it collects nothing in a
+challenge). 0 elsewhere.
+
+**Practice lists.** Each game's list is drawn from its seed and put on the game's own profile, so reward and input read the same record they read on a save. Start: cpp3-006 past C+
+(39 Gold stickers), everything unlocked, the decks ticked, every challenge ticked but Jokerless in Jokerless games. Half the games have 1 to 20 jokers open, the other half 21 to all 111.
+The collection is one of the real leftovers under "Already seen", drawn at random.
+
+**The run, v7xs-finisher.** From v7xs-jokerless best.pt; Blue at Gold, a quarter of the games Jokerless; everything else as v7xs-jokerless. No best.pt: checkpoints every 10,000 games.
+- First 90 minutes, then the test: 2,000 new Gold games with 1 to 20 jokers open, the start weights against the 90-minute weights on the same seeds and lists, temperature 0. It passes if the 95% interval
+  of the paired difference in boxes ticked a game is above 0. If not, the run stops there.
+- If it passes, 10 more hours, then the checkpoints are compared on 2,000 other games.
+
+**The test of L1 to L3** (its form is registered on its own before its data). New seeds, temperature 0, runs and hours both reported. Games are independent: each starts from the same kind of list, none carries over.
+- L1: after the run, the network ticks more boxes per hour than add7 with `Stake`, both starting from cpp3-006's 39 Gold stickers (the other 111 open): 55%.
+- L2: it does so when only the last 10 stickers are open (which 10 is drawn by seed): 60%.
+- L3: Jokerless stays at 7 blinds a game or more: 65%.
+
+**Already seen, so not predictions**
+- v7xs-jokerless best.pt: 8.12 Jokerless blinds a game (add7 4.27); Blue Gold 3.9% (add7 11.3%).
+- PPO from add7 lost wins or gained nothing in every unlock run (v7xs-unlock -5.7 points; -fresh, -noent, -winonly no gain). It did work for Jokerless.
+- On 40 of c12's games (a cloud chat, not in the repo): this reward is 0.15 a game while the two shapings at 1.0 move 24, and the move that beats a blind nets -0.65 instead of +0.34.
+- `Stake` on 430 of c12's runs with only DNA missing: offered in 42, taken in 4, sold in all 4. "Always take it, never sell it": 0 stickers in 188 runs.
+- What the 12 cplus3 copies still had to collect when their first sticker run began, from their logs and from replaying the runs that found it (exploratory, today): nothing on four (c08, c09, c10, c11), else Ankh (c02, c04),
+  Black Hole (c01), Medium (c05), Wraith (c06), Ankh and Cryptid (c12), Ankh, Medium and Wraith (c03). c07 had one, not identified, so it is left out. A few of the replayed runs differed from the record, because the profile put on was the
+  copy's last one, not the one at that run.
+
+**Limits**
+- Boxes are rare: at about 4% Gold wins and 1 to 20 open jokers, something like 0.01 to 0.02 a game. With 2,000 pairs the 90-minute test sees a gain of about half or more; a smaller real gain fails it.
+- One run, one training seed. L1 and L2 compare policies on lists, not whole saves; a new save from run 1 to 525 boxes is its own registration.
