@@ -181,3 +181,39 @@ Claude's, reviewed by chud. R1 and R2 are Claude's; chud gave none. Form: `exper
 - The same seeds as rehearsal-test, so a change is the fix's, not the seeds'; but these seeds have been seen, and their numbers are known.
 - It reaches only the last shop of a Gold run; it says nothing direct about unlock-search's parts 3 and 4.
 - The 4 seeds that failed in rehearsal-test can finish now; the totals are over the seeds both runs scored and over all of this run's, side by side.
+
+## Added 2026-12-22, after chud's messages (the cplus3-machine task): what C+++ is, and every goal compiled into an algorithm: the design
+
+The idea is chud's, reviewed by Claude: a pipeline is idea to code, so every goal the bot has never reached is a condition in the game, and a condition
+becomes an algorithm. That a joker's Gold sticker is an unlock like any other, and that nothing rewards going for it, is chud's too. The code and
+the details are Claude's, reviewed by chud.
+
+**This section was written after a draft of the code and after the exploratory games listed below.** It registers no prediction. The tests that
+will be scored get their own sections, before their data.
+
+**C+++, by chud (2026-12-22):** 100% of the game on one save. Pick everything up once, Gold Stake on every deck, Gold Stake on every joker, all the
+challenges. These are the four parts of the game's own profile bar (`functions/UI_definitions.lua`, `create_progress_box`): the collection (340: 150 jokers, 52
+consumables, 32 boosters, 32 vouchers, 24 tags, 30 blinds, 15 decks, 5 editions), deck stakes, joker stickers, challenges. Earlier sections and
+documents define C+++ as C++ and the 20 challenges, which leaves out the collection. This definition replaces that one. The game's 31
+achievements aren't part of it; they come after C+++ (chud, 2026-12-22).
+
+**Design** (`train/goals.py`). Search at play time on the frozen policy, no training. Each goal's condition is read from the game's own table and compiled to
+a program: which deck, stake and mode to play, and which moves to add to the policy's own.
+- The 45 joker locks (`compile_goals`), from seven moves: take the play or discard the game's own check says unlocks it; dig for a set of
+  cards; get the cards that make what the goal counts; use them on cards that don't count yet; avoid a hand type; cap the jokers held; play on in Endless
+  Mode or skip blinds. What each consumable makes is read from the game.
+- The 150 stickers (`compile_stakes`, `Stake`): get the joker, hold it, win at Gold. One Gold run serves every open sticker. In shops and packs a move's score is
+  the policy's log-probability plus a reward for each missing joker it adds to what is held. No joker is forced. The size of the reward isn't set yet.
+- The collection (`compile_collection`, `Collect`): in White runs, take whatever is offered that the save lacks; skip a blind for its tag.
+- A run whose deck wasn't dealt what the goal needs is given up at the deal and counts as a run.
+- The programs read what a player can see: the hand, the shop, an open pack, and which cards the deck holds (the deck view), never their order.
+
+**Already seen, exploratory** (add7 at temperature 0, in the cloud, on practice profiles made from `cplus2u`'s; every game starts from the same profile)
+- Astronomer, with only Eris undiscovered: 22 unlocks in 260 runs, 75 s; 222 of the runs were given up at the deal. Brainstorm: 2 in 4 runs, 15 s. Hit the Road:
+  1 in 14, 6 given up, 35 s. Onyx Agate: 0 in 5, 40 s. One Astronomer run and one Brainstorm run replay move for move with `fast=False`, locked before
+  and unlocked after.
+- `Stake`: at reward 0, 3 of 3 games are the policy's own. At 2, 10 games took 2 missing jokers the policy would have passed; 1 win, no new sticker.
+- `Collect`: of the 59 things `cplus2u` lacks, 42 were picked up at least once over 43 runs, 70 s.
+
+**Not done.** Stuntman and Satellite have no moves of their own yet, only the deck and Endless Mode. The 16 locked vouchers' conditions, the 20 challenges and the
+15 decks aren't compiled. Nothing here is connected to `tools/play_save.py`, and no save has been played with it.
