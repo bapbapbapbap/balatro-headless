@@ -10,6 +10,10 @@ the most new stickers expected (0 if the run is lost) is played in the real run,
     r = Rehearser(needs)                  needs() -> the joker keys that still have no Gold sticker
     a = r.choose(sim, policy, o, a)       policy(o) -> index of the policy's own move; a: that move for this decision
 
+Rehearser(needs, few=10) plays the last-shop rule in a run with that many needed jokers or fewer (docs/hypotheses-cplusplus.md,
+2026-12-23, the last-shop task): with none held, leaving is worth 0, so it takes any swap that won in a rehearsal, or else rerolls
+unrehearsed while the money can still pay for a needed joker; from then on no needed joker is sold, in the rehearsals too.
+
 The real game is only read here; everything tried happens in a copy that is thrown away.
 """
 import json
@@ -45,6 +49,7 @@ function H.shop_jokers_now()
   end
   return table.concat(out, "\n")
 end
+function H.joker_room() return #G.jokers.cards < G.jokers.config.card_limit end
 -- What each joker would sell for, and whether its sale makes room (a Negative one's doesn't)
 function H.sales_now()
   local out = {}
@@ -54,6 +59,21 @@ function H.sales_now()
   return table.concat(out, "\n")
 end
 function H.money_now() return G.GAME.dollars - G.GAME.bankrupt_at end
+function H.reroll_cost() return G.GAME.current_round.reroll_cost end
+-- Every joker the shop can deal now, by the game's own pool of each rarity (a given rarity draws nothing at random), and its price as
+-- Card:set_cost has it, without an edition or a Rental sticker
+function H.shop_prices()
+  local out = {}
+  for _, rarity in ipairs({ 0, 0.8, 1 }) do
+    for _, k in ipairs((get_current_pool("Joker", rarity, nil, "sho"))) do
+      if k ~= "UNAVAILABLE" then
+        local cost = math.floor((G.P_CENTERS[k].cost + G.GAME.inflation + 0.5) * (100 - G.GAME.discount_percent) / 100)
+        out[#out + 1] = k .. " " .. math.max(1, cost)
+      end
+    end
+  end
+  return table.concat(out, "\n")
+end
 """
 
 
@@ -83,16 +103,38 @@ def in_a_copy(fn):
     return json.loads(msg)
 
 
+class Keeping:
+    """The policy, but never selling a joker still needed: its next best move instead."""
+
+    def __init__(self, sim, policy, needs):
+        self.sim, self.policy, self.needs = sim, policy, needs
+
+    def keep(self, o, a):
+        """a, or if that sells a needed joker, the policy's best move that doesn't."""
+        held = self.sim.env.jokers_held()
+
+        def sells(i):
+            d = str(self.sim.H.action_desc(i + 1)).split()
+            return d[0] == "sell_joker" and held[int(d[1]) - 1] in self.needs
+        return next(i for i in self.policy.ranked(o) if not sells(i)) if sells(a) else a
+
+    def __call__(self, o):
+        return self.keep(o, self.policy(o))
+
+
 class Rehearser:
     name = "last_boss"
 
-    def __init__(self, needs, screen=SCREEN, confirm=CONFIRM, keep=KEEP, rerolls=REROLLS, tag="rehearsal"):
+    def __init__(self, needs, screen=SCREEN, confirm=CONFIRM, keep=KEEP, rerolls=REROLLS, tag="rehearsal", few=0):
         self.needs, self.screen, self.confirm, self.keep, self.rerolls, self.tag = needs, screen, confirm, keep, rerolls, tag
+        self.few = few          # the last-shop rule plays runs with this many needed jokers or fewer; 0 = never
         self.run, self.plan, self.rolled, self.shops, self.log = None, [], 0, 0, []
+        self.searched, self.came_up = 0, {}         # the rule's: rerolls, and each needed joker seen on sale: after how many of them
 
     def start(self, run):
         """A new run: run names it, so its made-up futures are its own and the same every time."""
         self.run, self.plan, self.rolled, self.shops, self.log = run, [], 0, 0, []
+        self.searched, self.came_up = 0, {}
 
     # ---------------- moves, by their text (sim.H.action_desc) ----------------
 
@@ -105,8 +147,8 @@ class Rehearser:
                 return i
         return None
 
-    def choices(self, sim, needs):
-        """[(moves, what)]: what could be held besides leaving as it is."""
+    def choices(self, sim, needs, sell_to_pay=False):
+        """[(moves, what)]: what could be held besides leaving as it is. sell_to_pay: with room but too little money, a sale may pay."""
         money, sales, out = float(sim.H.money_now()), lines(sim.H.sales_now()), []
         for key, i, cost, room in lines(sim.H.shop_jokers_now()):
             if key not in needs:
@@ -114,9 +156,10 @@ class Rehearser:
             if room == "1":
                 if float(cost) <= money:
                     out.append(([f"buy {i}"], {"take": key, "sell": None}))
-                continue
+                if float(cost) <= money or not sell_to_pay:
+                    continue
             for k, price, makes_room in sales:
-                if makes_room == "1" and float(cost) <= money + float(price):
+                if (room == "1" or makes_room == "1") and float(cost) <= money + float(price):
                     out.append(([f"sell_joker {k}", f"buy {i}"], {"take": key, "sell": sim.env.jokers_held()[int(k) - 1]}))
         return out
 
@@ -161,17 +204,52 @@ class Rehearser:
             got.append(v)
         return sum(got) / len(got)
 
+    def best(self, sim, policy, options, needs):
+        """(worth, order, moves, what) of the best of these choices, or None: the best few of a first look, looked at again."""
+        rough = [(self.value(sim, policy, m, needs, "screen", self.screen), -j, m, w) for j, (m, w) in enumerate(options)]
+        rough = sorted((x for x in rough if x[0] is not None), reverse=True)[:self.keep]
+        return max([(self.value(sim, policy, m, needs, "confirm", self.confirm), j, m, w) for _, j, m, w in rough], default=None)
+
+    def ruled(self, needs):
+        """The last-shop rule plays this run."""
+        return 0 < len(needs) <= self.few
+
+    def search(self, sim, policy, needs):
+        """The last-shop rule with no needed joker held, so that leaving is worth 0: the moves to play now."""
+        options = self.choices(sim, needs, sell_to_pay=True)
+        note = {"shop": self.shops, "choices": len(options), "pick": None}
+        self.log.append(note)
+        best = self.best(sim, policy, options, needs)
+        if best:
+            note["value"] = best[0]
+            if best[0] > 0:
+                note["pick"] = best[3]
+                return best[2]
+        prices = [float(p) for k, p in lines(sim.H.shop_prices()) if k in needs]
+        money, cost = float(sim.H.money_now()), float(sim.H.reroll_cost())
+        room = bool(sim.H.joker_room())
+        sales = [float(p) for _, p, makes_room in lines(sim.H.sales_now()) if room or makes_room == "1"] + [0.0] * room
+        if prices and sales and money >= cost and money - cost + max(sales) >= min(prices):
+            note["pick"] = "reroll"
+            self.searched += 1
+            return ["reroll"]
+        return []
+
+    def look(self, sim, needs):
+        """Notes the needed jokers on sale."""
+        for k, *_ in lines(sim.H.shop_jokers_now()):
+            if k in needs:
+                self.came_up.setdefault(k, self.searched)
+
     def decide(self, sim, policy):
         """The moves to play now: [] = leave."""
         needs = set(self.needs())
+        if self.ruled(needs) and not needs & set(sim.env.jokers_held()):
+            return self.search(sim, policy, needs)
         options, leave = self.choices(sim, needs), ["end_shop"]
         note = {"shop": self.shops, "choices": len(options), "pick": None}
         if options:
-            rough = [(self.value(sim, policy, m, needs, "screen", self.screen), -j, m, w) for j, (m, w) in enumerate(options)]
-            rough = sorted((x for x in rough if x[0] is not None), reverse=True)[:self.keep]
-            base = self.value(sim, policy, leave, needs, "confirm", self.confirm)
-            final = [(self.value(sim, policy, m, needs, "confirm", self.confirm), j, m, w) for _, j, m, w in rough]
-            best = max(final, default=None)
+            base, best = self.value(sim, policy, leave, needs, "confirm", self.confirm), self.best(sim, policy, options, needs)
             note["leave"] = base
             if best and best[0] > base:
                 note.update(pick=best[3], value=best[0])
@@ -189,13 +267,19 @@ class Rehearser:
 
     def choose(self, sim, policy, o, a):
         """The move for this decision: the policy's own, except where a rehearsal found something better."""
+        needs = set(self.needs()) if self.few else set()
+        if self.ruled(needs):
+            policy = Keeping(sim, policy, needs)
+            if self.shops and self.final(sim):
+                self.look(sim, needs)
         if not self.plan:
-            if sim.stake != GOLD or not sim.H.action_desc(a + 1).startswith("end_shop") or not self.final(sim):
-                return a
-            self.shops += 1
-            self.plan = list(self.decide(sim, policy))
-            if not self.plan:
-                return a
+            if sim.stake == GOLD and sim.H.action_desc(a + 1).startswith("end_shop") and self.final(sim):
+                self.shops += 1
+                if self.ruled(needs):
+                    self.look(sim, needs)
+                self.plan = list(self.decide(sim, policy))
+            if not self.plan:           # from the last shop to the win, the rule sells no needed joker
+                return policy.keep(o, a) if self.ruled(needs) and self.shops and not sim.H.game_won else a
         i = self.find(sim, o, self.plan.pop(0))
         if i is None:
             raise RuntimeError("a rehearsed move isn't offered in the real run")
