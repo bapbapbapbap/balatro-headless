@@ -2099,3 +2099,9 @@ The run and its settings are chud's (2026-12-22), reviewed by Claude. The time l
 - While another challenge is still unwon, the pick rule splits the tries between it and Jokerless.
 - The rate at Jokerless was measured outside a save; locked vouchers and cards could change it.
 - No baseline arm. Not cplus3-save's run: other settings, so P1 to P8 aren't scored from it.
+
+## Added 2026-12-22, after chud's message (the cplus3-finish task): a correction of who decided the hours limit, unlock-shop and the resume's settings
+
+The two sections above call these chud's decisions: judging the Jokerless limit by hours, not running unlock-shop, and cplus3-resume's settings. Claude
+proposed all three in the project chat, after jokerless-temp's result and the timing, and chud adopted them. Nothing else in those sections changes:
+the limit was still moved after its data was seen, and R1 to R6 stand as registered. Details: TC-147 in `docs/transparent-changes.md`.

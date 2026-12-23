@@ -1287,3 +1287,17 @@ made (`docs/ledger.md`).
 - **When:** 2026-12-22, after the result was committed and before any run of cplus3-resume.
 - **Effect:** On what the saves do next only. T1 to T5 keep their grades. U1 to U5 (unlock-shop) stay ungraded: chud decided not to run it.
 - **Ledger rows:** none yet (the ledger ends at jokerless-test)
+
+## TC-147 (2026-12-22). Three decisions recorded as chud's alone were proposed by Claude and adopted by chud
+
+- **Kind:** a correction of who did what; no grade, prediction or rule changes (none of kinds A to H fits)
+- **Registered:** TC-146; `docs/hypotheses-v7.md`, the section of 2026-12-22 on the Jokerless limit (parts 1 and 2) and the registration of
+  cplus3-resume; the `by` line of `experiments/cplus3-resume.toml`
+- **What happened:** Those texts name chud as the one who decided (1) that the Jokerless limit is judged by hours, not runs, (2) that unlock-shop
+  isn't run, and (3) cplus3-resume's settings. In the project chat that evening, after jokerless-temp's result and the timing, Claude proposed all
+  three and wrote them as an instruction for chud to paste, with running unlock-shop named as the other choice. chud adopted the proposal and
+  passed it on to Claude Code, which had no way to see where it came from. Read each as "proposed by Claude, adopted by chud".
+- **When:** 2026-12-22, after chud objected to the note; written while cplus3-resume was starting, before any of its results were read.
+- **Effect:** On the credit only. The limit still changed after its data was seen, as TC-146 says, and the first limit, in runs, was Claude's too. The
+  form isn't edited, because its run has started.
+- **Ledger rows:** none
