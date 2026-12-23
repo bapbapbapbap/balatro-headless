@@ -18,7 +18,8 @@ Registered in [docs/hypotheses-cplusplus.md](../hypotheses-cplusplus.md) (2026-1
 trained from round 0; afterwards they explained 0.05 to 0.08. 11 wins and 3 boxes in 288 games, every win replayed. Two faults showed and
 were fixed: weights trained with this reward crashed `eval_ladder.py` and `play_save.py`, and `--compare` filed a pair under the wrong name.
 
-**Status:** not launched.
+**Status:** not trained. Launched 2026-12-23 14:43 and replaced before its first round by [v7xs-stickers](v7xs-stickers.md), which starts from
+add7 and leaves Jokerless to v7xs-jokerless.
 
 **Test (registered):** `experiments/finisher-test.toml`, after the run stops: stickers against add7 with `Stake` on real lists, Jokerless against
 v7xs-jokerless, paired by seed.
