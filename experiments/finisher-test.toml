@@ -1,0 +1,88 @@
+# The test of v7xs-finisher (docs/hypotheses-cplusplus.md, 2026-12-23, the cplus3-list task's second PR): round 200's final.pt against the best on
+# record for each step of a save's finish. Run it after the training stops, with nothing else running, since boxes an hour are wall-clock:
+#   python3 tools/experiment.py run finisher-test --work <work folder>
+
+question = "After 200 rounds paid for boxes ticked, can v7xs-finisher play a save's Jokerless and sticker steps as well as the best on record? It passes a step if the 95% interval of the paired difference (stickers: boxes a game; Jokerless: blinds a game) isn't wholly below 0."
+why = """It passes both: one network plays both steps of a new save. It passes one: it plays that step. None: add7 with Stake keeps the \
+stickers and v7xs-jokerless keeps Jokerless."""
+by = "The run and its reward are chud's, reviewed by Claude. L1 to L3 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "v7xs-jokerless best.pt, the run's start: 3.9% of 1,000 Blue Gold games won, 0.517 boxes a win on the practice lists; add7 won 11.3% on the same seeds.",
+  "v7xs-jokerless best.pt beats 8.12 Jokerless blinds a game at temperature 0, and won none of 1,000.",
+  "Smoke of this tool, 40 games an arm on other lists: add7 with Stake 3 boxes at 4.2 s a game, v7xs-jokerless 0 at 2.8 s.",
+  "Smoke of the run as configured (3 rounds, 288 training games, thrown away): 11 wins and 3 boxes, all jokers.",
+  "Smoke of this test on the 3-round weights and other seeds: on 30 real lists 0 wins and 0 boxes, add7 with Stake 5 wins and 0 boxes; on 20 Jokerless seeds 9.15 blinds a game, as v7xs-jokerless.",
+]
+limits = [
+  "One run, one training seed. Separate games on drawn lists, not whole saves.",
+  "Seconds a game are wall-clock with 12 workers: a program running beside one arm and not the other shifts its boxes an hour.",
+  "L1 and L2 compare boxes an hour as measured, with no interval; whether it passes is decided on boxes a game, with one.",
+  "The number of games is set from the first 2,000 pairs, which stay in the test. It depends on the spread and on add7's boxes, and the interval isn't corrected for that.",
+]
+checks = ["repo", "experiment", "save-reward"]
+
+[[step]]
+name = "stickers-finisher-first"
+what = "v7xs-finisher final.pt, at temperature 0, plays Blue Deck at Gold on the first 2,000 seeds of the seed name finisher-test, each with the open list of a random moment of the 12 copies' sticker play."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-finisher/final.pt", "--out", "{out}/st_finisher.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "finisher-test", "--games", "2000"]
+
+[[step]]
+name = "stickers-add7-first"
+what = "add7 with Stake (reward 4, packs 0.25), at temperature 0, plays the same 2,000 seeds and lists."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--out", "{out}/st_add7.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "finisher-test", "--games", "2000", "--stake-reward", "4"]
+
+[[step]]
+name = "size"
+what = "The games an arm at which the test's own hours equal what it can still miss, from those 2,000 pairs' spread and seconds (about 19,000 expected)."
+cmd = ["{python}", "tools/eval_ladder.py", "--size", "{out}/st_finisher.jsonl", "{out}/st_add7.jsonl", "--workers", "12", "--out", "{out}/size.json"]
+
+[[step]]
+name = "stickers-finisher"
+what = "v7xs-finisher plays on to that many seeds."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-finisher/final.pt", "--out", "{out}/st_finisher.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "finisher-test", "--games-from", "{out}/size.json"]
+
+[[step]]
+name = "stickers-add7"
+what = "add7 with Stake plays on to that many seeds."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--out", "{out}/st_add7.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "finisher-test", "--games-from", "{out}/size.json", "--stake-reward", "4"]
+
+[[step]]
+name = "jokerless-finisher"
+what = "v7xs-finisher final.pt, at temperature 0, plays Jokerless on 1,000 seeds of the seed name finisher-test-jokerless."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-finisher/final.pt", "--out", "{out}/jk_finisher.jsonl",
+       "--temp", "0", "--workers", "12", "--challenge", "c_jokerless_1", "--games", "1000", "--seed-set", "finisher-test-jokerless"]
+
+[[step]]
+name = "jokerless-best"
+what = "v7xs-jokerless best.pt, at temperature 0, plays Jokerless on the same 1,000 seeds."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-jokerless/best.pt", "--out", "{out}/jk_best.jsonl",
+       "--temp", "0", "--workers", "12", "--challenge", "c_jokerless_1", "--games", "1000", "--seed-set", "finisher-test-jokerless"]
+
+[measure]   # paired by seed
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--workers", "12",
+       "--compare", "st_finisher={out}/st_finisher.jsonl", "st_add7={out}/st_add7.jsonl", "jk_finisher={out}/jk_finisher.jsonl", "jk_best={out}/jk_best.jsonl",
+       "--pairs", "stickers=st_finisher:st_add7", "jokerless=jk_finisher:jk_best"]
+
+[[prediction]]
+id = "L1"
+says = "On the real lists v7xs-finisher does not tick more boxes an hour than add7 with Stake (registered as: it does, 45%)"
+when = [["pairs.stickers.per_hour_diff", "<=", 0]]
+confidence = 0.55
+
+[[prediction]]
+id = "L2"
+says = "On the lists with 10 or fewer jokers open it ticks more boxes an hour than add7 with Stake"
+when = [["pairs.stickers.few_per_hour_diff", ">", 0]]
+confidence = 0.5
+
+[[prediction]]
+id = "L3"
+says = "It passes on Jokerless: the 95% interval of the paired difference in blinds a game isn't wholly below 0"
+when = [["pairs.jokerless.blinds_high95", ">=", 0]]
+confidence = 0.5

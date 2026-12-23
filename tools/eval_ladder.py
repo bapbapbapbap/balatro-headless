@@ -31,6 +31,13 @@ jokerless-search task): each game's line then says what it tried and changed. Ev
 beaten (3 x (ante - 1) + 1, 2 or 3 for Small, Big, Boss). --compare reports it, seconds a game and the search's counts per arm, and
 the paired difference in it; --verify-wins replays every won game's moves on the untouched game (Sim fast=False) and counts the wins
 that don't end won.
+
+--list real|practice plays each game with an open C+++ list drawn from its seed (train/savelist.py draw): arms on the same seeds get the same
+lists. Each game's line then has `boxes`, the ones it ticked, and how many were open; --compare reports them a game, an hour and by kind, the
+paired difference, and all of it again on the lists with 10 or fewer jokers open ("few"). Works for weights with or without the list input.
+--stake-reward R plays with goals.Stake at that reward (the plan the cplus3 copies were finished with).
+--size FILE BASE prints how many games an arm the test of FILE against BASE should have, from the games played so far: where the test's own
+hours equal what it can still miss of a save's sticker hours. --games-from reads that.
 """
 import argparse
 import json
@@ -59,6 +66,7 @@ def build(a):
     cfg = dict(ck["provenance"]["config"])
     cfg.update(src=a.src, verify_wins=False, save_games="none", eval_temp=a.temp, survive=a.survive, shun_stickers=a.shun_stickers, no_skip=a.no_skip, back=a.back, stake=a.stake,
                backs=[], stakes=[], challenges=[], challenge_share=1.0)     # one_seed sets a game's challenge
+    cfg.update(lists=a.list, win_boxes=None)      # never the training run's own
     args = Namespace(**cfg)
     sim = Sim(args.src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
     if list(sim.vocab) != list(ck["vocab"]):
@@ -97,6 +105,22 @@ def init(a):
     if getattr(a, "search", None) == "shop":
         from shop_search import ShopSearch
         G["m"]["args"].chooser = ShopSearch(horizon=a.search_horizon)
+    if a.stake_reward:
+        G["m"]["args"].chooser = stake_plan(G["m"]["sim"], a.stake_reward)
+
+
+def stake_plan(sim, reward):
+    """goals.Stake for the jokers this game's list has open."""
+    import goals
+    known = {}
+
+    def programs():
+        held = frozenset(b[6:] for b in sim.list_start if b.startswith("joker:"))
+        if held not in known:
+            known.clear()
+            known[held] = {p.joker: p for p in goals.compile_stakes(sim, held, {}).values()}
+        return known[held]
+    return goals.Stake(programs, reward, 0.25)
 
 
 def one_seed(job):
@@ -117,10 +141,11 @@ def one_seed(job):
         return {"seed": seed, **({"challenge": ch} if ch else {}), "won": bool(p["won"]), "near_win": bool(p.get("near_win")),
                 "blinds": p["blinds_beaten"], "hardest": p["hardest"], "ante": p["ante"], "capped": bool(ep["capped"]),
                 "seconds": round(time.time() - t0, 2), "acts": ep["acts"],
+                **({"boxes": p["boxes"], "open": sum(b.startswith("joker:") for b in m["sim"].boxes - m["sim"].list_start)} if "boxes" in p else {}),
                 **({"survive": dict(rollout.SURVIVE)} if m["args"].survive else {}),
                 **({"stickers": dict(rollout.STICKERS)} if getattr(m["args"], "shun_stickers", 0) else {}),
                 **({"no_skip": dict(rollout.NOSKIP)} if getattr(m["args"], "no_skip", 0) else {}),
-                **({"search": m["args"].chooser.summary()} if getattr(m["args"], "chooser", None) is not None else {})}
+                **({"search": m["args"].chooser.summary()} if hasattr(getattr(m["args"], "chooser", None), "summary") else {})}
     except Exception as e:
         return {"seed": seed, **({"challenge": ch} if ch else {}), "error": traceback.format_exc()[-3000:],
                 **({"stuck": e.record} if hasattr(e, "record") else {})}
@@ -236,18 +261,48 @@ def play_log(job):
         return {"seed": seed, "mismatch": traceback.format_exc()[-500:]}
 
 
-def paired(xs, z=1.96):
+def paired(xs, z=1.96, digits=4):
     """Mean of paired differences and its 95% interval (normal approximation)."""
     n = len(xs)
     if n < 2:
         return None, None, None
     m = sum(xs) / n
     sd = math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
-    return round(m, 4), round(m - z * sd / math.sqrt(n), 4), round(m + z * sd / math.sqrt(n), 4)
+    return tuple(round(x, digits) for x in (m, m - z * sd / math.sqrt(n), m + z * sd / math.sqrt(n)))
 
 
 def mean(xs):
     return round(sum(xs) / len(xs), 4) if xs else None
+
+
+FEW = 10            # jokers open: two thirds of the copies' sticker hours had this many or fewer
+STICKER_HOURS = 16.8        # a save's mean sticker hours from cpp3-006's 39 (docs/hypotheses-cplusplus.md 2026-12-23)
+
+
+def box_counts(games):
+    """What games with a list ticked, and the time they took (one worker's hours)."""
+    games = list(games)
+    kinds, t = [b.split(":")[0] for r in games for b in r["boxes"]], sum(r["seconds"] for r in games) / 3600
+    return {"boxes": len(kinds), "boxes_mean": round(len(kinds) / max(len(games), 1), 6), "hours": round(t, 3),
+            "boxes_per_hour": round(len(kinds) / t, 4) if t else None, "boxes_by_kind": {b: kinds.count(b) for b in sorted(set(kinds))},
+            "open_mean": mean([r["open"] for r in games]), "games": len(games)}
+
+
+def test_size(new, base, workers):
+    """Games an arm where the test costs what it can still miss: 2 N s / W = STICKER_HOURS x 1.96 d / (m sqrt N) hours, with s seconds a
+    game, d the standard deviation of the paired difference in boxes and m the base's boxes a game."""
+    read = lambda p: {r["seed"]: r for r in map(json.loads, open(p)) if "boxes" in r}
+    x, y = read(new), read(base)
+    both = sorted(set(x) & set(y))
+    diff = [len(x[s]["boxes"]) - len(y[s]["boxes"]) for s in both]
+    mu, m = sum(diff) / len(diff), sum(len(y[s]["boxes"]) for s in both) / len(both)
+    d = math.sqrt(sum((v - mu) ** 2 for v in diff) / (len(diff) - 1))
+    s = sum(r["seconds"] for g in (x, y) for r in g.values()) / (len(x) + len(y))
+    if not m or not d:
+        raise SystemExit(f"{len(both)} pairs ticked too little to size the test (base {m} boxes a game)")
+    n = math.ceil((STICKER_HOURS * 1.96 * d / m * 3600 * workers / (2 * s)) ** (2 / 3))
+    return {"games": max(n, len(both)), "from_pairs": len(both), "base_boxes_mean": round(m, 5), "diff_sd": round(d, 5), "seconds": round(s, 2),
+            "test_hours": round(2 * n * s / workers / 3600, 2), "margin_share": round(1.96 * d / m / math.sqrt(n), 3)}
 
 
 def compare(arms, pairs, logged, src, workers, verify=False):
@@ -279,6 +334,8 @@ def compare(arms, pairs, logged, src, workers, verify=False):
             out["arms"][k]["search"] = {"horizon": s[0]["horizon"], "decisions": seen, "tried": tried, "changed": changed,
                                         "changed_share": round(changed / seen, 4) if seen else None,
                                         "changed_per_game": round(changed / len(s), 4), "games_changed": sum(x["changed"] > 0 for x in s)}
+        if any("boxes" in r for r in g.values()):
+            out["arms"][k].update(box_counts(g.values()), few=box_counts([r for r in g.values() if r["open"] <= FEW]))
     if verify:
         jobs = [(k, s, runs[k]["back"], runs[k]["stake"], r.get("challenge"), r["acts"], r["blinds"])
                 for k in arms for s, r in sorted(games[k].items()) if r["won"]]
@@ -319,6 +376,14 @@ def compare(arms, pairs, logged, src, workers, verify=False):
              "hardest_games": len(hs), "hardest_diff": hd, "hardest_low95": hlo, "hardest_high95": hhi,
              "better": sum(games[a][s]["blinds"] > games[b][s]["blinds"] for s in seeds),
              "worse": sum(games[a][s]["blinds"] < games[b][s]["blinds"] for s in seeds)}
+        ls = [s for s in seeds if "boxes" in games[a][s] and "boxes" in games[b][s]]
+        if ls:
+            for part, some in (("", ls), ("few_", [s for s in ls if games[a][s]["open"] <= FEW])):
+                bd, blo, bhi = paired([len(games[a][s]["boxes"]) - len(games[b][s]["boxes"]) for s in some], digits=6)
+                x, y = (box_counts([games[k][s] for s in some])["boxes_per_hour"] for k in (a, b))
+                p.update({part + "boxes_diff": bd, part + "boxes_low95": blo, part + "boxes_high95": bhi,
+                          part + "per_hour_ratio": round(x / y, 3) if x and y else None,
+                          part + "per_hour_diff": round(x - y, 3) if x is not None and y is not None else None})
         if a in logs and b in logs:
             both = [s for s in seeds if "mismatch" not in logs[a].get(s, {"mismatch": 1})
                     and "mismatch" not in logs[b].get(s, {"mismatch": 1})]
@@ -350,6 +415,11 @@ def main():
                     "removed; counts filtered decisions and changed moves)")
     ap.add_argument("--profile", default=None, help="a save's profile (tools/save_profile.py JSON): play with its "
                     "locked centers locked, re-applied before every game. Default: everything unlocked")
+    ap.add_argument("--list", default=None, choices=["real", "practice"], help="play with open C+++ lists drawn from the seeds; counts the "
+                    "boxes each game ticks")
+    ap.add_argument("--size", nargs=2, metavar=("FILE", "BASE"), help="print the games an arm this test should have, as one JSON line (also written to --out)")
+    ap.add_argument("--games-from", metavar="FILE", help="take --games from this file (--size's output)")
+    ap.add_argument("--stake-reward", type=float, default=0.0, help="with --list: play with goals.Stake at this reward")
     ap.add_argument("--back", default="b_red")
     ap.add_argument("--stake", type=int, default=1, help="1 White ... 8 Gold")
     ap.add_argument("--challenge", default=None, help="play this challenge (an id, tests/list_game.py --challenges) instead of "
@@ -388,8 +458,19 @@ def main():
         else:
             summarize(a.summary)
         return
+    if a.size:
+        got = json.dumps(test_size(*a.size, a.workers))
+        print(got)
+        if a.out:
+            with open(a.out, "w") as f:
+                f.write(got + "\n")
+        return
+    if a.games_from:
+        a.games = json.load(open(a.games_from))["games"]
     if not (a.src and a.weights and a.out):
         ap.error("--src, --weights and --out are needed to play")
+    if a.stake_reward and not a.list or a.list and a.profile or a.stake_reward and a.search:
+        ap.error("--stake-reward goes with --list; --list not with --profile, --stake-reward not with --search")
     if a.challenge and a.challenges:
         ap.error("--challenge or --challenges, not both")
     chs = [a.challenge] if a.challenge else []
@@ -409,6 +490,8 @@ def main():
         run["seed_set"] = a.seed_set
     if a.profile:                       # likewise
         run["profile"] = os.path.abspath(a.profile)
+    if a.list:                          # likewise
+        run.update(list=a.list, stake_reward=a.stake_reward)
     if a.search:                        # likewise
         run.update(search=a.search, search_horizon=a.search_horizon)
     if chs:                             # likewise; the challenge sets the deck and stake

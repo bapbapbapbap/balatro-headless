@@ -57,7 +57,7 @@ def main():
     src, weights = sys.argv[1:3]
     cfg = dict(torch.load(weights, map_location="cpu", weights_only=False)["provenance"]["config"])
     kw = sim_kwargs(Namespace(**cfg))
-    kw.update(unlock_profile=None, sticker_profile=None)
+    kw.update(unlock_profile=None, lists=None, win_boxes=None)
     fails = []
 
     def check(name, ok, note=""):

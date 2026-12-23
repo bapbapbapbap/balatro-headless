@@ -52,7 +52,7 @@ from moe import (enc_compatible, fade_pins, load_moe, load_weights_into, pin_met
 from pins import (HAND_RANK, apply_pin, count_pin_move, early_pin, moe_min_plays, moe_pin_rate,  # noqa: E402,F401
                   new_pin_stats, pin_summary, pin_vocab_id)
 from pool import Pool, Stop, WorkerFailure, disk_free_gb, mem_available_gb  # noqa: E402,F401
-from ppo import (discounted, gae, parse_schedule, per_step, phase_ent, ppo_update, schedule_at,  # noqa: E402,F401
+from ppo import (discounted, explained_variance, gae, parse_schedule, per_step, phase_ent, ppo_update, schedule_at,  # noqa: E402,F401
                  taken_logp)
 from options import build_parser  # noqa: E402
 from pretrain import Agreement, clone, imitate  # noqa: E402
@@ -109,11 +109,18 @@ def summarize(episodes):
             "capped": sum(e["capped"] for e in episodes),
             "dead_ends": sum(bool(e["progress"].get("dead_end")) for e in episodes),
             "final_ante": dict(sorted(antes.items())),
-            # phase 2: first Gold stickers earned, and wins that earned at least one
-            **({"stickers_new": sum(e["progress"]["stickers_new"] for e in episodes),
-                "sticker_wins": sum(e["progress"]["stickers_new"] > 0 for e in episodes)}
-               if episodes and "stickers_new" in episodes[0]["progress"] else {}),
+            # the C+++ list: boxes ticked, by kind, and the two kinds of game apart (a challenge's blinds, a Gold game's wins)
+            **(list_summary(episodes) if episodes and "boxes" in episodes[0]["progress"] else {}),
             **pin_summary(episodes)}
+
+
+def list_summary(episodes):
+    kinds = [b.split(":")[0] for e in episodes for b in e["progress"]["boxes"]]
+    ch, deck = [e for e in episodes if e["challenge"]], [e for e in episodes if not e["challenge"]]
+    return {"boxes": len(kinds), "boxes_by_kind": {k: kinds.count(k) for k in sorted(set(kinds))},
+            "challenge_games": len(ch), "challenge_blinds_mean": float(np.mean([e["progress"]["blinds_beaten"] for e in ch])) if ch else None,
+            "deck_games": len(deck), "deck_wins": sum(e["progress"]["won"] for e in deck),
+            "deck_blinds_mean": float(np.mean([e["progress"]["blinds_beaten"] for e in deck])) if deck else None}
 
 
 def gpu_report(device):
@@ -191,6 +198,7 @@ class Trainer:
         self.best_eval = r.get("best_eval", -1.0)
         self.evals_since_best = r.get("evals_since_best", 0)      # --stall-evals
         self.games_total, self.wins_total = r.get("games_total", 0), r.get("wins_total", 0)
+        self.critic_fit = r.get("critic_fit", 0)                  # --critic-fit: rounds in a row the critics explained the returns
         self.decisions_total = r.get("decisions_total", 0)        # training decisions (both networks): v4's shop entropy schedule
         self.it, self.strikes = self.start_it, 0
         self.t_start = self.best_time = time.time()
@@ -233,7 +241,7 @@ class Trainer:
             {"model": self.model.state_dict(), "opt": self.opt.state_dict(), "iteration": it, "vocab": self.vocab,
              "provenance": self.prov, "arch": arch(self.args),
              "best_eval": self.best_eval, "evals_since_best": self.evals_since_best, "games_total": self.games_total,
-             "wins_total": self.wins_total, "decisions_total": self.decisions_total,
+             "wins_total": self.wins_total, "decisions_total": self.decisions_total, "critic_fit": self.critic_fit,
              "lr": self.lr, "sil_buffer": self.sil.buffer, "retry_pools": s.pools, "arms": s.arms,
              "beaten_seeds": sorted(s.beaten), "curriculum_own": {str(a): v for a, v in self.starts.own.items()}}, tag)
 
@@ -291,7 +299,9 @@ class Trainer:
         score = (ev["reached"] / max(ev["games"], 1) if args.best_by == "reached" else
                  ev["wins"] / max(ev["games"], 1) + ev["blinds_mean"] / 1e4 if args.best_by == "wins" else
                  ev["blinds_mean"])
-        if score > self.best_eval:
+        if args.best_by == "none":
+            pass
+        elif score > self.best_eval:
             self.best_eval = score
             self.evals_since_best = 0
             self.save(it, "best")
@@ -363,8 +373,17 @@ class Trainer:
         snap_m = {k: v.detach().clone() for k, v in model.state_dict().items()}
         snap_o = copy.deepcopy(opt.state_dict())
         args.decisions_done = self.decisions_total     # the shop's entropy schedule (v4) counts training decisions
+        ev = explained_variance(eps) if args.phase_split else {}
         critic_only = it < args.critic_rounds
+        if self.critic_fit < args.critic_fit:
+            self.critic_fit = self.critic_fit + 1 if min(ev.values()) > 0 else 0
+            critic_only = critic_only or self.critic_fit < args.critic_fit
+            if self.critic_fit == args.critic_fit:
+                self.run.alert(f"round {it}: the critics have explained the returns {args.critic_fit} rounds in a row "
+                               + ", ".join(f"{k} {v:.2f}" for k, v in ev.items()) + "; the policy trains from now on"
+                               + (f" (after round {args.critic_rounds - 1})" if critic_only else ""))
         st = ppo_update(model, opt, eps, args, self.device, sil, critic_only=critic_only)
+        st.update({f"explained_{k}": v for k, v in ev.items()})
         if critic_only:
             # v6g's guard: a critic round must leave the policy exactly as it was
             from ppo import value_param
@@ -522,7 +541,9 @@ def round_line(rec, eps):
     won = [f"{e['seed']} #{e['attempt']}" for e in eps if e["progress"]["won"] and e.get("attempt")]
     return (f"[it {rec['iteration']}] blinds {s['blinds_mean']:.2f} wins {s['wins']}/{s['games']} (total {rec['wins_total']:,}) "
             f"near wins {s['near_wins']} (reached the final boss {s['final_boss']}) ante {s['final_ante']} "
-            + (f"first Gold stickers {s['stickers_new']} in {s['sticker_wins']} wins " if "stickers_new" in s else "")
+            + (f"boxes {s['boxes']} {s['boxes_by_kind']} " if "boxes" in s else "")
+            + ("critic only " if st.get("critic_only") else "")
+            + (f"explained table {st['explained_table']:.2f} shop {st['explained_shop']:.2f} " if "explained_table" in st else "")
             + f"ent {st['entropy']:.2f}{ent_txt} kl {st['kl']:.4f} moved {st.get('kl_update', 0):.4f}{early} | {rec['games_per_hour']} games/h "
             f"{rec['decisions_per_second']:.0f} dec/s (play {rec['play_seconds']}s, update {rec['update_seconds']}s; "
             f"per decision: model {rec['ms_model']:.1f} ms, sim {rec['ms_sim']:.1f} ms)"

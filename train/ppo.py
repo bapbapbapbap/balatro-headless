@@ -49,6 +49,24 @@ def discounted(rewards, gamma):
     return out
 
 
+def explained_variance(episodes):
+    """How much of what a round's games went on to earn each network's critic foresaw: 1 - var(R - V) / var(R) over its own decisions,
+    R being the discounted return itself (not the advantage's target, which has V in it). 1 = all, 0 or less = no better than a
+    constant. Measured on games the critic hasn't trained on yet. Capped games are left out: their return is cut short."""
+    got = {nm: ([], []) for nm in PHASE_NAMES}
+    for ep in episodes:
+        if ep["capped"]:
+            continue
+        for s, R in zip(ep["steps"], discounted([s[4] for s in ep["steps"]], [x[0] for x in ep["disc"]])):
+            rs, vs = got[PHASE_NAMES[s[0]["member"]]]
+            rs.append(R); vs.append(s[3])
+    out = {}
+    for nm, (rs, vs) in got.items():
+        rs, vs = np.array(rs, np.float64), np.array(vs, np.float64)
+        out[nm] = float(1 - (rs - vs).var() / rs.var()) if len(rs) and rs.var() > 0 else 0.0
+    return out
+
+
 def taken_logp(model, obs, acts, idx, device):
     """Log-probs of the taken actions for steps idx (no grad), in halves if they don't fit the GPU."""
     try:

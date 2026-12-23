@@ -46,7 +46,7 @@ def main():
     ck = torch.load(weights, map_location="cpu", weights_only=False)
     cfg = dict(ck["provenance"]["config"])
     cfg.update(src=src, mods=None, verify_wins=False, save_games="none", eval_temp=0.0, survive=0, shun_stickers=0, no_skip=0, back="b_blue", stake=8,
-               backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None, sticker_profile=None)
+               backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None, lists=None, win_boxes=None)
     args = Namespace(**cfg)
     prof = json.load(open(profile))
     prof["locked"]["Joker"] = sorted(set(prof["locked"]["Joker"]) | {"j_duo", "j_satellite"})     # a program stops once its joker is unlocked

@@ -13,7 +13,8 @@ from collections import Counter
 import savelist
 
 GOLD = 8
-NOT_REPLAYED = {"phi_build"}     # shaping values a replay does not compute (sim.py replay)
+# values a replay does not compute (sim.py replay): shaping's, and the list's (each run's line has its boxes as "ticked")
+NOT_REPLAYED = {"phi_build", "boxes", "pay"}
 
 
 def read(path):

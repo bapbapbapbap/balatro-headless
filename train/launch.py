@@ -78,9 +78,8 @@ CHECKS = {
                    "", "ALL PASS"),
     "unlock-profile": ("stage 2: games start from the save's unlock state; an unlock counts and can happen again",
                        ["tests/unlock_profile_check.py", "{src}", "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
-    "sticker-input": ("the Gold sticker input and reward: other inputs unchanged, same play before training, counts the game's",
-                      ["tests/sticker_input_check.py", "{src}", "--ckpt", "{work}/runs/v7xs-add7/best.pt", "--profile",
-                       "{work}/saves/cplus2_profile.json"], "", "ALL PASS"),
+    "save-reward": ("--reward save: a box pays 1 and a blind 1/24 of a win, the list input, practice and real lists, the critics' start and gate",
+                    ["tests/save_reward_check.py", "{src}", "{work}/runs/v7xs-jokerless/best.pt"], "", "ALL PASS"),
     "enc4-blinds": ("encoding 4: blinds' requirement = the game's chips, every boss's text, encodings 1-3 unchanged",
                     ["tests/enc4_blind_check.py", "{src}", "--routes", "6"], "", "ALL PASS"),
     "shop-search": ("the shop search: the real game untouched, no peeking at hidden streams or the deck, only in the shop and packs, runs replay",
@@ -155,6 +154,8 @@ def command(run, cfg, a, smoke):
     name = run + ("-smoke" if smoke else "")
     out = os.path.join(a.work, "runs", name)
     fill = lambda s: s.format(run=name, work=a.work)
+    if getattr(a, "rounds", None) and not smoke:
+        train = {**train, "iterations": a.rounds}
     train = {k: fill(v) if isinstance(v, str) else v for k, v in train.items()}    # v6: --imitate {work}/teach_v6
     argv = [sys.executable, os.path.join(HERE, "train.py"), "--src", os.path.expanduser(a.src), "--run", name,
             "--out", out, "--hours", str(hours), "--workers", str(workers)]
@@ -261,6 +262,7 @@ def main():
     ap.add_argument("--smoke", action="store_true", help="pre-flight, then a few rounds into runs/<run>-smoke")
     ap.add_argument("--hours", type=float)
     ap.add_argument("--workers", type=int)
+    ap.add_argument("--rounds", type=int, help="stop after this many rounds in all, instead of the config's iterations")
     ap.add_argument("--skip-checks", action="store_true", help="relaunch without the pre-flight checks")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--check-provenance", metavar="PROVENANCE_JSON")

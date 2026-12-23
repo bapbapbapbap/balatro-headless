@@ -35,7 +35,7 @@ def main():
 
     ck = torch.load(weights, map_location="cpu", weights_only=False)
     cfg = dict(ck["provenance"]["config"])
-    cfg.update(src=src, unlock_profile=profile, sticker_profile=None)
+    cfg.update(src=src, unlock_profile=profile, lists=None, win_boxes=None)
     args = Namespace(**cfg)
 
     def new_sim():

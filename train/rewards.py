@@ -19,6 +19,15 @@ def win(prev, cur):
     return float(cur["won"] and not prev["won"])
 
 
+def save(prev, cur):
+    """C+++ (chud, 2026-12-23: "the rewards of the bot to want to c+++ the save"): 1 for each box of the list this step ticked, whatever
+    its kind (train/savelist.py), read from the game's own record. A Gold win that ticks nothing pays no box. A blind pays 1/24 of what a
+    win is worth in this game (sim progress "pay"), on the hardest blind beaten going up: it tops out at 24, where blinds_beaten grows
+    each time Hieroglyph replays an ante (docs/hypotheses-cplusplus.md 2026-12-23).
+    Evals and saves give no "pay": they play for no reward. Training can't start without it (begin.py, --win-boxes)."""
+    return len(cur["boxes"]) - len(prev["boxes"]) + cur.get("pay", 0.0) * (cur["hardest"] - prev["hardest"])
+
+
 def shaping(prev, cur, gamma):
     """Potential-based shaping (Ng, Harada & Russell, 1999): gamma*phi(s') - phi(s), with
     phi = fraction of the current blind's chips scored (0 outside a blind and at the end).
@@ -26,8 +35,9 @@ def shaping(prev, cur, gamma):
     blind ends, so over a game it sums to ~0 and provably leaves the optimal policy for the chosen
     reward unchanged. It is not part of the ought: it changes how fast the bot can learn, not what
     it is trying to do. Applied on top of any reward; turn off with --shaping 0. gamma is the step's own discount
-    (step_discount), which keeps the term potential-based when the discount varies by step."""
-    return gamma * cur["phi"] - prev["phi"]
+    (step_discount), which keeps the term potential-based when the discount varies by step.
+    It was made for a blind worth 1, so where a blind pays less (progress "pay", fixed for the game) it is multiplied by that; so is build_shaping."""
+    return cur.get("pay", 1.0) * (gamma * cur["phi"] - prev["phi"])
 
 
 def build_shaping(prev, cur, gamma):
@@ -35,7 +45,7 @@ def build_shaping(prev, cur, gamma):
     build is (harness/build_phi.lua; docs/hypotheses.md, v4's definitions). A function of the visible state
     only, 0 at the end of a game, so like shaping() it leaves the optimal policy for the chosen reward
     unchanged (Ng et al. 1999). 0 when the sim doesn't compute it."""
-    return gamma * cur.get("phi_build", 0.0) - prev.get("phi_build", 0.0)
+    return cur.get("pay", 1.0) * (gamma * cur.get("phi_build", 0.0) - prev.get("phi_build", 0.0))
 
 
 def unlock_terms(prev, cur, gamma, args):
@@ -46,12 +56,6 @@ def unlock_terms(prev, cur, gamma, args):
         return 0.0
     return (getattr(args, "unlock_bonus", 0.0) * (cur["unlocked"] - prev.get("unlocked", 0))
             + getattr(args, "unlock_shaping", 0.0) * (gamma * cur["phi_unlock"] - prev.get("phi_unlock", 0.0)))
-
-
-def sticker_terms(prev, cur, args):
-    """Phase 2 (chud's design; docs/hypotheses-v7.md 2026-12-13 and 2026-12-15): --sticker-bonus per joker that gets its
-    first Gold sticker, paid on the winning move only. 0 without the sticker input."""
-    return getattr(args, "sticker_bonus", 0.0) * (cur.get("stickers_new", 0) - prev.get("stickers_new", 0))
 
 
 def step_discount(prev, cur, args):
@@ -68,4 +72,4 @@ def step_discount(prev, cur, args):
     return gb ** n, getattr(args, "lam_blind", 0.95) ** n
 
 
-REWARDS = {"blinds": blinds, "antes": antes, "win": win}
+REWARDS = {"blinds": blinds, "antes": antes, "win": win, "save": save}

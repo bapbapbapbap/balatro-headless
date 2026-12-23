@@ -32,7 +32,7 @@ record says so: reopen_before), and plays the game's first deck at its first sta
 profile is rebuilt exactly, then continues.
 
 usage: python3 tools/play_save.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt \\
-                                  --save saves/save1.jsonl [--finish-weights runs/v7xs-finisher/games_100000.pt] [--temp 0]
+                                  --save saves/save1.jsonl [--finish-weights runs/v7xs-finisher/final.pt] [--temp 0]
 """
 import argparse
 import json
@@ -68,7 +68,7 @@ def load(a, others=()):
     cfg["sticker_input"] = any(checkpoint(p)["provenance"]["config"].get("sticker_input") for p in others) or bool(cfg.get("sticker_input"))
     cfg.update(src=a.src, verify_wins=False, save_games="none", eval_temp=a.temp, survive=0, shun_stickers=0,
                no_skip=0, backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None,
-               sticker_profile=None)          # a save's list is the game's own record
+               lists=None, win_boxes=None)          # a save's list is the game's own record
     args = Namespace(**cfg)
     sim = Sim(args.src, args.mods, mode=args.actions, enc=args.enc, save_mode=True, **sim_kwargs(args))
     if list(sim.vocab) != list(ck["vocab"]):
@@ -89,7 +89,7 @@ def challenge_state(a, path, args, sim, model):
     cfg = dict(ck["provenance"]["config"])
     if cfg.get("sticker_input") and not args.sticker_input:
         raise SystemExit(f"{path} reads the list input, which this game wasn't set up to give (load(a, others))")
-    cfg.update(sticker_input=args.sticker_input, sticker_profile=None)
+    cfg.update(sticker_input=args.sticker_input, lists=None, win_boxes=None)
     if list(sim.vocab) != list(ck["vocab"]):
         raise SystemExit(f"{path}: checkpoint vocabulary differs from this game's")
     for k in ("actions", "enc", "phase_split", "moe"):

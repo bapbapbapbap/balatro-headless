@@ -7,8 +7,11 @@
   challenge    20  won
 
 Which are ticked is read from the game's own record (env.discovered_keys, env.progress_record); nothing here counts for itself.
-next_run says what a save plays next (tools/play_save.py), by the fixed ORDER at the end.
+The reward (rewards.save) and the input (sim.Sim, sticker_input) read it too. next_run says what a save plays next (tools/play_save.py), by the fixed ORDER at the end.
 """
+import json
+import os
+import random
 from collections import Counter
 from dataclasses import dataclass
 
@@ -54,8 +57,44 @@ def finished(sim):
     return not any(left(sim, kind) for kind in KINDS)
 
 
+def moments():
+    """copy_lists.json (tools/copy_lists.py): (cpp3-006's Gold stickers, [(hours, jokers ticked since the start, collection open)]), one entry for
+    each stretch of the 12 copies' sticker play between two changes of the list."""
+    if not hasattr(moments, "read"):
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "copy_lists.json")) as f:
+            d = json.load(f)
+        out = []
+        for copy in d["copies"].values():
+            got = []
+            for hours, new, collect in copy:
+                out.append((hours, tuple(got), tuple(collect)))
+                got += new
+        moments.read = d["start"], out
+    return moments.read
+
+
+def sticker_draw(seed, start, jokers):
+    """A practice game's jokers that already have a Gold sticker, from the game's seed alone: `start` plus jokers picked at random, to a
+    total drawn evenly from len(start) to one short of all (docs/hypotheses-v7.md 2026-12-15, #169)."""
+    rng = random.Random(f"stickers-{seed}")
+    start = set(start) & set(jokers)
+    rest = sorted(set(jokers) - start)
+    total = rng.randint(min(len(start), len(jokers) - 1), len(jokers) - 1)
+    return start | set(rng.sample(rest, total - len(start)))
+
+
+def draw(kind, seed, jokers, challenge=None):
+    """The boxes open in one game, from its seed. The decks are ticked, and every challenge but the game's own.
+    "practice": jokers by sticker_draw from cpp3-006's stickers; the collection of a random moment of the copies' sticker play.
+    "real": the jokers too are that moment's. Moments are drawn evenly by hours."""
+    start, all_moments = moments()
+    _, got, collect = random.Random(f"moment-{seed}").choices(all_moments, [m[0] for m in all_moments])[0]
+    held = sticker_draw(seed, start, jokers) if kind == "practice" else set(start) | set(got)
+    return {f"joker:{j}" for j in set(jokers) - held} | {f"collect:{k}" for k in collect} | ({f"challenge:{challenge}"} if challenge else set())
+
+
 def put(sim, open_boxes):
-    """Puts a list on the game's profile, for checks: these boxes open, every other one ticked."""
+    """Puts a list on the game's profile (practice and test games, checks): these boxes open, every other one ticked."""
     lua, tick = sim.env.lua, {}
     for kind in KINDS:
         tick[kind] = sorted(k for k in keys(sim, kind) if f"{kind}:{k}" not in open_boxes)

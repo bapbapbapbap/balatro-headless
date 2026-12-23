@@ -26,8 +26,9 @@ def check_settings(args):
     assert args.lam_hand == 1.0 or args.phase_split, "--lam-hand is model v4b's: it needs --phase-split"
     assert not (args.curriculum or args.offer_values or args.build_shaping) or args.phase_split, \
         "--curriculum, --offer-values and --build-shaping are model v4's: they need --phase-split"
-    assert args.sticker_input or not (args.sticker_bonus or args.sticker_profile), \
-        "--sticker-bonus and --sticker-profile need --sticker-input"
+    assert args.reward != "save" or (args.sticker_input and args.win_boxes), "--reward save needs --sticker-input and --win-boxes"
+    assert args.critic_scale == 1 or args.warm_start or args.resume, "--critic-scale changes a warm start's critics"
+    assert not args.critic_fit or args.phase_split, "--critic-fit judges the phase split's two critics"
     assert not args.play_values or args.offer_values, "--play-values (model v5) comes after the offer value: it needs --offer-values"
     assert not args.imitate or args.phase_split, "--imitate is model v6's: it trains v5's phase-split networks"
     assert not args.imitate_only or args.imitate, "--imitate-only needs --imitate"
@@ -59,6 +60,21 @@ def resume(args, model, opt, vocab, device, alert):
     return ck
 
 
+def scale_critics(model, scale):
+    """Multiplies what every value head says by `scale` (its last layer; value heads only, so the policy is as it was)."""
+    import re
+    from ppo import value_param
+    heads = {}
+    for name, p in model.named_parameters():
+        if value_param(name):
+            head, layer = re.match(r"(.*?value)\.(\d+)\.", name).groups()
+            heads.setdefault(head, {}).setdefault(int(layer), []).append(p)
+    with torch.no_grad():
+        for layers in heads.values():
+            for p in layers[max(layers)]:
+                p.mul_(scale)
+
+
 def warm_start(args, model, vocab, device, alert):
     """model v5 (docs/hypotheses-v5.md): v4b's weights, a fresh optimizer, round 0, this run's own evals.
     Ported from model v4c's warm start (branch v4c, commit 96703f9); v5's new weights are play values' columns."""
@@ -68,10 +84,12 @@ def warm_start(args, model, vocab, device, alert):
     for k in ("d", "layers", "heads", "enc", "actions", "phase_split", "offer_values"):
         assert saved.get(k) == now[k], f"warm-start checkpoint has {k}={saved.get(k)}, this run has {k}={now[k]}"
     model.load_state_dict(warm_start_state(ck["model"], model.state_dict()))
+    scale_critics(model, args.critic_scale)
     alert(f"warm start from {args.warm_start} (its round {ck.get('iteration')}, its best eval "
           f"{ck.get('best_eval', -1):.2f} blinds/game): fresh optimizer, round 0"
           + ("; play-value weights start at 0" if args.play_values and not saved.get("play_values") else "")
-          + ("; sticker-input weights start at 0" if args.sticker_input and not saved.get("sticker_input") else ""))
+          + ("; sticker-input weights start at 0" if args.sticker_input and not saved.get("sticker_input") else "")
+          + (f"; the critics' values times {args.critic_scale}" if args.critic_scale != 1 else ""))
 
 
 def init_weights(args, model, vocab, device):
