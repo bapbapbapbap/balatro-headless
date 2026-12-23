@@ -1,0 +1,75 @@
+# The test of v7xs-stickers (docs/hypotheses-cplusplus.md, 2026-12-23, after chud's 14:43 message): round 200's final.pt, with Stake on top and alone,
+# against add7 with Stake, the best on record for a save's stickers. Run it after the training stops, with nothing else running, since boxes an
+# hour are wall-clock:
+#   python3 tools/experiment.py run stickers-test --work <work folder>
+
+question = "After 200 rounds from add7 paid for boxes ticked, does v7xs-stickers, with Stake on top or alone, tick more boxes an hour on real lists than add7 with Stake?"
+why = """The sticker step of a save, about 17 of its 20 hours, goes to whichever of the three ticks the most boxes an hour. It is called better than the \
+best on record only if the 95% interval of the paired difference in boxes a game is above 0."""
+by = "The run and its reward are chud's, reviewed by Claude. S1 and S2 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "add7 on Blue Gold: 295 wins in 2,323 of copy c12's sticker runs (12.7%), 1.01 of the 111 open jokers held a win.",
+  "On the real lists add7 with Stake ticked about 0.012 boxes a game (1,322 stickers in the 12 copies' sticker play); without Stake about 0.005.",
+  "PPO from add7 gained nothing in v7xs-unlock, -fresh, -noent and -winonly; from add7 on Jokerless it gained 3.85 blinds a game.",
+]
+limits = [
+  "One run, one training seed. Separate games on drawn lists, not whole saves.",
+  "Seconds a game are wall-clock with 12 workers: a program running beside one arm and not the others shifts its boxes an hour.",
+  "S1 and S2 compare boxes an hour as measured, with no interval.",
+  "The number of games is set from the first 2,000 pairs, which stay in the test, and the interval isn't corrected for that. Two comparisons share one baseline.",
+]
+checks = ["repo", "experiment", "save-reward"]
+
+[[step]]
+name = "new-first"
+what = "v7xs-stickers final.pt with Stake on top (reward 4, packs 0.25), at temperature 0, plays Blue Deck at Gold on the first 2,000 seeds of the seed name stickers-test, each with the open list of a random moment of the 12 copies' sticker play."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-stickers/final.pt", "--out", "{out}/st_new.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "stickers-test", "--games", "2000", "--stake-reward", "4"]
+
+[[step]]
+name = "add7-first"
+what = "add7 with Stake plays the same 2,000 seeds and lists."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--out", "{out}/st_add7.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "stickers-test", "--games", "2000", "--stake-reward", "4"]
+
+[[step]]
+name = "size"
+what = "The games an arm at which the test's own hours equal what it can still miss, from those 2,000 pairs' spread and seconds (about 19,000 expected)."
+cmd = ["{python}", "tools/eval_ladder.py", "--size", "{out}/st_new.jsonl", "{out}/st_add7.jsonl", "--workers", "12", "--out", "{out}/size.json"]
+
+[[step]]
+name = "new"
+what = "v7xs-stickers with Stake plays on to that many seeds."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-stickers/final.pt", "--out", "{out}/st_new.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "stickers-test", "--games-from", "{out}/size.json", "--stake-reward", "4"]
+
+[[step]]
+name = "add7"
+what = "add7 with Stake plays on to that many seeds."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--out", "{out}/st_add7.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "stickers-test", "--games-from", "{out}/size.json", "--stake-reward", "4"]
+
+[[step]]
+name = "alone"
+what = "v7xs-stickers alone, without Stake, plays the same seeds and lists."
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-stickers/final.pt", "--out", "{out}/st_alone.jsonl",
+       "--temp", "0", "--workers", "12", "--back", "b_blue", "--stake", "8", "--list", "real", "--seed-set", "stickers-test", "--games-from", "{out}/size.json"]
+
+[measure]   # paired by seed
+cmd = ["{python}", "tools/eval_ladder.py", "--src", "{src}", "--workers", "12",
+       "--compare", "st_new={out}/st_new.jsonl", "st_add7={out}/st_add7.jsonl", "st_alone={out}/st_alone.jsonl",
+       "--pairs", "new=st_new:st_add7", "alone=st_alone:st_add7"]
+
+[[prediction]]
+id = "S1"
+says = "With Stake on top, v7xs-stickers does not tick more boxes an hour than add7 with Stake (registered as: it does, 45%)"
+when = [["pairs.new.per_hour_diff", "<=", 0]]
+confidence = 0.55
+
+[[prediction]]
+id = "S2"
+says = "Alone, v7xs-stickers does not tick more boxes an hour than add7 with Stake (registered as: it does, 20%)"
+when = [["pairs.alone.per_hour_diff", "<=", 0]]
+confidence = 0.8
