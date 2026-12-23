@@ -263,3 +263,35 @@ This replaces the parts of the section above that it names. Claude's, reviewed b
   Erratic when 4 or more 7 of Clubs were, Brainstorm on Checkered. The suit goals and "win without a Pair" (and the like) keep a deck chosen by its cards.
 - Satellite has no price on dollars: Endless Mode, and sell everything once dollars and sale prices together reach $400.
 - Of the 16 voucher locks only the three `cplus2u` still lacks get moves (Antimatter, Illusion, Liquidation). The others come with play.
+
+## Added 2026-12-22, after chud's messages (the cplus3-machine task, part 1): goal-programs, registered before its data
+
+The test is chud's (the cplus3-machine task, 2026-12-22), reviewed by Claude. Its details and G1 to G5 are Claude's, reviewed by chud; chud gave none. Form: `experiments/goal-programs.toml`.
+
+**Question.** Does each still-locked joker's program unlock it on a copy of the save within 30 minutes, for all 12 saves?
+
+**Why.** If it does, the machine (part 3) can open every lock in minutes, where 100 unlock runs a save (8.3 hours) left 90 locks closed. A program that doesn't unlock its joker is fixed before the scheduler counts on it.
+
+**Steps**
+1. Rebuild the profile of each of the 12 saves in saves/cplus3-before-resume by replaying it. Then, for every joker locked on a save, play its program with add7 at temperature 0 on a copy of that profile, run after run as on a save, until the joker unlocks or 30 minutes are up. Seeds come from the save's and joker's names.
+
+**Measured by** `{python} tools/goal_programs.py measure --src {src} --weights {work}/runs/v7xs-add7/best.pt --saves {work}/saves/cplus3-before-resume/cpp3-0*.jsonl --workers 12 --out {out}`
+
+**Already seen, so not predictions**
+- On copies of cplus2u's profile, one copy a joker, a minute or so each, 12 side by side, with the code as registered or a step before it: Throwback 0.1 s, Brainstorm 0.2 s, Hit the Road 0.4 s (12 runs), Bloodstone 2 s, Arrowhead 5 s, Seeing Double 7 s (288 runs, 284 given up at the deal), Rough Gem 8 s, The Duo 9 s, Onyx Agate 17 s, Astronomer 20 s, Golden Ticket 53 s, Satellite 53 s (16 runs). Each of those copies replays with the fast paths off, 0 mismatches.
+- Stuntman: 1 of 6 copies in 84 s each (83 runs; best hand 134 million, replayed); the other five had 2.5 to 52 million. The shop search scored by the best hand reached no more than 0.5 million in 6 copies, one unfinished run each, so it was dropped.
+- Earlier versions failed and were fixed on the same profile: Satellite holding its money from ante 4 or 8, or never (one copy each), and The Duo before AVOID recognised the hands' names.
+- The locks on the 12 saves, from their run lists: 90 (Throwback, Astronomer and Stuntman on all 12; Hit the Road 9, Rough Gem 9, Onyx Agate 8, Seeing Double 7, The Duo 7, Bloodstone 4, Arrowhead 4, Brainstorm 2, Golden Ticket 2, Satellite 2).
+
+**Predictions**
+- G1: At least 90% of the copies unlock their joker within 30 minutes: 85%. Decided by `unlocked_share >= 0.9`.
+- G2: All 13 jokers unlock on at least one save: 93%. Decided by `jokers_unlocked_somewhere >= 13`.
+- G3: Stuntman unlocks on at least 6 of the 12: 80%. Decided by `by_joker.j_stuntman.unlocked >= 6`.
+- G4: Astronomer unlocks on all 12: 85%. Decided by `by_joker.j_astronomer.unlocked >= 12`.
+- G5: Every copy that unlocked replays, move for move, with the fast paths off: 90%. Decided by `mismatches == 0`.
+
+**Limits**
+- The programs were tried on one other profile (cplus2u), with one copy a joker. The 12 saves' profiles have not been played with them.
+- Copies, not saves: nothing here changes a save, and what a program's runs cost or earn a save besides its joker isn't measured.
+- Seconds are with 12 copies side by side on chud's laptop.
+- Vouchers, decks, challenges and stickers aren't in it.
