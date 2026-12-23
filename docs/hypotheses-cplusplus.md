@@ -337,3 +337,28 @@ The collection is one of the real leftovers under "Already seen", drawn at rando
 **Limits**
 - Boxes are rare: at about 4% Gold wins and 1 to 20 open jokers, something like 0.01 to 0.02 a game. With 2,000 pairs the 90-minute test sees a gain of about half or more; a smaller real gain fails it.
 - One run, one training seed. L1 and L2 compare policies on lists, not whole saves; a new save from run 1 to 525 boxes is its own registration.
+
+## Added 2026-12-23, after chud's 13:36 message (the cplus3-list task, "hardcoding is fine if it's for the list. the ordering!"): the order of the list, registered before its code
+
+The fixed order is chud's. The steps, what must come before each, and the details below are Claude's, reviewed by chud. It changes one thing in the section above: on a save, add7 plays steps 1 to 5 and
+the new network steps 6 and 7, not everything from C+ on.
+
+One table in `train/savelist.py`. The next run is the first step with an open box that can be played on the profile as it stands. It replaces `next_run`'s order, the unlock phase and the counts of runs per phase.
+
+| Step | Boxes | Deck, stake | Must come after |
+|---|---|---|---|
+| 1. climb | opens the 15 decks and their stakes | the unlocked deck furthest behind, up to stake 7 | nothing |
+| 2. locks | none itself: 45 jokers, the locked vouchers | each program's own deck | step 1 |
+| 3. collection | 340 | Ghost while a Spectral is open (its shops sell them; chud's), else Blue; White | step 2 |
+| 4. gold | 15 decks, and stickers | each deck at Gold | step 2 |
+| 5. challenges | 19 | the offered challenge with the fewest runs | 5 decks won |
+| 6. jokerless | 1 | the challenge | 15 challenges won |
+| 7. stickers | the rest of the 150 | Blue at Gold | steps 2 and 4 |
+
+- A lock with moves of its own (`train/goals.py`) holds up the later steps, Stuntman last among them. One that only comes with play (a career count, or a Legendary, which The Soul has to make) never does: the save
+  goes on, and the table comes back to what it opens. While only such boxes are left, step 7's runs go on, since play is what opens them.
+- A program's run ends when its lock opens, and is kept as a run cut short, as in goal-programs. The old unlock search (`UnlockRehearser`, 100 runs) goes.
+- Checked on real profiles from different points of saves: the table names the right step. No prediction: hours a step are measured on the new save, under its own registration.
+
+**Already seen, so not predictions.** Mean hours a step now, from the 12 cplus3 saves (steps 1, 4, 5, 6; some never won Jokerless) and the 12 copies (3, 7; 8 of 12 unfinished): 0.5; about 0.3 with the programs (8.5 with the
+old search; an estimate); 0.1; 0.3; 0.3; 0.5; about 10.
