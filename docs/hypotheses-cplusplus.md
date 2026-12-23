@@ -469,3 +469,40 @@ it is what that copy had left (c01 Black Hole, c02 and c04 Ankh, c03 Ankh, Mediu
 - PPO from add7 gained nothing in every unlock run, so the test may well fail.
 - One run, one training seed. Games are independent: the test compares networks on lists, not on whole saves. A new save from run 1 to 525 boxes is its own registration.
 - A practice list has 56 jokers open on average; 67% of the copies' sticker hours had 10 or fewer. The run trains where boxes are common and is tested where the hours go.
+
+## Added 2026-12-23, after chud's 14:43 message ("are you telling me I'm not running the right thing the right way?"): v7xs-stickers, the finisher's run started from add7, registered before its config
+
+The mechanics are Claude's, reviewed by chud, who approved it at 14:44. The idea, one list and a reward that wants it done, is chud's. S1 and S2 are Claude's; chud gave none.
+
+**What changes and why.** v7xs-finisher was launched at 14:43 and is to be stopped in its pre-flight checks, before its first round. chud had asked why the Jokerless network should be scrapped. Claude answered by making it the start of the
+sticker training, which is what it plays worst. It isn't scrapped here: it keeps the Jokerless step, untouched, and the stickers are trained from add7.
+
+| Start | Blue Gold wins | Boxes a win ticks on the practice lists | Boxes in 200 rounds (17,800 Gold games) |
+|---|---|---|---|
+| v7xs-jokerless | 3.9% (39 of 1,000, jokerless-test) | 0.517 | about 360 |
+| add7 | 12.7% (295 of 2,323) | 0.510 | about 1,150 |
+
+add7's row: copy c12's sticker runs from its run 9,000 on, where DNA was the only joker left to pay for, so it is close to add7's own play. Its wins held 5.42 jokers, 1.01 of them among cpp3-006's 111 open ones; a practice list has 56 of those open on
+average.
+
+**The run, v7xs-stickers.** As v7xs-finisher (the section above) but for:
+- It starts from v7xs-add7 best.pt.
+- Blue at Gold only. No Jokerless games: that step has its network.
+- A blind pays 0.510 / 24, and the critics' last layer starts multiplied by 0.0213, that same pay.
+- 200 rounds, and 200 more only by the same rule (`tools/still_learning.py`). `final.pt` is tested.
+
+**The test** (`experiments/stickers-test.toml`): three ways of playing the same new seeds and real lists at temperature 0: v7xs-stickers with `Stake` on top (reward 4, packs 0.25), v7xs-stickers alone, and add7 with `Stake`, the best on record. The
+number of games is set as in finisher-test, from the first 2,000 pairs of the two that play with `Stake`. The sticker step goes to whichever ticks the most boxes an hour; "better than the best on record" is said only if the 95% interval of the paired
+difference in boxes a game is above 0. finisher-test is not run.
+
+**Predictions**
+- S1: with `Stake` on top, v7xs-stickers ticks more boxes an hour than add7 with `Stake`: 45%.
+- S2: alone, it ticks more boxes an hour than add7 with `Stake`: 20%.
+
+**Already seen, so not predictions**
+- On the real lists `Stake` is worth about 2.6 times the boxes: add7 with it, about 0.012 a game (1,322 stickers in the copies' 110,825 or so games); add7 without, about 0.005 (c12's wins against c10's lists). So alone, the new network has to learn that much to draw level.
+- PPO from add7 gained nothing in the four unlock runs (v7xs-unlock, -fresh, -noent, -winonly); v7xs-unlock lost 5.7 points at White. On Jokerless it gained 3.85 blinds a game.
+
+**Limits**
+- One run, one training seed; games on drawn lists, not whole saves.
+- It trains where boxes are common (56 open on average) and is tested where the hours go (12 on average).
