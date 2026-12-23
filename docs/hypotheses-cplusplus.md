@@ -426,3 +426,46 @@ while its record says add7. The networks and their training are not at fault.
 - At most 1,736 runs of the 12 saves (`saves/cplus3`): those labelled add7 after a save's first Jokerless run (7 to 362 a save), mostly the last challenges, 62 of them won. Fewer in fact, since a relaunch loaded add7 again. Which ones wasn't worked out.
 - Not touched: the Jokerless runs, `eval_ladder` tests and `finish_copy.py` (one network each), training, and every replay (the moves are recorded). cplus3-save's and cplus3-resume's hours and wins stand as played; only "add7 won these challenges" doesn't hold for those runs.
 - Fixed with the order. `tests/challenge_weights_check.py` plays two runs in one launch and in two, and wants the same moves: it fails with the old line and passes now.
+
+## Added 2026-12-23, after chud's 13:43 and later messages (the cplus3-list task, second PR): the reward, practice lists, v7xs-finisher and its test, registered again before any of it is run
+
+This replaces what the first section of the task says on the reward, the practice lists, the run and the test, and the section on the critics' starting scale. The list, the input and the idea (chud's) stand. The numbers are the record's or a formula's; the
+mechanics are Claude's, reviewed by chud. L1 to L3 are Claude's; chud gave none.
+
+**The reward, `save`:** 1 for each box a step ticks. A blind pays 1/24 of what a win is worth, on `hardest` going up, which tops out at 24 (`blinds_beaten` grows when Hieroglyph replays antes).
+- Jokerless: 1/24, as a win ticks its box.
+- Gold games: 0.5174 / 24. v7xs-jokerless best.pt's 39 wins in 1,000 Blue Gold games (jokerless-test, temperature 0), replayed, held 5.15 jokers each, 1.03 of them among the 111 without a sticker on cpp3-006. A practice list has 56 of those 111 open on average, so
+  a win ticks 0.517 boxes (standard error 0.06). The list input starts at 0, so the starting network plays the same whatever the list. The task expected about 2.
+- `shaping` and `build_shaping` stay at 1 and are multiplied by the same blind pay.
+
+**Practice lists:** the draw of #169 (`sticker_draw`): cpp3-006's 39 stickers plus others at random, so that 1 to 111 are open, each number as likely. The decks are ticked. In 5.5% of games something is left to collect, as in 5.5% of the copies' sticker hours, and
+it is what that copy had left (c01 Black Hole, c02 and c04 Ankh, c03 Ankh, Medium and Wraith, c05 Medium, c06 Wraith, c07 the boss Violet Vessel, c12 Ankh and Cryptid). Jokerless is open in Jokerless games.
+
+**The run, v7xs-finisher.** From v7xs-jokerless best.pt, fresh optimizer. As v7xs-jokerless but for:
+- Blue at Gold; Jokerless in 0.072 of the games, its share of the two steps' hours (1.30 of 1.30 + 16.8).
+- Only the critics train until their explained variance is above 0 for both networks on a round they haven't trained on, however many rounds that takes. Their last layer starts multiplied by 0.0230, the mean blind pay over the mix (0.072/24 + 0.928 x 0.5174/24), as they were made for blinds worth 1.
+- 96 games a round, v7xs-jokerless's (8 a worker, 12 workers), also on 10 workers beside the replay.
+- 200 rounds: v7xs-jokerless did its learning by round 200. About 4 h on 10 workers (chud's task; a Gold game has 165 moves, a Jokerless one had 72).
+- No best.pt. Round 200's `final.pt` is tested.
+- Another 200 rounds only if it still improves from round 100 to 200: the return of its fresh training games, regressed on the round, has a slope whose 95% interval is above 0 (`tools/still_learning.py`).
+
+**The test** (`experiments/finisher-test.toml`), against the best on record, all at temperature 0 on the same new seeds: stickers against add7 with `Stake` (reward 4, packs 0.25), Jokerless against v7xs-jokerless best.pt.
+- Lists: a random moment of the 12 copies' sticker play, drawn evenly by hours, with that moment's open jokers and collection.
+- Stickers: 2,000 games an arm first, then as many as make the test's own hours equal to what it can still miss: 2 N s / W = 16.8 h x 1.96 d / (m sqrt N), with s seconds a game, W workers, d the standard deviation of the paired difference, and m the boxes a game of add7. About 19,000 at m = 0.012.
+- Jokerless: 1,000 games an arm (it gave +-0.25 blinds before).
+- **It passes a step if the 95% interval of the paired difference (boxes a game; Jokerless blinds a game) doesn't lie wholly below 0.** If it passes both, it plays both steps; if one, that step; if none, the best on record keep theirs.
+
+**Predictions**
+- L1: it ticks more boxes per hour of play than add7 with `Stake` on the real lists: 45%.
+- L2: it does so on the lists with 10 or fewer jokers open: 50%.
+- L3: it passes on Jokerless: 50%.
+
+**Already seen, so not predictions**
+- Smoke of the test tool, 40 games an arm on other lists (1 to 20 open): add7 with `Stake` 4 wins and 3 boxes, 4.2 s a game; v7xs-jokerless 2 wins and 0 boxes, 2.8 s.
+- 320 training games of v7xs-jokerless under an earlier form of this config (0.01 a blind, a quarter Jokerless, other lists): 9 wins in 242 Gold games, 6 boxes. There the critics' explained variance began at -1,944 and -521 unscaled, and at 0.22 and 0.10 with the last layer multiplied by 0.01.
+
+**Limits**
+- 200 rounds are about 17,800 Gold games. At the starting 3.9% wins and 0.517 boxes a win that is about 360 boxes to learn from, not the 1,400 the task expected.
+- PPO from add7 gained nothing in every unlock run, so the test may well fail.
+- One run, one training seed. Games are independent: the test compares networks on lists, not on whole saves. A new save from run 1 to 525 boxes is its own registration.
+- A practice list has 56 jokers open on average; 67% of the copies' sticker hours had 10 or fewer. The run trains where boxes are common and is tested where the hours go.
