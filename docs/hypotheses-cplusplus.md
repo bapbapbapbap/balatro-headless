@@ -506,3 +506,13 @@ difference in boxes a game is above 0. finisher-test is not run.
 **Limits**
 - One run, one training seed; games on drawn lists, not whole saves.
 - It trains where boxes are common (56 open on average) and is tested where the hours go (12 on average).
+
+## Added 2026-12-23, before v7xs-stickers is launched: a trial of its settings, and the boxes to learn from corrected
+
+Claude's, reviewed by chud. Two full rounds in the cloud (2 workers, thrown away) and every command of stickers-test on 8 games.
+
+- The boxes in the table of the section above are at temperature 0. Training samples at temperature 1, where add7 won 15 of 176 games (8.5%) and ticked 6 boxes. At that rate 200 rounds hold about 650 boxes, not 1,150. v7xs-finisher's smoke, from
+  v7xs-jokerless, ticked 3 in 288 games: about 200. So the ratio of about 3 stands, on counts of 6 and 3, and the totals don't.
+- The gate worked: round 0 trained only the critics (they explained 0.04 of the returns at the table and -0.00 in the shop), round 1 (0.01 and 0.05) trained the policy too. That is barely above 0.
+- v7xs-finisher was stopped in its pre-flight checks; it played no game.
+- S1 and S2 stand as registered.

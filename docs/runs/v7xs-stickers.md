@@ -13,7 +13,7 @@
 
 Registered in [docs/hypotheses-cplusplus.md](../hypotheses-cplusplus.md) (2026-12-23, after chud's 14:43 message), with predictions S1 and S2.
 
-**Why add7:** it wins 12.7% on Blue at Gold where v7xs-jokerless wins 3.9%, so 200 rounds hold about 1,150 boxes to learn from, not 360.
+**Why add7:** it wins 12.7% on Blue at Gold where v7xs-jokerless wins 3.9%, so it has about three times the boxes to learn from (about 650 in 200 rounds).
 
 **Status:** not launched.
 
