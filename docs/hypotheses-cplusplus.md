@@ -362,3 +362,26 @@ One table in `train/savelist.py`. The next run is the first step with an open bo
 
 **Already seen, so not predictions.** Mean hours a step now, from the 12 cplus3 saves (steps 1, 4, 5, 6; some never won Jokerless) and the 12 copies (3, 7; 8 of 12 unfinished): 0.5; about 0.3 with the programs (8.5 with the
 old search; an estimate); 0.1; 0.3; 0.3; 0.5; about 10.
+
+## Added 2026-12-23, after chud's 13:39 message (the cplus3-list task): the order corrected before its code: when a step is done, and turns
+
+This replaces the table and the first bullet of the section above; no code for the order was committed before it. The order is chud's; the turns and details are Claude's, reviewed by chud.
+The next run belongs to the first step that isn't done, can be played, and hasn't used up its turn. When every open step has had its turn, it starts again from the top.
+
+| Step | Done when | Deck, stake | Can be played when | Turn | Hours now (mean) |
+|---|---|---|---|---|---|
+| 1. climb | all 15 decks can be picked at Gold | the deck with the lowest record, at its highest open stake | always | none | 0.5 |
+| 2. locks | nothing with a program is locked | the program's own | its deck is open | 10 min a lock | about 0.3; 8.5 with the old search |
+| 3. gold | 15 deck boxes | each deck, Gold | nothing left to climb | 2 h | 0.3 |
+| 4. challenges | the first 19 | the challenge | 5 decks won | 2 h | 0.3 |
+| 5. jokerless | its box | the challenge | 15 challenges won | 1 h | 1.3 to 2.0 a win |
+| 6. collection | 340 | Ghost while a Spectral is open, else Blue; White | always | 5 min | 0.1 |
+| 7. stickers | 150 | Blue, Gold | nothing left to climb | 40 min | about 10 |
+
+- The new network plays steps 5 and 7, add7 the others. Sticker pay (`goals.Stake`, reward 4, as on the copies) is on in every Gold run played by weights that don't read the list: step 3, and step 7 without the new network.
+- Steps 3 and 4 had no turn in the task. They get 2 hours (Claude's), because without one a single deck or challenge that is never won would hold up every later step. In both, the box with the fewest runs is next.
+- A turn is play time, read from the save's own run list, so a stopped save goes on where it was. A lock that comes with play, and a Legendary (The Soul has to make it), has no program here and holds up nothing.
+- Checks: a new profile starts at 1; on real profiles from different points the table names the right step; with any one box made impossible, every other box still gets its turns.
+
+**Already seen, so not predictions.** About 15 jokers were still locked at the 12 saves' first Gold run, and the climb after it opened fewer than one a save. Jokerless: 5 wins in 10,986 runs and 6.5 h over the 12 saves, 7 of which
+never won it; 7 in 30,000 in jokerless-temp. 338 boxes of the collection are open on a new save, 22 were left on cpp3-006 after 2,166 runs. Nobody has counted stickers an hour by deck.
