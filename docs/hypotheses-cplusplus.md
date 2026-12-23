@@ -217,3 +217,41 @@ a program: which deck, stake and mode to play, and which moves to add to the pol
 
 **Not done.** Stuntman and Satellite have no moves of their own yet, only the deck and Endless Mode. The 16 locked vouchers' conditions, the 20 challenges and the
 15 decks aren't compiled. Nothing here is connected to `tools/play_save.py`, and no save has been played with it.
+
+## Added 2026-12-22, after chud's messages (the cplus3-machine task, part 1): the programs that were still words, decks chosen by computing, and the test's design
+
+Claude's, reviewed by chud; the task and its order are chud's. **Written before this code, but after reading PR #189's code and one scratch simulation of deals (below).** The
+scored test is registered in a section of its own, before its data.
+
+**What was wrong in the draft** (`train/goals.py`, found by reading it)
+- Programs that say Endless Mode never pressed it: `Runner` had no `after_win`.
+- For a goal that is fired by a discard (Hit the Road, Brainstorm) the dig spent every discard on digging, so none was left for the target.
+- `g_cards` gave the faces of cards that lie face down in the hand (The House, The Wheel, The Fish, The Mark). A player doesn't see those. They now count as
+  cards of the deck, at no known place. An unlocking move that contains a face-down card isn't taken either.
+- A run was given up only when the target couldn't be made at all, only on Erratic, and one move into the run.
+
+**Decks by computing** (`train/goal_odds.py`). A dig goal costs, per unlock, (seconds a deal / share of deals played + seconds a blind) / chance to dig it out in one blind. The
+module simulates that for the game's 15 decks (cards, hands, discards and hand size from the game's table) and for every count of the target at which a deal is worth playing, and
+the program takes the cheapest. A deal below that count is given up at the blind select and kept in the run list as abandoned. For a suit goal it is the deck that starts with
+the most cards of the suit, where Erratic may be dealt again for as long as one run takes. For "win without a Pair" (and the like) it is the deck whose
+opening hand holds a Flush most often.
+
+**Programs that were words**
+- Satellite ($400): FIRE sells everything once dollars and sale prices together reach $400. LEAN: in shops a move's score is the policy's log-probability minus a price for
+  each dollar of wealth (dollars plus sale prices) it gives up. Endless Mode.
+- Stuntman (100 million): Plasma, Endless Mode, and the shop search (`train/shop_search.py`) with a new value: the log of the run's best hand.
+- Throwback: one save-and-continue in the first run.
+
+**The rest of C+++, compiled the same way:** the 16 voucher locks from their own conditions (career counts: do what the counter counts; Liquidation: the deck that starts
+with the most vouchers, redeem every voucher; Money Tree: never spend below the interest cap; Antimatter: redeem Blank; Illusion: Magic Trick, then buy playing cards; Palette: take what
+lowers the hand size; Glow Up: jokers with an edition), the 15 decks (a Gold win, after the deck's own lock) and the 20 challenges (a win, after the menu offers it).
+`tools/measure_save.py` reports the four parts of the game's bar.
+
+**The test** (`tools/goal_programs.py`). Every joker still locked on each of the 12 saves of `saves/cplus3-before-resume`, one copy of the save's profile a joker. A copy is
+played like a save: what one run discovers or counts stays for the next, and the main menu is visited after each run. It ends at the unlock or after 30 minutes. Every run is kept,
+the deals given up too, and every copy that unlocked is replayed from its profile with the fast paths off. Not tested on the saves: the vouchers, decks, challenges and stickers.
+
+**Already seen, exploratory** (a scratch simulation, 1,500 decks each, before this section; 0.15 s a deal and 1.2 s a blind are guesses): chance to dig the target out in one blind.
+Five Jacks on Erratic 9% over all deals, 57% when 7 or more were dealt (9% of deals); four 7 of Clubs on Erratic 1% over all, 46% when 4 or more were dealt (1.6% of deals), and no other
+deck holds four; Royal Flush 49% on Checkered, 25% on Red and Blue; five identical cards on Erratic 24% when 5 were dealt (17% of deals).
+On `saves/cplus3-before-resume`, Satellite unlocked on 10 of 12 saves in ordinary play and the best hand on file is 30 million.
