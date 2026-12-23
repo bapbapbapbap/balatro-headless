@@ -385,3 +385,11 @@ The next run belongs to the first step that isn't done, can be played, and hasn'
 
 **Already seen, so not predictions.** About 15 jokers were still locked at the 12 saves' first Gold run, and the climb after it opened fewer than one a save. Jokerless: 5 wins in 10,986 runs and 6.5 h over the 12 saves, 7 of which
 never won it; 7 in 30,000 in jokerless-temp. 338 boxes of the collection are open on a new save, 22 were left on cpp3-006 after 2,166 runs. Nobody has counted stickers an hour by deck.
+
+## Added 2026-12-23, before any training of v7xs-finisher: the critics start on the new reward's scale (Claude's, reviewed by chud)
+
+The value heads' last layer is multiplied by 0.01 at the warm start (`--critic-scale 0.01`), as the reward and both shapings went down about 100 times. The policy's weights don't change. The gate of the first section stays: explained variance above 0
+for both networks, 3 rounds in a row, on games not trained on yet, after 10 critic rounds.
+
+**Already seen.** 320 games of v7xs-jokerless's best.pt under this config (6 boxes ticked, 2 of them stickers), the critics alone trained on them, 80 games a round. Unscaled, explained variance was -1,944 (table) and -521 (shop) before the first
+update and -31 and -6 after nine. Scaled, it was 0.22 and 0.10 before any update; after that the table's stayed above 0 and the shop's went from -0.25 to 0.14. The four rounds were reused, so only the first four readings are on new games.
