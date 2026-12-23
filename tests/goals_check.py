@@ -3,7 +3,10 @@
 2. every joker without a Gold sticker has one: 150 on a new save, and the 40 locked jokers that aren't legendary wait on their unlock program;
 3. the collection is the game's own count: what is missing plus what is discovered is 340;
 4. Stake at reward 0 plays the policy's own game, move for move;
-5. Brainstorm's program unlocks Brainstorm, and that run replays from its moves with the sim's fast paths off: locked before, unlocked after.
+5. the moves on built states: DIG fires with five Jacks in hand and not with four in the deck, and keeps its last discard; a face-down card is
+   never read or fired; a deal short of the target is given up; FIRE sells at $400 and not below; AVOID never plays a Pair, in whole games;
+6. 16 voucher, 15 deck and 20 challenge programs; the profile bar is the game's own;
+7. Brainstorm's program unlocks Brainstorm, and that run replays from its moves with the sim's fast paths off: locked before, unlocked after.
 
   python3 tests/goals_check.py <game source> <weights> <save profile.json with Brainstorm locked>
 """
@@ -46,6 +49,7 @@ def main():
                backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None, sticker_profile=None)
     args = Namespace(**cfg)
     prof = json.load(open(profile))
+    prof["locked"]["Joker"] = sorted(set(prof["locked"]["Joker"]) | {"j_duo", "j_satellite"})     # a program stops once its joker is unlocked
 
     def new_sim(fast=True):
         s = Sim(src, None, fast=fast, mode=args.actions, enc=args.enc, count_progress=True, **(sim_kwargs(args) if fast else {}))
@@ -74,6 +78,74 @@ def main():
     open_ = goals.compile_stakes(sim, set(prof["jokers_gold"]), set(prof["locked"]["Joker"]))
     seeds = [rand_seed(rng) for _ in range(3)]
     check("Stake at reward 0 is the policy's own game", all(play(s, None)["acts"] == play(s, goals.Stake(lambda: open_, 0))["acts"] for s in seeds))
+
+    # ---- the moves, on built states
+    from rollout import Policy
+    policy = Policy(sim, model, args)
+    G = sim.env.lua.globals().G
+
+    def deal(jacks, discards=3, back="b_blue"):
+        """The first hand of a run, its first `jacks` cards made Jacks and every other Jack in the deck a Two."""
+        sim.reset("AAAAAAAA", back, 1)
+        i = next(i for i in range(9) if sim.H.action_desc(i + 1) == "select_blind")
+        sim.step(i)
+        sim.env.lua.execute("""local n, d = ...
+          local at = {}
+          for i, c in ipairs(G.hand.cards) do at[c] = i end
+          for _, c in pairs(G.playing_cards) do
+            local jack = at[c] and at[c] <= n
+            if jack or c:get_id() == 11 then c:set_base(G.P_CARDS[jack and "H_J" or "H_2"]) end end
+          G.GAME.current_round.discards_left = d""", jacks, discards)
+        return sim.observe()
+
+    def move(goal, o):
+        return str(sim.H.action_desc(goals.Runner(locks[goal]).choose(sim, policy, o, policy(o)) + 1))
+    check("DIG fires on five Jacks in hand", move("j_hit_the_road", deal(5)) == "discard 1,2,3,4,5")
+    o = deal(4)
+    r = goals.Runner(locks["j_hit_the_road"])
+    check("and leaves the policy's move with four Jacks in the deck", r.choose(sim, policy, o, policy(o)) == policy(o) and not r.log)
+    o = deal(5)
+    sim.env.lua.execute("G.hand.cards[1].facing = 'back'")
+    cards = str(sim.H.g_cards()).split("\n")
+    check("a face-down card isn't read, only counted in the deck", cards[0] == "h 0 ? ?" and len(cards) == 53 and sum(c.startswith("d 11 ") for c in cards) == 1)
+    check("nor fired", move("j_hit_the_road", o) != "discard 1,2,3,4,5")
+    o = deal(4, discards=1)
+    sim.env.lua.execute("G.deck.cards[1]:set_base(G.P_CARDS['H_J'])")
+    check("a discard goal digs with plays when one discard is left", move("j_hit_the_road", o).startswith("play "))
+
+    def gives_up(program):
+        o = sim.reset("AAAAAAAA", "b_blue", 1)
+        sim.H.g_makers or sim.env.lua.execute(goals.LUA, sim.H)
+        try:
+            goals.Runner(program).choose(sim, policy, o, 0)
+        except goals.GiveUp:
+            return True
+        return False
+    from dataclasses import replace
+    check("a deal of 13 Diamonds is given up when 22 are asked for, and played when 13 are; 4 Jacks can't make five, so they are given up",
+          gives_up(locks["j_rough_gem"]) and not gives_up(replace(locks["j_rough_gem"], deal=13)) and gives_up(replace(locks["j_hit_the_road"], deal=4)))
+    o = deal(0)
+    sim.env.lua.execute("local c = create_card('Joker', G.jokers, nil, nil, nil, nil, 'j_egg'); c:add_to_deck(); G.jokers:emplace(c); G.GAME.dollars = 399")
+    o = sim.observe()
+    check("FIRE sells when that makes $400", move("j_satellite", o) == "sell_joker 1")
+    G.GAME.dollars = 100
+    check("and not at $100", not move("j_satellite", o).startswith("sell"))
+    args.back, args.stake, pairs, wins = "b_checkered", 1, 0, 0
+    for _ in range(3):
+        wins += play(rand_seed(rng), goals.Runner(locks["j_duo"]))["progress"]["won"]
+        pairs += int(sim.H.g_played("Pair"))
+    check("AVOID plays no Pair in 3 games", pairs == 0, f"{pairs} Pairs, {wins} won")
+    args.back, args.stake = "b_blue", 8
+
+    new_env = BalatroEnv(src, save_mode=True)
+    check("16 voucher programs, 15 decks, 20 challenges", len(goals.compile_vouchers(sim, new_env.locked_keys()["Voucher"])) == 16
+          and len(goals.compile_decks(sim, set())) == 15 and len(goals.compile_challenges(sim, set())) == 20)
+    import saves
+    s3 = new_sim()
+    s3.reset("AAAAAAAA", "b_blue", 1)
+    bar = saves.bar(s3)
+    check("the bar's four parts", bar["collection"] == [281, 340] and bar["deck_stakes"] == [120, 120] and bar["joker_stickers"][1] == 1200
+          and bar["challenges"][1] == 20, str(bar))
 
     def locked(s):
         return GOAL in str(s.H.locked_joker_keys()).split()

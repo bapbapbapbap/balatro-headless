@@ -555,6 +555,23 @@ function H.restore_profile()
   quiet_tallies()
 end
 
+-- The four parts of the game's own profile bar (UI_definitions.lua create_progress_box), by the game's own counts, "<part> <tally> <of>". The
+-- profile is left as it was.
+function H.profile_bar()
+  local p, was = G.PROFILES[G.SETTINGS.profile], nil
+  was = p.progress
+  p.progress = {}
+  quiet_tallies()
+  set_profile_progress()
+  local d, g = G.DISCOVER_TALLIES.total, G.PROGRESS
+  local out = {}
+  for _, x in ipairs({ { "collection", d }, { "deck_stakes", g.deck_stakes }, { "joker_stickers", g.joker_stickers }, { "challenges", g.challenges } }) do
+    out[#out + 1] = x[1] .. " " .. x[2].tally .. " " .. x[2].of
+  end
+  p.progress = was
+  return table.concat(out, "\n")
+end
+
 -- Keys of the jokers held right now, in slot order (what earns a joker its win sticker).
 function H.jokers_held()
   local out = {}

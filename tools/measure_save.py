@@ -61,7 +61,7 @@ def main():
            "mismatches": len(got["mismatches"]), "unselectable": len(got["unselectable"]),
            "decks_gold": len(rec["decks_gold"]), "jokers_gold": len(rec["jokers_gold"]),
            "completionist_plus": rec["completionist_plus"], "completionist_plus_plus": rec["completionist_plus_plus"],
-           "challenges_done": rec["challenges_done"], "challenge_ids": sim.env.challenge_ids(),
+           "bar": saves.bar(sim), "challenges_done": rec["challenges_done"], "challenge_ids": sim.env.challenge_ids(),
            # the run of the last deck's first Gold win: what Completionist+ took, whatever was played after it
            "completionist_plus_run": max(last_gold.values()) if rec["completionist_plus"] and last_gold else None}
     for i, problems in got["mismatches"][:5]:

@@ -156,6 +156,12 @@ def record(sim):
     return r
 
 
+def bar(sim):
+    """C+++ as the game's profile bar shows it: {part: [done, of]} for its four parts, and the percentage (each part counts a quarter)."""
+    parts = {k: [int(float(n)), int(float(of))] for k, n, of in (ln.split() for ln in str(sim.H.profile_bar()).split("\n"))}
+    return {**parts, "percent": round(100 * sum(n / of for n, of in parts.values()) / len(parts), 2)}
+
+
 def profile(sim, path, runs):
     """The profile as the save left it: what is locked, the career record, stickers (saves/<name>_profile.json)."""
     from env import to_py

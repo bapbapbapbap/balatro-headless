@@ -10,6 +10,7 @@ which deck, stake and mode to play and what to add to the policy's own play. Sev
   AVOID  never play a hand type
   CAP    never hold more than n jokers
   GO     play on in Endless Mode after the win (a feat that isn't a win), or skip blinds (a win within n rounds)
+A run whose deck was dealt too little of the target is given up before its first move.
 Everything else is the policy's. Runner(program) is a chooser for rollout.play_games (args.chooser)."""
 from dataclasses import dataclass, field
 
@@ -17,8 +18,8 @@ LUA = r"""
 local H = ...
 local function id(c) return c:get_id() end
 function H.g_cards()   -- "<where> <rank> <suit> <enhancement>" for every card: h = in hand (in order), d = elsewhere
-  local out, inhand = {}, {}
-  for _, c in ipairs(G.hand and G.hand.cards or {}) do inhand[c] = true; out[#out+1] = "h "..id(c).." "..c.base.suit.." "..c.config.center.key end
+  local out, inhand = {}, {}     -- a hand card lying face down is "h 0 ? ?", and counts among the others: a player knows the deck, not its place
+  for _, c in ipairs(G.hand and G.hand.cards or {}) do if c.facing == "back" then out[#out+1] = "h 0 ? ?" else inhand[c] = true; out[#out+1] = "h "..id(c).." "..c.base.suit.." "..c.config.center.key end end
   for _, c in ipairs(G.playing_cards or {}) do if not inhand[c] then out[#out+1] = "d "..id(c).." "..c.base.suit.." "..c.config.center.key end end
   return table.concat(out, "\n") end
 function H.g_find(kind, cards)   -- index of the offered action of this kind with exactly these hand positions
@@ -29,10 +30,21 @@ function H.g_uses()   -- "<index> <key> <cards>" for each offered use of a held 
   for i, a in ipairs(H._encoded_actions or {}) do if a.type == "use_consumable" then
     out[#out+1] = i.." "..G.consumeables.cards[a.i].config.center.key.." "..((a.cards and #a.cards > 0) and table.concat(a.cards, ",") or "-") end end
   return table.concat(out, "\n") end
-function H.g_offers()   -- "<buy|pick|open_pack> <i> <key>"
+function H.g_face_up(i)   -- the offered action i touches no hand card that lies face down
+  for _, k in ipairs(H._encoded_actions[i].cards or {}) do if G.hand.cards[k].facing == "back" then return false end end
+  return true end
+function H.g_sell_up_to(n)   -- the offered sale worth most, if dollars and every offered sale together reach n; else 0
+  local total, top, at = G.GAME.dollars, -1, 0
+  for i, a in ipairs(H._encoded_actions or {}) do
+    local c = a.type == "sell_joker" and G.jokers.cards[a.i] or a.type == "sell_consumable" and G.consumeables.cards[a.i]
+    if c then total = total + c.sell_cost; if c.sell_cost > top then top, at = c.sell_cost, i end end end
+  return total >= n and at or 0 end
+function H.g_offers()   -- "<buy|pick|open_pack|redeem> <i> <key>"; a playing card for sale is "playing_card"
   local out = {}
-  local function add(k, area) for i, c in ipairs(area and area.cards or {}) do out[#out+1] = k.." "..i.." "..c.config.center.key end end
-  if G.STATE == G.STATES.SHOP then add("buy", G.shop_jokers); add("open_pack", G.shop_booster) elseif G.pack_cards then add("pick", G.pack_cards) end
+  local function add(k, area) for i, c in ipairs(area and area.cards or {}) do
+    local card = k == "buy" and (c.ability.set == "Default" or c.ability.set == "Enhanced")
+    out[#out+1] = k.." "..i.." "..(card and "playing_card" or c.config.center.key) end end
+  if G.STATE == G.STATES.SHOP then add("buy", G.shop_jokers); add("open_pack", G.shop_booster); add("redeem", G.shop_vouchers) elseif G.pack_cards then add("pick", G.pack_cards) end
   return table.concat(out, "\n") end
 function H.g_turns() local r = G.GAME.current_round; return r.hands_left.." "..r.discards_left end
 function H.g_played(h) return G.GAME.hands[h] and G.GAME.hands[h].played or 0 end
@@ -63,6 +75,12 @@ class Program:
     avoid: str = None
     cap: int = None
     skip: bool = False
+    deal: int = 0                              # give the run up unless this many cards of the (first) target were dealt
+    sell_at: int = None                        # sell everything once dollars and sale prices reach this
+    hold: int = 99                             # from this ante on, spend nothing in the shop
+    save_continue: bool = False                # one save-and-continue in the run (env.continue_next, set by the player)
+    challenge: str = None
+    after: str = None                          # what has to be done first
     play_on: str = ""                          # what is left to the policy or the search
 
 
@@ -95,8 +113,8 @@ def compile_goals(sim, locked):
             p = Program(k, f"career count {t} >= {x}", play_on="comes with play")
         elif t == "modify_deck" and "suit" in x:
             s = x["suit"]
-            p = Program(k, f"{x['count']} {s} in the deck", deck="b_checkered" if s in ("Spades", "Hearts") else "b_magic", endless=True,
-                        get=make[("suit", s)], packs=("p_arcana",), counts=("suit", s))
+            p = Program(k, f"{x['count']} {s} in the deck", endless=True,
+                        **(dict(deck="b_checkered") if s in ("Spades", "Hearts") else dict(deck="b_erratic", deal=22)), get=make[("suit", s)], packs=("p_arcana",), counts=("suit", s))
         elif t == "modify_deck":
             mods = {w for (kd, w) in make if kd == "mod"} if "tally" in x else {x["e_key"]}
             p = Program(k, f"{x['count']} {x.get('enhancement', 'enhanced')} in the deck", deck="b_magic", endless=True,
@@ -105,14 +123,13 @@ def compile_goals(sim, locked):
             p = Program(k, "play 5 Gold Cards", deck="b_magic", endless=True, get=make[("mod", "m_gold")] | {"j_midas_mask"}, packs=("p_arcana",),
                         counts=("mod", ("m_gold",)), dig=[("mod", "m_gold", "play", None)])
         elif t == "hand_contents":
-            p = Program(k, "play four 7 of Clubs", deck="b_magic", endless=True, get=make[("suit", "Clubs")], packs=("p_arcana",),
-                        counts=("sevens", "Clubs"), dig=[("sevens", "Clubs", "play", None)])
+            p = Program(k, "play four 7 of Clubs", deck="b_erratic", deal=4, dig=[("sevens", "Clubs", "play", None)])
         elif t == "discard_custom" and name == "Hit the Road":
-            p = Program(k, "discard 5 Jacks at once", deck="b_erratic", dig=[("rank", 11, "discard", None)])
+            p = Program(k, "discard 5 Jacks at once", deck="b_erratic", deal=7, dig=[("rank", 11, "discard", None)])
         elif t == "discard_custom":
             p = Program(k, "discard a Royal Flush", deck="b_checkered", dig=[("royal", None, "discard", None)])
         elif t == "win_no_hand":
-            p = Program(k, f"win without playing a {x}", avoid=x)
+            p = Program(k, f"win without playing a {x}", deck="b_blue" if x == "Flush" else "b_checkered", avoid=x)
         elif t == "win" and "n_rounds" in u:
             p = Program(k, f"win within {u['n_rounds']} rounds", skip=True)
         elif t == "win_custom" and name == "Invisible Joker":
@@ -122,9 +139,9 @@ def compile_goals(sim, locked):
         elif t == "chip_score":
             big = u["chips"] > 1e6
             p = Program(k, f"{u['chips']:,} chips in one hand", deck="b_plasma" if big else "b_blue", endless=big,
-                        play_on="search scored by the best hand's size (log)" if big else "comes with play")
+                        play_on="many runs" if big else "comes with play")
         elif t == "money":
-            p = Program(k, f"hold ${x}", deck="b_yellow", endless=True, play_on="search scored by money")
+            p = Program(k, f"hold ${x}", deck="b_yellow", endless=True, sell_at=x, hold=6)
         elif t == "discover_amount" and "planet_count" in u:
             p = Program(k, "discover every Planet", deck="b_erratic", endless=True, get=planets, packs=("p_celestial",),
                         dig=[("rank", None, "play", "Five of a Kind"), ("house", None, "play", "Flush House"), ("same", None, "play", "Flush Five")])
@@ -132,7 +149,7 @@ def compile_goals(sim, locked):
         elif t == "discover_amount":
             p = Program(k, "discover every Tarot", packs=("p_arcana",), play_on="comes with play")
         elif t == "continue_game":
-            p = Program(k, "one save-and-continue", play_on="play_save.py --continue-locked")
+            p = Program(k, "one save-and-continue", save_continue=True)
         elif t in ("round_win", "ante_up", "play_all_hearts", "double_gold", "modify_jokers"):
             p = Program(k, f"{t} {x or u.get('ante') or ''}".strip(), play_on="comes with play")
         else:
@@ -154,6 +171,10 @@ class Runner:
     def start(self, run):
         self.log = []
 
+    def after_win(self, sim, policy):
+        """At a win: the feat isn't a win, so play on in Endless Mode."""
+        return self.p.endless
+
     # ---------------- DIG: which hand cards belong to the target ----------------
     @staticmethod
     def target(kind, arg, hand, deck):
@@ -173,7 +194,7 @@ class Runner:
         if kind == "sevens":
             return best([lambda c: c[0] == 7 and c[1] == arg], 4)
         if kind == "same":
-            return best([lambda c, q=q: c[:2] == q for q in sorted({c[:2] for c in every})], 5)
+            return best([lambda c, q=q: c[:2] == q for q in sorted({c[:2] for c in every if c[0]})], 5)
         if kind in ("royal", "house"):
             top = None
             for s in ("Spades", "Hearts", "Clubs", "Diamonds"):
@@ -205,8 +226,13 @@ class Runner:
         deck = [(int(r), s, m) for w, r, s, m in cards if w == "d"]
         hands, discards = map(int, str(sim.H.g_turns()).split())
         open_ = [d for d in self.p.dig if not d[3] or not (int(sim.H.g_played(d[3])) or int(sim.H.g_seen(self.p.secret[d[3]])))]
-        if sim.steps <= 2 and self.p.deck == "b_erratic" and open_ and not any(self.target(d[0], d[1], hand, deck) for d in open_):
-            raise GiveUp
+        if sim.steps == 0:       # nothing drawn yet: the deck view decides whether this deal is worth playing
+            kind, arg = self.p.dig[0][:2] if self.p.dig else self.p.counts
+            wanted = {"rank": lambda c: c[0] == arg, "sevens": lambda c: c[:2] == (7, arg), "suit": lambda c: c[1] == arg}
+            short = self.p.deal and sum(map(wanted[kind], deck)) < self.p.deal
+            if short or self.p.deck == "b_erratic" and open_ and not any(self.target(d[0], d[1], hand, deck) for d in open_):
+                raise GiveUp
+            return a
         for kind, arg, fire, done in self.p.dig:
             if done and (int(sim.H.g_played(done)) or int(sim.H.g_seen(self.p.secret[done]))):
                 continue
@@ -221,7 +247,7 @@ class Runner:
                     return i - 1
                 return a
             junk = [i for i in range(len(hand)) if i not in keep][:5]
-            act = "discard" if discards > 0 else "play" if hands > 1 else None
+            act = "discard" if discards > (fire == "discard") else "play" if hands > 1 else None
             if act and junk:
                 i = int(sim.H.g_find(act, ",".join(str(x + 1) for x in junk)))
                 if i:
@@ -232,20 +258,24 @@ class Runner:
     # ---------------- GET and USE ----------------
     def counts(self, c):
         kind, what = self.p.counts
-        return c[1] == what if kind == "suit" else c[2] in what if kind == "mod" else c[0] == 7 and c[1] == what
+        return c[1] == what if kind == "suit" else c[2] in what
+
+    @staticmethod
+    def in_hand(sim):
+        return [(int(r), s, m) for w, r, s, m in (ln.split() for ln in str(sim.H.g_cards()).split("\n") if ln) if w == "h"]
+
+    def gain(self, hand, cs):
+        """How many of these hand cards ("1,3,5") don't count yet; a card lying face down isn't known to."""
+        picked = [hand[int(x) - 1] for x in cs.split(",")]
+        return sum(bool(c[0]) and not self.counts(c) for c in picked)
 
     def use(self, sim, a):
-        hand = [(int(r), s, m) for w, r, s, m in (ln.split() for ln in str(sim.H.g_cards()).split("\n") if ln) if w == "h"]
+        hand = self.in_hand(sim)
         best = (0, a)
         for ln in filter(None, str(sim.H.g_uses()).split("\n")):
             i, key, cs = ln.split()
             if key in self.p.get and cs != "-":
-                picked = [hand[int(x) - 1] for x in cs.split(",")]
-                if self.p.counts[0] == "sevens":
-                    gain = sum(c[0] == 7 and not self.counts(c) for c in picked) - 0.1 * sum(c[0] != 7 for c in picked)
-                else:
-                    gain = sum(not self.counts(c) for c in picked)
-                best = max(best, (gain, int(i) - 1))
+                best = max(best, (self.gain(hand, cs), int(i) - 1))
         return best[1]
 
     def get(self, sim, o, a):
@@ -257,10 +287,13 @@ class Runner:
                 want[f"{kind} {i}"] = 2
             elif kind == "open_pack" and key.startswith(self.p.packs or ("-",)):
                 want[f"{kind} {i}"] = 1
-        best = (0, a)
+        best, hand = (0, a), self.in_hand(sim) if self.p.counts else []
         for i in range(len(o["act"])):
-            d = str(sim.H.action_desc(i + 1))
-            v = want.get(" ".join(d.replace("buy_and_use", "buy").split()[:2]), 0)
+            d = str(sim.H.action_desc(i + 1)).replace("buy_and_use", "buy").split()
+            v = want.get(" ".join(d[:2]), 0)
+            if v and hand and d[0] == "pick" and len(d) > 2:
+                v = v if self.gain(hand, d[2]) else 0
+                v += self.gain(hand, d[2]) / 10
             best = max(best, (v, i if v else a), key=lambda x: x[0])
         return best[1]
 
@@ -271,9 +304,20 @@ class Runner:
         if sim.H.g_makers is None:
             sim.env.lua.execute(LUA, sim.H)
         p, st = self.p, sim.H.state_name()
+        if sim.env.lua.globals().G.P_CENTERS[p.goal].unlocked:
+            return a
+        if sim.steps == 0 and (p.dig or p.deal):
+            self.dig(sim, policy, o, a)
+        if p.sell_at:
+            i = int(sim.H.g_sell_up_to(p.sell_at))
+            if i:
+                self.log.append("sell")
+                return i - 1
+            if st == "SHOP" and int(sim.H.ante_now()) >= p.hold:
+                a = next(i for i in policy.ranked(o) if str(sim.H.action_desc(i + 1)).split()[0] not in ("buy", "buy_and_use", "open_pack", "redeem", "reroll"))
         if st == "SELECTING_HAND":
             for i, key in lines(sim.H.feat_moves()):
-                if key == p.goal:
+                if key == p.goal and sim.H.g_face_up(int(i)):
                     self.log.append("fire")
                     return int(i) - 1
             if p.counts:
@@ -306,7 +350,36 @@ class Runner:
     @staticmethod
     def hand(sim, o, i):
         from common import HAND_COL, PLAY
-        return sim.vocab[int(o["act"][i][HAND_COL])] if int(o["act"][i][0]) == PLAY else None
+        return sim.vocab[int(o["act"][i][HAND_COL])].removeprefix("hand:") if int(o["act"][i][0]) == PLAY else None
+
+
+# ---------------- the 16 vouchers, the 15 decks, the 20 challenges ----------------
+
+def compile_vouchers(sim, locked):
+    """{voucher: Program} for every locked voucher. cplus2u, 891 runs in, still lacks three: they have moves. The others come with play."""
+    from env import to_py
+    G, out = sim.env.lua.globals().G, {}
+    moves = {"blank_redeems": dict(get={"v_blank"}), "c_playing_cards_bought": dict(get={"v_magic_trick", "playing_card"}),
+             "run_redeem": dict(get={k for k, v in G.P_CENTERS.items() if v.set == "Voucher"}, deck="b_zodiac", endless=True),
+             "ante_up": dict(endless=True)}
+    for k in sorted(locked):
+        u = to_py(G.P_CENTERS[k].unlock_condition)
+        out[k] = Program(k, f"{u['type']} {u['extra']}", play_on="" if u["type"] in moves else "comes with play", **moves.get(u["type"], {}))
+    return out
+
+
+def compile_decks(sim, gold):
+    """{deck: Program} for every deck without a Gold win: win on it, stake by stake as the game opens them, after its own lock."""
+    G = sim.env.lua.globals().G
+    return {d: Program("gold " + d, "win at Gold", deck=d, stake=8, after=None if G.P_CENTERS[d].unlocked else d)
+            for d in sim.env.deck_keys() if d not in gold}
+
+
+def compile_challenges(sim, won):
+    """{challenge: Program} for every challenge not won. The menu offers the first (challenges won + 5) of the game's list."""
+    ids = sim.env.challenge_ids()
+    return {c: Program("win " + c, "win the challenge", deck="b_challenge", challenge=c,
+                       after=f"{i - 4} challenges won" if i - 4 > len(won) else None) for i, c in enumerate(ids) if c not in won}
 
 
 # ---------------- the 150 Gold stickers ----------------
