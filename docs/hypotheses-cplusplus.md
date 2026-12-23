@@ -255,3 +255,11 @@ the deals given up too, and every copy that unlocked is replayed from its profil
 Five Jacks on Erratic 9% over all deals, 57% when 7 or more were dealt (9% of deals); four 7 of Clubs on Erratic 1% over all, 46% when 4 or more were dealt (1.6% of deals), and no other
 deck holds four; Royal Flush 49% on Checkered, 25% on Red and Blue; five identical cards on Erratic 24% when 5 were dealt (17% of deals).
 On `saves/cplus3-before-resume`, Satellite unlocked on 10 of 12 saves in ordinary play and the best hand on file is 30 million.
+
+## Added 2026-12-22, after chud's message (the cplus3-machine task, part 1: "u overcomplicating?"): the design above, cut down before its code
+
+This replaces the parts of the section above that it names. Claude's, reviewed by chud.
+- No `train/goal_odds.py`. The scratch simulation's answers go into the programs as numbers: Hit the Road on Erratic when 7 or more Jacks were dealt, Seeing Double on
+  Erratic when 4 or more 7 of Clubs were, Brainstorm on Checkered. The suit goals and "win without a Pair" (and the like) keep a deck chosen by its cards.
+- Satellite has no price on dollars: Endless Mode, and sell everything once dollars and sale prices together reach $400.
+- Of the 16 voucher locks only the three `cplus2u` still lacks get moves (Antimatter, Illusion, Liquidation). The others come with play.
