@@ -516,3 +516,71 @@ Claude's, reviewed by chud. Two full rounds in the cloud (2 workers, thrown away
 - The gate worked: round 0 trained only the critics (they explained 0.04 of the returns at the table and -0.00 in the shop), round 1 (0.01 and 0.05) trained the policy too. That is barely above 0.
 - v7xs-finisher was stopped in its pre-flight checks; it played no game.
 - S1 and S2 stand as registered.
+
+## Results 2026-12-23: v7xs-stickers got worse and was stopped by chud at round 77 of 200; stickers-test not run
+
+From the run's own `metrics.jsonl`. Its evals are 120 games at Gold on practice lists, at temperature 1, on the same seeds each time.
+
+| Round | Eval wins of 120 | Boxes | Blinds a game |
+|---|---|---|---|
+| 0 | 14 | 8 | 13.38 |
+| 20 | 9 | 5 | 13.13 |
+| 40 | 7 | 3 | 12.30 |
+| 60 | 5 | 4 | 11.06 |
+
+- Its training games fell too: 167 wins in 1,917 (8.7%) in rounds 0 to 19, 80 in 1,616 (5.0%) in rounds 60 to 76. All 77 rounds: 476 wins and 259 boxes in 7,361 games, 1.67 h.
+- The table network's entropy rose from 0.78 in round 0 to 2.50 in round 76 (the shop's from 0.35 to 0.57).
+- chud stopped it. chud's reading: the reward was directing it to die more. A sticker needs the win first; what counts is the chance of winning times the missing jokers held at the win. The numbers show the fall, not its cause.
+- **stickers-test isn't run,** so S1 and S2 are not scored. add7 with `Stake` keeps the sticker step.
+
+## Added 2026-12-23, after chud's message (the last-shop task): the last shop spent on finding a missing joker, its design and its test, registered before the code
+
+The aim is chud's: win first, one list. The rule is Claude's, reviewed by chud, who set when it is on, the test's lists, size and arms, and what may be said of the result. P1 to P3 are Claude's; chud gave none. No training.
+
+**Why.** `Rehearser` (algorithm 2) earned 1.47 times the stickers in rehearsal-fair with many jokers open. With few open, usually nothing needed is held or on display in the last shop. It then rehearses a reroll against leaving, 16 played-out bosses, when both
+are worth 0, and stops after 8 rerolls with money left. The runs that finished the copies never used it.
+
+**The rule, in `Rehearser`.** It is on only in runs that start with 10 or fewer jokers open (`FEW` in `tools/eval_ladder.py`); above that nothing changes. In the shop before the ante 8 boss of a Gold run, each time the play would leave:
+1. *A needed joker is on sale and none is held:* rehearse the swaps with the constants there are (4 futures each, the best 4 again with 20). Leaving is worth 0 by definition and isn't rehearsed. The best swap is taken if its chance is above 0. If none is, go on to 2.
+2. *None held, none worth taking:* reroll without rehearsing, for as long as the money left after it plus the best sale still pays for the cheapest needed joker. No fixed number of rerolls.
+3. *One is held:* as now, with leaving rehearsed and at most 8 rehearsed rerolls.
+4. *From the first time the play would leave that shop until the win:* the play never sells a needed joker, in the rehearsals too; it takes the policy's next best move. A rehearsed swap may still give one needed joker for another, as now.
+
+Details fixed here:
+- "Cheapest needed joker" is over the needed jokers the game's own pool can deal at that moment (`get_current_pool`), so not a Legendary or a locked one, at the game's price without an edition or a Rental sticker (`Card:set_cost`). With none of them
+  in the pool it doesn't reroll.
+- With a free slot, a swap now also covers selling a joker for the money, when the money alone doesn't pay. Case 2 counts on that sale.
+- The play is `Stake` (reward 4, packs 0.25) before, in and after that shop, as now. The rehearsals play the policy alone, as now.
+
+**Checks, each failing before its change and passing after,** on saved runs of the copies (read only):
+- the moves before the first time it would leave the last shop are unchanged;
+- case 2 plays no rehearsal;
+- after that, no needed joker is sold, in the run or in a rehearsal, and one held when the last shop is left is held at the win. **A joker the game itself destroys is allowed** (Ceremonial Dagger destroys its neighbour); only selling is forbidden;
+- runs replay move for move;
+- with more than 10 open, nothing changes.
+
+**The test, last-shop** (`experiments/last-shop.toml`):
+- 10,000 pairs, fixed here; no sizing step. New seeds, Blue at Gold, temperature 0, add7.
+- Real lists with 10 or fewer jokers open only: a random moment of the 12 copies' sticker play, drawn by hours as now, and kept if it has 10 or fewer. Those moments are 67% of the copies' sticker hours. No seed is dropped for any other reason.
+- Two arms: `Stake` alone, and `Stake` with the rule. No `Rehearser` in the first.
+- Both arms of a seed are played back to back in one worker, as `tools/rehearsal_test.py` does. Which goes first alternates by seed.
+- Reported: boxes a game and an hour, Gold win rate, runs and hours, stickers by joker, how often a needed joker came up, how often a swap won; and all of it for 1 to 3 open and 4 to 10 open apart.
+- **The rule plays the sticker step at 10 or fewer open if it ticks more boxes an hour.** It is called better only if the 95% interval of the paired difference in boxes a game is above 0.
+- Checked from the game's source before the test: the chance that one look at the shop shows DNA. Expected about 0.36%: 2 cards, 20 of 28 a joker, 5% of those Rare, 1 of 20 Rare jokers.
+
+**Predictions**
+- P1: the rule ticks more boxes an hour, and the 95% interval of the paired difference in boxes a game is above 0: 85%.
+- P2: at least twice the boxes an hour: 75%.
+- P3: the Gold win rate falls by less than 1 point: 75%.
+
+chud's task file had P1 at 75% and P2 at 50%, over all real lists. Claude changed them, before any code or data here, when the test was narrowed to 10 or fewer open.
+
+**Already seen, so not predictions**
+- Tried in the cloud (exploratory): 39 of copy c12's saved runs that reached the last shop, played on by this rule for DNA, Ceremonial Dagger, Troubadour, Baron and Turtle Bean. 2 stickers; as played, 0 (about 0.13 expected at c12's own rate). Wins 26 against 27.
+  A needed joker came up in 3 of the 39, with 1.8 rerolls a run. Two swaps had rehearsed chances of 0.95 and 0.60 and both won; one had 0 and wasn't made. Two stickers are far too few for a rate.
+- An earlier try bought Ceremonial Dagger, won, and had sold it before the end.
+
+**Limits**
+- Games on drawn lists, not whole saves. A run that never reaches the last shop is the same in both arms.
+- P2 and P3 are decided on the measured value, with no interval.
+- Seconds are wall-clock on a laptop that may be running the untouched replay; back to back, both arms carry the same load.

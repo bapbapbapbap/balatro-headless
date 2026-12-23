@@ -52,3 +52,17 @@ parts full at the end. First with visuals stripped (`fast`), then with the game'
 2. The gap: missing jokers are paid for when offered, but nothing pays for rerolling to find one or for winning with it. `gap_test.py` counts
    where they are lost (seen, taken, held at ante 8, won with), with and without paid rerolls. It hasn't been run.
 3. Whether a fresh save gets there by the same algorithm start to finish: to be registered before its data.
+
+## Result 2026-12-23: the fast replay passed for both copies; the untouched one is still running
+
+From `cplus3-proof/replay_fast.log`: `replay_full.py` with visuals stripped (`fast`), each save's runs from its first, in order, on one new profile.
+
+| | c08 | c07 |
+|---|---|---|
+| Runs replayed | 10,487 of 10,487 | 11,563 of 11,563 |
+| Mismatches | 0 | 0 |
+| Collection, deck stakes, joker stickers, challenges | 340 of 340, 120 of 120, 1,200 of 1,200, 20 of 20 | the same |
+| Minutes | 169.9 | 176.4 |
+| Verdict | PASS | PASS |
+
+The reference is the replay with the game's code untouched (`full`), which is running. Until it passes too, the C+++ isn't called proven.
