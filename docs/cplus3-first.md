@@ -1,0 +1,54 @@
+# The first full C+++ (2026-12-23): record, replay pending
+
+**Status: not proven yet.** Two copies continued from the save cpp3-006 show a full C+++ bar in the game's own profile. Their full replay,
+from the save's first run on a new profile, has not been done. This page fixes what will be replayed. The result goes in a new section below.
+
+## What the game's profile shows
+| | c08 | c07 |
+|---|---|---|
+| Collection | 340 of 340 | 340 of 340 |
+| Deck stakes | 120 of 120 | 120 of 120 |
+| Joker stickers | 1,200 of 1,200 (Gold on all 150) | 1,200 of 1,200 |
+| Challenges | 20 of 20 | 20 of 20 |
+| Runs: the save's own, then the copy's | 2,166 + 8,321 = 10,487 | 2,166 + 9,397 = 11,563 |
+| Hours: the save's own, then the copy's | 10.3 + 8.3 | 10.3 + 9.1 |
+| Of the copy's runs, abandoned on purpose (deal given up, or goal reached) | 231 | 1,347 |
+
+Hours are the sum of the runs' own seconds, with 12 saves or copies side by side on one laptop.
+
+## Fingerprints (SHA-256, taken 2026-12-23, before any full replay)
+| File | SHA-256 |
+|---|---|
+| cpp3-006.jsonl, the save's 2,166 runs | `f5e6fc1d969332d1a4dfb3d88d65579922e0e36682a450e1ab2dad18c6e4267c` |
+| cpp3-006.json, the profile the copies started from | `2ad95f06cdbf73768747739a89fc3c1e3224bf526dcadf4393e288619e5cb479` |
+| c08.jsonl | `bb8bdfabfcab0257127c0fda93e95bd23c9c4638399db0a4cf8935684328188a` |
+| c08.json, its profile at the end | `61d9e33a8c635c72dd212ce2409f23790cc0234207cf698761a0ded95595d592` |
+| c07.jsonl | `5e085ba6147ef682f5d7abc86da2056d3052701387eb105e014a9cade1ae4941` |
+| c07.json, its profile at the end | `eb02976421b4b6394ff7a09cd58c7ceb81463e21fb86587762966d532322d194` |
+| add7's best.pt, the policy | `4c40e3dca85404a103752d263ab74a28e48756f13a4c4075c87912931af98cbd` |
+
+The run lists aren't published yet.
+
+## How it was played
+- cpp3-006 is one of the 12 cplus3 saves: a new profile, played by `tools/play_save.py`. It was chosen because it had all 20 challenges and,
+  of the five saves that did, the most Gold stickers (39).
+- 12 copies of its profile were played by `analysis/cplus3_first/finish_copy.py` with the programs at commit 4d41b5f (PR #190): open locks,
+  then the collection, then Gold runs that pay for taking a missing joker (reward 4, packs 0.25). add7 is frozen; nothing was trained.
+- chud's idea (finish one save, then work from the gaps); the script and settings are Claude's.
+
+## Limits
+- **Exploratory.** Not registered before its data. The reward was picked from tries of about a minute on this same profile.
+- **The first two of 12 copies to finish**, all from one save. Their hours aren't a typical save's.
+- **The algorithm changed along the way.** The save's own 2,166 runs came before these programs.
+- The replays done so far are of three other copies' first 374 to 1,038 runs, from cpp3-006's profile: 0 mismatches, same bar.
+- Real game code, run headless; not played in the game's window.
+
+## What counts as proven
+`analysis/cplus3_first/replay_full.py` plays the save's runs, then the copy's, in order on one new profile. PASS needs 0 mismatches and all four
+parts full at the end. First with visuals stripped (`fast`), then with the game's code untouched (`full`), which is the reference.
+
+## Next
+1. The two replays, `fast` then `full`.
+2. The gap: missing jokers are paid for when offered, but nothing pays for rerolling to find one or for winning with it. `gap_test.py` counts
+   where they are lost (seen, taken, held at ante 8, won with), with and without paid rerolls. It hasn't been run.
+3. Whether a fresh save gets there by the same algorithm start to finish: to be registered before its data.
