@@ -1,0 +1,63 @@
+# Every joker still locked on the 12 cplus3 saves, each played by its compiled program on a copy (docs/hypotheses-cplusplus.md, 2026-12-22, part 1).
+# Run: python3 tools/experiment.py run goal-programs --work <work folder>
+
+question = "Does each still-locked joker's program unlock it on a copy of the save within 30 minutes, for all 12 saves?"
+why = """If it does, the machine (part 3) can open every lock in minutes, where 100 unlock runs a save (8.3 hours) left 90 locks closed. A program that \
+doesn't unlock its joker is fixed before the scheduler counts on it."""
+by = "The test is chud's (the cplus3-machine task, 2026-12-22), reviewed by Claude. Its details and G1 to G5 are Claude's, reviewed by chud; chud gave none."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "On copies of cplus2u's profile, one copy a joker, a minute or so each, 12 side by side, with the code as registered or a step before it: Throwback 0.1 s, Brainstorm 0.2 s, Hit the Road 0.4 s (12 runs), Bloodstone 2 s, Arrowhead 5 s, Seeing Double 7 s (288 runs, 284 given up at the deal), Rough Gem 8 s, The Duo 9 s, Onyx Agate 17 s, Astronomer 20 s, Golden Ticket 53 s, Satellite 53 s (16 runs). Each of those copies replays with the fast paths off, 0 mismatches.",
+  "Stuntman: 1 of 6 copies in 84 s each (83 runs; best hand 134 million, replayed); the other five had 2.5 to 52 million. The shop search scored by the best hand reached no more than 0.5 million in 6 copies, one unfinished run each, so it was dropped.",
+  "Earlier versions failed and were fixed on the same profile: Satellite holding its money from ante 4 or 8, or never (one copy each), and The Duo before AVOID recognised the hands' names.",
+  "The locks on the 12 saves, from their run lists: 90 (Throwback, Astronomer and Stuntman on all 12; Hit the Road 9, Rough Gem 9, Onyx Agate 8, Seeing Double 7, The Duo 7, Bloodstone 4, Arrowhead 4, Brainstorm 2, Golden Ticket 2, Satellite 2).",
+]
+limits = [
+  "The programs were tried on one other profile (cplus2u), with one copy a joker. The 12 saves' profiles have not been played with them.",
+  "Copies, not saves: nothing here changes a save, and what a program's runs cost or earn a save besides its joker isn't measured.",
+  "Seconds are with 12 copies side by side on chud's laptop.",
+  "Vouchers, decks, challenges and stickers aren't in it.",
+]
+checks = ["repo", "experiment", "goals", "deal-order", "unlock-search", "save-wiring"]
+
+[[step]]
+name = "play"
+what = """Rebuild the profile of each of the 12 saves in saves/cplus3-before-resume by replaying it. Then, for every joker locked on a save, play its \
+program with add7 at temperature 0 on a copy of that profile, run after run as on a save, until the joker unlocks or 30 minutes are up. Seeds come from the save's and joker's names."""
+cmd = ["{python}", "tools/goal_programs.py", "play", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--saves", "{work}/saves/cplus3-before-resume/cpp3-0*.jsonl", "--minutes", "30", "--workers", "12", "--out", "{out}"]
+
+[measure]
+cmd = ["{python}", "tools/goal_programs.py", "measure", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt",
+       "--saves", "{work}/saves/cplus3-before-resume/cpp3-0*.jsonl", "--workers", "12", "--out", "{out}"]
+
+[[prediction]]
+id = "G1"
+says = "At least 90% of the copies unlock their joker within 30 minutes"
+when = [["unlocked_share", ">=", 0.9]]
+confidence = 0.85
+
+[[prediction]]
+id = "G2"
+says = "All 13 jokers unlock on at least one save"
+when = [["jokers_unlocked_somewhere", ">=", 13]]
+confidence = 0.93
+
+[[prediction]]
+id = "G3"
+says = "Stuntman unlocks on at least 6 of the 12"
+when = [["by_joker.j_stuntman.unlocked", ">=", 6]]
+confidence = 0.8
+
+[[prediction]]
+id = "G4"
+says = "Astronomer unlocks on all 12"
+when = [["by_joker.j_astronomer.unlocked", ">=", 12]]
+confidence = 0.85
+
+[[prediction]]
+id = "G5"
+says = "Every copy that unlocked replays, move for move, with the fast paths off"
+when = [["mismatches", "==", 0]]
+confidence = 0.9

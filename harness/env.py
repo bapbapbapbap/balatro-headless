@@ -58,6 +58,7 @@ class BalatroEnv:
         self.steps = 0
         self.locked = None      # set_locked(): a save profile's locked centers, re-applied before every run
         self.discovered, self.pack, self.snapped = None, None, False    # set_profile(): the rest of the profile
+        self.accrue = False     # set_profile(accrue=True): the profile is put on once and games change it, as on a save
         self.endless = False    # keep playing after a win (the win screen's Endless Mode), from the next reset
         self.continue_next = False  # the next run makes one save-and-continue (boot.lua H.save_continue)
 
@@ -72,7 +73,8 @@ class BalatroEnv:
             # The first game puts the profile on and copies it; every later one puts that copy back, so no game starts from
             # what the games before it unlocked, discovered or counted (docs/hypotheses-v7.md 2026-12-18 10:15, part 1).
             if self.snapped:
-                self.H.restore_profile()
+                if not self.accrue:
+                    self.H.restore_profile()
             else:
                 self.H.apply_locked(self.lua.table_from(self.locked))
                 if self.discovered is not None:
@@ -148,10 +150,11 @@ class BalatroEnv:
         starts from the same profile (reset)."""
         self.locked, self.snapped = list(keys), False
 
-    def set_profile(self, prof):
+    def set_profile(self, prof, accrue=False):
         """Play every game from a save's profile (tools/save_profile.py JSON): its locks, and where it has them its discoveries
         and profile table. A profile written before 2026-12-18 has locks only; the rest is then what a new profile has."""
         self.set_locked(k for keys in prof["locked"].values() for k in keys)
+        self.accrue = accrue
         self.discovered, self.pack = prof.get("discovered"), prof.get("profile_pack")
 
     def discovered_keys(self):
