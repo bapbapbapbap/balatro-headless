@@ -2035,3 +2035,67 @@ their outcomes weren't read): about 2.8 hours for 90,000, under 4, so the games 
 memory; each time it went on from the games on file. The last 15,652 games at temperature 1 were played by the form's own command run by hand
 with 4 workers in place of 12, to use less memory. Each game depends only on its own seed, not on the workers. The report's 2.04 hours leaves out
 the stopped parts and those 15,652 games.
+
+## Added 2026-12-22, after chud's message (the cplus3-finish task): the Jokerless limit judged by hours, not runs; unlock-shop not run; what the reach replays and the timing showed; committed before the resume's data
+
+**1. The Jokerless limit is judged by hours (chud's decision, 2026-12-22; it changes a rule after its data was seen).** The design section set
+a sane number of tries at 2,000 for a 90% chance, a line in runs that was Claude's. chud's rule replaces it for what the saves do: the line is
+the time those tries take. Claude's reading, for chud to overrule: at most one night, 9 hours with 12 saves side by side. By jokerless-temp's
+best arm, temperature 0, that is 9,900 tries at 1.70 s, about 4.7 hours a save (4,800 to 20,400 tries over the rate's 95% interval, 2.3 to 9.6
+hours), so Jokerless is worth trying on the saves. jokerless-temp's grades stay as scored: T2 (no arm wins 35) is a hit, and the result's
+section stands. Because the new line was drawn with the rate known, passing it is no evidence about the weights.
+
+**2. unlock-shop isn't run (chud's decision, 2026-12-22).** U1 to U5 stay registered and ungraded. What was measured before the decision:
+- The timing, on copies, 12 side by side, seeds `cpp3time`: one unlock run with the shop search took 3,056 s on average over the 12 saves' first
+  runs (55 s to 5,033 s), against 301 s for the 1,195 on file without it. Eight hours would hold about 8 runs a save. One process
+  (cpp3-009's) died without a message while it rebuilt and was started again by play_saves.py; no log says why.
+- All 12 copies unlocked Throwback in that first run, by the save-and-continue. This was a timing on copies: it isn't scored.
+- Replays of cpp3-009 and cpp3-010 (1,294 and 1,075 runs, all reproduced). cpp3-009 has discovered 11 of 12 Planets and lacks Eris (Flush
+  Five); cpp3-010 has 10 and lacks Eris and Planet X (Five of a Kind). Neither ever played a Flush Five; Five of a Kind 6 and 4 times,
+  Flush House 3 and 2 times. A secret hand's Planet is offered only after the hand was played in that run, so buying in the shop alone can't
+  bring Eris, nor Astronomer, to either save. Best hands: 30,250,000 (run 912) and 3,735,360 (run 1021) of Stuntman's 100,000,000. The
+  first is above the "about 6 million on record" that unlock-shop's form quotes.
+
+**3. The smoke run** on a copy of cpp3-010 (seeds `cpp3smoke2`): one unlock run with the shop search and a save-and-continue, 10 challenge runs by the
+new pick rule and one sticker run; 1,087 runs replay with 0 mismatches, 0 unselectable. Jokerless played with its own weights and temperature.
+
+**4. What the resume needed.** The game's check_for_unlock and unlock_card return at once in a challenge, so a save-and-continue there
+unlocks nothing. With `--continue-locked` and Throwback still locked, every challenge run would make a useless one. So the resume asks for 101
+unlock runs, and each save plays at least one deck run first. And `--past-cplus` counts all runs, so a save that wins Jokerless early would
+go on with thousands of sticker runs (32 s each on average): the night is limited by the clock. `tools/for_hours.sh` stops the run after 9 hours,
+leaves no process behind after a stop, and refuses a second start beside a running one (`tests/for_hours_check.sh`).
+
+## Added 2026-12-22, after chud's message (the cplus3-finish task): cplus3-resume, registered before its data
+
+The run and its settings are chud's (2026-12-22), reviewed by Claude. The time limit, the unlock run first, the numbers of runs and R1 to R6 are Claude's, reviewed by chud; chud gave no predictions. Form: `experiments/cplus3-resume.toml`.
+
+**Question.** Played on for one night with about 10,000 tries at Jokerless a save, how many of the 12 cplus3 saves win all 20 challenges?
+
+**Why.** C+++ is a Gold sticker on all 150 jokers and all 20 challenges won on one save. No save has won Jokerless, and until 2026-12-22 the pick rule held back the challenges after it. jokerless-temp measured the frozen specialist at 7 wins in 30,000 at temperature 0, 1.7 s a game: about 9,900 tries, 4.7 hours, for a 90% chance. If saves win all 20, what is left for C+++ is stickers and the locked jokers. If none does in thousands of tries, the rate on a save is lower than the one measured with every card unlocked.
+
+**Steps**
+1. Copy the 12 saves and their logs to saves/cplus3-before-resume, and compare every save with its copy byte by byte. Nothing else starts if one differs.
+2. Play the 12 saves on for at most 9 hours, 12 side by side. Each first plays unlock runs until it has 101 (one more than on file for ten of them), without the shop search: a save-and-continue unlocks nothing inside a challenge, so Throwback needs one deck run first. Then challenge runs, up to 11,000 a save with those on file (at most 400), each the unwon challenge offered with the fewest runs so far: Jokerless with v7xs-jokerless best.pt at temperature 0 and no search, every other with add7. Then the sticker runs on Blue Deck at Gold, as in cplus3-save. Seeds go on from the name cpp3.
+
+**Measured by** `{python} tools/measure_saves.py --src {src} --dir {work}/saves/cplus3 --name cpp3 --saves 12 --workers 12 --past-cplus 1`
+
+**Already seen, so not predictions**
+- jokerless-temp: 7 wins in 30,000 at temperature 0 (0.00023, 95% interval 0.00011 to 0.00048), with every card unlocked. On the 12 saves: 0 wins in 13 runs, with the shop search.
+- The 12 saves before this run: at most 15 of 20 challenges won (001, 006, 008, 009, 010), 13 on three, 9 on two, none played on two; 2,877 challenge runs in all.
+- On a copy of cpp3-010 the new pick rule won Omelette, Rich, X-ray and Typecast in 10 challenge runs: 19 of 20, all but Jokerless (0 of 5, at temperature 1).
+- In the timing of unlock-shop, all 12 copies unlocked Throwback in their first run, by the save-and-continue.
+- The hardest other challenges on the saves: Fragile 8 wins in 1,430 runs, Golden Needle 5 in 417, Luxury 10 in 477.
+
+**Predictions**
+- R1: At least one save wins Jokerless: 93%. Decided by `challenges.by_challenge.c_jokerless_1.saves_won >= 1`.
+- R2: At least 6 of the 12 saves win all 20 challenges: 65%. Decided by `challenges.saves_all_won >= 6`.
+- R3: Not every save wins all 20: 80%. Decided by `challenges.saves_all_won < 12`.
+- R4: No save reaches 150 of 150 Gold stickers, so no C+++: 98%. Decided by `past_cplus.stickers_at_end.most < 150`.
+- R5: Throwback is unlocked on all 12: 96%. Decided by `unlocks.by_joker.j_throwback.unlocked == 12`.
+- R6: All 12 replay on new profiles, every run the same and selectable: 90%. Decided by `mismatches == 0` and `unselectable == 0`.
+
+**Limits**
+- One night, not a fixed number of runs: the 9 hours start with the rebuild of each save (about 40 minutes), and a save that wins Jokerless early plays slower sticker runs for the rest. All 12 go side by side from the start, so the limit cuts off no save for being slow, but runs per save differ.
+- While another challenge is still unwon, the pick rule splits the tries between it and Jokerless.
+- The rate at Jokerless was measured outside a save; locked vouchers and cards could change it.
+- No baseline arm. Not cplus3-save's run: other settings, so P1 to P8 aren't scored from it.
