@@ -993,3 +993,43 @@ when replayed, the same boxes open after.
 - The boxes are nearly all ones the values ask for: Troubadour, Ceremonial Dagger twice (each run started from the profile as the one before left it, in two series),
   Pareidolia, Madness; and Runner. 6 boxes in 90 runs is 15 runs a box (fresh-002: about 60), on far too few to hold P2 to.
 - 134 runs of the first version, with the fault above: 2 wins, 2 boxes.
+
+## Added 2026-12-24, after chud's message (the priced task, before fresh-003): with only Legendaries open, look for The Soul, registered before its code
+
+The design is chud's, reviewed by Claude; the reading of the game's source and the prediction are Claude's, reviewed by chud. The section above stands; this adds to it.
+
+**Why.** fresh-002 sat at 524 of 525 on Perkeo alone. fresh-001 and fresh-002 put a Perkeo sticker at about 1 in 6,700 Gold runs. With only Legendaries open, V is about 0
+(no missing joker held, none that a win holds anyway, the deck's box ticked), so priced's own gain, after / (p0 / p) - now with now about 0, says any chance of The Soul
+pays. But `offers()` sees only jokers on sale, jokers in a Buffoon pack and The Soul once it is in an open pack: never a pack bought to look, never a blind skipped for a tag.
+
+**First, from the game's source (1.0.1o): the Gold Stake steer doesn't happen on the harness's runs.** The steer is `generate_starting_seed` (functions/misc_functions.lua):
+at stake 8, with some Legendaries Gold and some not, it draws seeds until `get_first_legendary` (the first draw of the `Joker4` pool) is one without a Gold sticker.
+`Game:start_run` calls it only when no seed is given (`args.seed or ... or generate_starting_seed()`, game.lua). The harness always gives one: `tools/play_save.py` deals
+each run's seed from its own stream (`rand_seed`), and `boot.lua`'s `H.start_run` passes it to `start_run`, then clears `G.GAME.seeded` in a save so the run counts. So on
+a save's runs The Soul draws from the whole Legendary pool (`get_current_pool`: all five, less those held, unless Showman), ticked or not: with Perkeo the only one open
+and no Legendary held, about 1 in 5. **So The Soul keeps the whole pool's mean** (as now: the mean of v over the pool, 0 for a ticked one), not the mean over the open ones.
+
+**The change, only while every open box is a Legendary** (the jokers the chooser is given are all of rarity 4, and the deck's own Gold box is ticked). There V is about 0
+and `ratio(ante)`, measured on forced joker takes, can't decide anything; pricing money earlier would need a measured $ to win-rate cost and is out of scope. New offers in
+`offers()`, each worth P(Soul) x v(Soul), with v(Soul) the pool mean above and P(Soul) = 1 - 0.997^cards, and decided by the same gain as every other offer:
+- **SHOP:** opening an Arcana or a Spectral pack, only where add7's own move is `end_shop`, with the money left (the move must be legal: `G.FUNCS.can_open`). After the
+  pack the shop is add7's again, and at its next `end_shop` another pack can be bought while the money lasts. Before the shop's end, add7's moves are untouched.
+- **BLIND_SELECT:** skipping the Small or Big Blind when the tag the skip gives (the Tag object in that blind's box, the one `G.FUNCS.skip_blind` adds) is a Charm Tag or an
+  Ethereal Tag.
+- **The Soul with no joker room:** the sale that frees a slot, as for jokers (add7's favourite among those that make room). This was already priced's; it is checked here
+  as the end of the chain.
+
+From the game's source, read live rather than copied: a pack's cards are its `ability.extra` (Arcana 3, Jumbo 5, Mega 5; Spectral 2, Jumbo 4, Mega 4), its price the shop
+card's `cost` ($4, $6, $8 before vouchers); the Charm Tag opens a free Mega Arcana pack (`p_arcana_mega_1` or `_2`, 5 cards) and the Ethereal Tag a free Spectral pack
+(`p_spectral_normal_1`, 2 cards), tag.lua. `create_card` rolls each Tarot or Spectral card of a pack for The Soul at 0.003 (`pseudorandom(...) > 0.997`), but only while
+`c_soul` isn't banned and no Soul card exists (`used_jokers.c_soul` is set when one is made, cleared when it is removed) unless Showman is held: otherwise P(Soul) = 0.
+- Limits, said now: the money a pack costs and the blind a skip gives up (its reward and its shop) are not priced, by chud's call above. In a Spectral card the Black Hole
+  roll comes after The Soul's and replaces it 0.3% of the time; the formula leaves that out (P overstated by 0.3%). With an open Legendary held, now is its v and the
+  hunt gives way (the gain prices the pack as a forced take): the cautious side.
+
+**Checks** (`tests/priced_check.py`), each failing on the branch as it is: with only Legendaries open, at add7's `end_shop` it opens an affordable Arcana pack, skips for a
+Charm Tag, and in the pack picks The Soul after a sale when no slot is free; with any non-Legendary open, no pack bought and no skip, add7's moves exactly; before the
+shop's end, add7's own shop moves unchanged. A smoke through the real `tools/play_save.py` on a profile with only Legendaries open: 0 mismatches when replayed.
+
+**Prediction (Claude's), P5:** with only Legendaries open, fresh-003 takes under 1,000 runs per Legendary sticker: **70%**. Decided by the save's `stickers` runs that
+start with only Legendaries open: their number over the Legendary stickers they tick (none ticked counts as a miss once there are 1,000 such runs).
