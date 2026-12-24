@@ -669,3 +669,15 @@ Everything else is `Stake`'s own move. No rehearsal, no copies, no new constants
 - The number of pairs is set from the first 2,000, which stay in the test, and the interval isn't corrected for that.
 - W2 and W3 are decided on the measured value, with no interval. The prices are the copies' own, from 10 to 29 stickers each.
 - Seconds are wall-clock; back to back, both arms carry the same load. The copies' hours were measured under their own load.
+
+## Added 2026-12-23, before win-counts is run: what was built, the measured time, and a smoke
+
+Claude's, reviewed by chud. The design, the predictions and their odds stand as registered. Built as registered (`train/counts.py`, `tools/counts_test.py`, `experiments/win-counts.toml`).
+
+- `goals.Stake` gives its ranking as a function of its own now (`Stake.scores`); its moves are unchanged: a saved run of c12 plays move for move as it did, up to where the rule acts.
+- **Checks** (`tests/counts_check.py`): 13 fail with the rule switched off, all pass with it. In run 9148 the last shop, $203 and up, took 16 rerolls, and the run replays.
+- **Time** (16 pairs on other seeds, seed name win-counts-smoke, 2 workers beside the untouched replay and last-shop): **5.6 s a game with `Stake`, 5.2 s with the rule.** The first 2,000 pairs with 10 workers: about 36 minutes.
+- **Size.** Worked out from the copies' prices, not measured: if `Stake` breaks even and the rule ticks twice its boxes, about 32,000 pairs, 9 to 10 hours. The first 2,000 pairs hold about 24 of `Stake`'s boxes, so the size they give can land well to either side of that.
+
+**Already seen in those 16 pairs, so not predictions.** `Stake` won 3 and ticked 1 box; the rule won 1 and ticked 1 (Ceremonial Dagger, after 7 rerolls in the last shop). The rule took a joker in 10 games, in ante 1 or 2 in 8 of them, and 1 of the 10 won, 3 with `Stake` alone. Far too few
+to say, but it shows where the rule could lose: it takes a missing joker as early as it can and never sells it, and the build pays for that.

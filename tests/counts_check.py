@@ -7,7 +7,8 @@ missing, played on from states of those runs or played whole:
 4. the last shop: rerolls past 8 while the money test holds, and stops when it doesn't;
 5. what a sale leaves (money, a free slot) is what the game then does, Credit Card and Invisible Joker too;
 6. a debuffed Perishable joker held at a Gold win gets its sticker;
-7. no copy of the game is made; every run replays move for move; tools/play_save.py uses the rule only with --win-counts.
+7. tools/counts_test.py prices boxes by the copies' hours, each price on 10 stickers or more, and counts an arm's sticker hours right;
+8. no copy of the game is made; every run replays move for move; tools/play_save.py uses the rule only with --win-counts.
 
   python3 tests/counts_check.py <game source> <weights> <c12.json> <c12.jsonl> [off]        off: the rule switched off, to see the checks fail
 """
@@ -299,7 +300,24 @@ def wiring():
     check("a save: the missing jokers are the record's", set(on.stake.programs()) == set(no.programs()) and len(on.stake.programs()) == 150 - len(__import__("savelist").ticked(sim, "joker")))
 
 
-CASES = (last_shop, kept, off_when_open, legends, shops, packs, sales, perished, wiring)
+def measure():
+    import counts_test as t
+    ps = t.pools()
+    check("prices: the copies' 121.6 h and 1,322 stickers, each on 10 or more, every count from 1 to 111 in one",
+          abs(sum(p[2] for p in ps) - 121.6) < 0.01 and sum(p[3] for p in ps) == 1322 and min(p[3] for p in ps) >= 10
+          and ps[0][0] == 1 and ps[-1][1] == 111 and all(a[1] + 1 == b[0] for a, b in zip(ps, ps[1:])), ps)
+    lo, _, hours, n = ps[0]
+    check("a game's score: its boxes at their price, less its hours", abs(t.score(ps, {"open": lo, "rule": {"boxes": ["a", "b"], "seconds": 36}}, "rule") - (2 * hours / n - 0.01)) < 1e-9)
+    recs = [{"open": p[0], "stake": {"boxes": ["x"] * 5, "seconds": 10}, "rule": {"boxes": ["x"] * 10, "seconds": 10}} for p in ps for _ in range(2)]
+    got = t.sticker_hours(ps, recs)
+    check("twice the boxes an hour at every count: half the sticker hours", got["ratio"] == 0.5 and abs(got["stake"] - 121.6 / 12) < 0.01, got["ratio"])
+    recs[0]["rule"]["boxes"] = []
+    s = t.size(recs, 10)
+    miss = 16.8 * 1.96 * s["diff_sd"] / s["stake_worth_mean"] / s["games"] ** 0.5
+    check("the size: the test's hours are what it can still miss", s["games"] == s["from_pairs"] or abs(miss / (2 * s["games"] * s["seconds"] / 36000) - 1) < 0.05, s)
+
+
+CASES = (last_shop, kept, off_when_open, legends, shops, packs, sales, perished, wiring, measure)
 
 
 def run_case(i):
