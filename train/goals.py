@@ -414,11 +414,10 @@ class Stake:
     def start(self, run):
         self.log = []
 
-    def choose(self, sim, policy, o, a):
-        import math
-        st = sim.H.state_name()
-        if sim.stake != 8 or not self.reward or st == "SELECTING_HAND" and not sim.env.jokers_held():
-            return a
+    def pays(self, sim, o):
+        """({move: stickers it adds}, {offer: card key}) for the moves that add or lose one."""
+        if sim.stake != 8 or not self.reward or sim.H.state_name() == "SELECTING_HAND" and not sim.env.jokers_held():
+            return {}, {}
         if sim.H.g_makers is None:
             sim.env.lua.execute(LUA, sim.H)
         ps = list(self.programs().values())
@@ -437,9 +436,19 @@ class Stake:
                 pay[i] = -1
             elif d[0] == "open_pack" and packs and c.startswith(packs):
                 pay[i] = self.pack
+        return pay, offer
+
+    def scores(self, sim, policy, o, pay=None):
+        """Every move's score: log p(move) + reward x (stickers it adds)."""
+        import math
+        pay = self.pays(sim, o)[0] if pay is None else pay
+        return [math.log(max(q, 1e-9)) + self.reward * pay.get(i, 0) for i, q in enumerate(policy.probs(o))]
+
+    def choose(self, sim, policy, o, a):
+        pay, offer = self.pays(sim, o)
         if not pay:
             return a
-        score = [math.log(max(q, 1e-9)) + self.reward * pay.get(i, 0) for i, q in enumerate(policy.probs(o))]
+        score = self.scores(sim, policy, o, pay)
         b = max(range(len(score)), key=lambda i: (score[i], i == a))
         if b != a:
             self.log.append([str(sim.H.action_desc(a + 1)), str(sim.H.action_desc(b + 1)), offer.get(" ".join(str(sim.H.action_desc(b + 1)).split()[:2]), "")])

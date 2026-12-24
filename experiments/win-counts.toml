@@ -1,0 +1,64 @@
+# The test of the rule in train/counts.py (docs/hypotheses-cplusplus.md, 2026-12-23, the win-counts task):
+#   python3 tools/experiment.py run win-counts --work <work folder>
+
+question = "When a Gold win would tick no box, is add7 with Stake better off dropping its build for a missing joker?"
+why = """In the sticker step a win ticks only the missing jokers it holds, and nearly every add7 win in the tail holds none. If the 95% interval of the paired score is \
+above 0, the rule plays the sticker step of the fresh save. Otherwise add7 with Stake does."""
+by = "The aim is chud's; the rule is Claude's, reviewed by chud. W1 to W4 are Claude's; chud gave none."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "The copies' prices: 2.7 h a sticker at 1 or 2 jokers open, 1.0 h at 3, 0.13 h at 10, about 0.01 h at 100.",
+  "On real lists add7 with Stake ticked about 0.012 boxes a game.",
+  "Smoke on other seeds, 16 pairs: 3 wins and 1 box with Stake, 1 win and 1 box with the rule, which took a joker in 10 games, mostly in ante 1 or 2.",
+  "last-shop, the test of the rule this one replaces, was running while this was written; its results hadn't been looked at.",
+]
+limits = [
+  "Games on drawn lists, not whole saves. A run where the rule never acts is the same in both arms.",
+  "The number of pairs is set from the first 2,000, which stay in the test, and the interval isn't corrected for that.",
+  "W2 and W3 are decided on the measured value, with no interval. A price rests on 10 to 29 of the copies' stickers.",
+  "Seconds are wall-clock with 10 workers; the arms of a seed are played back to back, so both carry the same load.",
+  "A game that fails is kept in the file and left out of both arms; the number is reported.",
+]
+checks = ["repo", "experiment", "goals", "last-shop", "win-counts"]
+
+[[step]]
+name = "first"
+what = """add7 with Stake (reward 4, packs 0.25) plays Blue Deck at Gold at temperature 0 on the first 2,000 seeds of the seed name win-counts, each with a real C+++ list \
+drawn by hours, twice, back to back in one worker: with the rule and without it. Which goes first alternates by seed. Then the number of pairs is set: where the test's own hours equal what it can still miss."""
+cmd = ["{python}", "tools/counts_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--seed-set", "win-counts",
+       "--games", "2000", "--workers", "10", "--out", "{out}/games.jsonl", "--size", "{out}/size.json"]
+
+[[step]]
+name = "play"
+what = "Both arms play on to that many seeds."
+cmd = ["{python}", "tools/counts_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--seed-set", "win-counts",
+       "--games-from", "{out}/size.json", "--workers", "10", "--out", "{out}/games.jsonl"]
+
+[measure]   # nothing is left to play; it reads the games
+cmd = ["{python}", "tools/counts_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--seed-set", "win-counts",
+       "--games-from", "{out}/size.json", "--workers", "10", "--out", "{out}/games.jsonl"]
+
+[[prediction]]
+id = "W1"
+says = "The rule passes: the 95% interval of the paired score is above 0"
+when = [["all.score_low95", ">", 0]]
+confidence = 0.75
+
+[[prediction]]
+id = "W2"
+says = "With 1 to 10 jokers open, the rule ticks at least twice the boxes an hour"
+when = [["open_1_10.per_hour_ratio", ">=", 2]]
+confidence = 0.6
+
+[[prediction]]
+id = "W3"
+says = "The rule's estimated sticker-step hours are more than half of add7 with Stake's (registered as: at most half, 40%)"
+when = [["sticker_hours.ratio", ">", 0.5]]
+confidence = 0.6
+
+[[prediction]]
+id = "W4"
+says = "With 31 or more jokers open, the 95% interval of the paired score covers 0"
+when = [["open_31_up.score_low95", "<=", 0], ["open_31_up.score_high95", ">=", 0]]
+confidence = 0.7
