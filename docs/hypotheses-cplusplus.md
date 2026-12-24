@@ -967,3 +967,29 @@ antes 1 and 2 a joker passes from about 26 runs up, and 24 to 29 open jokers do 
 **Checks** (`tests/priced_check.py`, launch check `priced`), each failing with the choice switched off or on the old rule: no deviation passing, add7's moves exactly; a rare joker open among
 commons, the rare one is taken at ante 1 and the commons aren't; only commons on sale while a rare one is open, add7's moves; one missing joker left, V = 0, taken and kept at any
 ante; a take that passes at ante 8 fails at ante 1 for the same v_k and V; E[T] within 1% of a Monte Carlo; no copy of the game; runs replay move for move.
+
+## Added 2026-12-24, before fresh-003 is run: what was built for the priced task, its checks, and a smoke that speaks against P1
+
+Claude's, reviewed by chud. The design, the predictions and their odds stand as registered above.
+
+**Built** as registered: `train/priced.py`; `tools/prices.py`, which reads the counts from the work folder into `train/prices.json`; `--priced` in `tools/play_save.py`, refused
+together with `--win-counts`, `--rehearse`, `--last-shop` or a temperature. `goals.Stake` and `train/counts.py` stay until after the save. Each deviation is in the run's line
+(`search.priced`): ante, joker, add7's own move, v, V and the gain.
+
+**One thing the registration left open.** When add7 would sell a missing joker worth keeping, it is kept first, and a take then has to pay by itself over add7's best move that
+keeps it. The first version gave the take the kept joker's value as well, so with DNA held a worthless common came along whenever add7 wanted to sell DNA. Found by reading
+the smoke's log before anything was committed; it has its own check now.
+
+**Checks** (`tests/priced_check.py`, about a minute with 2 workers): all pass. With the choice switched off 15 fail; with the win-counts rule in its place 14 do. The ones that pass there too are
+those where doing nothing, or what the old rule did, is right. The numbers (the table by ante, the values, E[T] against a million simulated saves) and the wiring
+had nothing to fail against. `tests/counts_check.py` still passes.
+
+**The smoke** (`tests/step_smoke.py`, through the real `play_save.py`): the Gold step on cpp3-006 with Black Deck's win taken off, 8 runs, and the stickers on copy c09 (2 open), 8 runs: 0 mismatches
+when replayed, the same boxes open after.
+
+**Already seen, so not predictions: 90 sticker runs from cpp3-006's profile (111 open), seeds of their own.**
+- **4 Gold wins (4.4%, 95% 1.7 to 10.9), 6 boxes**, 2.0 s a run. 75 of the 90 runs took a joker add7 wouldn't have, 56 of them in ante 1 or 2.
+- So P1 (8%) is now less likely than not, and the reason is the one given above: at V = 8 runs, about 28 of the 111 open jokers pass at ante 1, and most runs meet one.
+- The boxes are nearly all ones the values ask for: Troubadour, Ceremonial Dagger twice (each run started from the profile as the one before left it, in two series),
+  Pareidolia, Madness; and Runner. 6 boxes in 90 runs is 15 runs a box (fresh-002: about 60), on far too few to hold P2 to.
+- 134 runs of the first version, with the fault above: 2 wins, 2 boxes.

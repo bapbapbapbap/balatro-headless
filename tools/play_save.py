@@ -185,7 +185,12 @@ def pick(sim, played):
 
 
 def sticker_pay(a, sim, back):
-    """What takes the missing jokers in a deck run at Gold: goals.Stake, and with --win-counts the rule around it (train/counts.py)."""
+    """What takes the missing jokers in a deck run at Gold: with --priced one price for each (train/priced.py), else goals.Stake, and with
+    --win-counts the rule around it (train/counts.py)."""
+    if a.priced:
+        from priced import Priced
+        missing, open_ = frozenset(savelist.left(sim, "joker")), back in savelist.left(sim, "deck")      # neither changes before the run's win
+        return Priced(lambda: missing, back, lambda: open_)
     import goals
     from counts import Counts
     ps = {p.joker: p for p in goals.compile_stakes(sim, savelist.ticked(sim, "joker"), saves.locked_jokers(sim)).values()}
@@ -242,6 +247,8 @@ def main():
                     "the last shop on finding one (train/rehearse.py; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
     ap.add_argument("--win-counts", action="store_true", help="in a deck run at Gold whose win would tick no box, get hold of a missing joker and "
                     "keep it (train/counts.py, around goals.Stake; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
+    ap.add_argument("--priced", action="store_true", help="in a deck run at Gold, take, keep or look for a missing joker when what its box is worth "
+                    "in runs of the save pays for the wins it costs (train/priced.py; docs/hypotheses-cplusplus.md 2026-12-24), in place of goals.Stake")
     ap.add_argument("--feats", action="store_true", help="at every hand of every run, take a play or discard that the game's own "
                     "check says unlocks a joker (train/unlock_search.py FeatCheck; docs/hypotheses-v7.md 2026-12-18, part 2)")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
@@ -260,7 +267,7 @@ def main():
 
     import torch
     torch.set_num_threads(1)
-    import counts  # noqa: F401  (sticker_pay's: read now, so a pull while the save plays can't mix two commits)
+    import counts  # noqa: F401  (sticker_pay's, and priced: read now, so a pull while the save plays can't mix two commits)
     import goals
     from common import rand_seed
     from rewards import REWARDS
@@ -273,6 +280,11 @@ def main():
         raise SystemExit("--rehearse and --last-shop play their copies at temperature 0, so the run must be too")
     if a.win_counts and (a.rehearse or a.last_shop or a.temp):
         raise SystemExit("--win-counts replaces --rehearse and --last-shop, and was tested at temperature 0")
+    if a.priced:
+        if a.win_counts or a.rehearse or a.last_shop or a.temp:
+            raise SystemExit("--priced replaces --win-counts, --rehearse and --last-shop, and its win rates were measured at temperature 0")
+        import priced
+        priced.prices()
     if a.boss_sells and a.last_shop:
         raise SystemExit("--boss-sells may sell a needed joker in the last boss, --last-shop never does: one or the other")
     code = commit()

@@ -1,0 +1,378 @@
+"""One price for every missing joker (train/priced.py; docs/hypotheses-cplusplus.md, 2026-12-24, the priced task), on states of saved runs of copy
+c12 with other jokers called missing, and on whole runs played again:
+1. the numbers: the pooled win rates by ante, the values on fresh-002's list at run 4,951, E[T] and a value against a Monte Carlo;
+2. no deviation pays: add7's moves exactly, where goals.Stake's differ;
+3. a rare joker among commons at ante 1: the rare one is taken, a common one isn't, on sale alone or beside it;
+4. one missing joker left: V = 0, taken and kept at any ante; a common one is sold when add7 sells it while a rare one is open;
+5. the same joker and V: taken at ante 8, not at ante 1; an open deck box raises V;
+6. a sale for room: add7's favourite, never the more valuable missing joker for a lesser one;
+7. the last shop: rerolls while the money lasts for a joker that would pay, not for a common one, nor with a rare one held;
+8. The Soul in a pack: taken for a rare Legendary, not for a ticked one;
+9. no copy of the game is made, whole runs replay move for move; tools/play_save.py uses it only with --priced.
+
+  python3 tests/priced_check.py <game source> <weights> <c12.json> <c12.jsonl> [off | rule] [case ...]
+off: add7 alone, rule: the win-counts rule in its place, to see the checks fail; case: only these (the functions' names)
+"""
+import multiprocessing as mp
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [os.path.join(ROOT, d) for d in ("train", "harness", "tools", "tests")]
+import counts_check as cc  # noqa: E402  (its states, runs and helpers)
+from counts_check import LEGENDARY, S, at, check, desc, play, replays  # noqa: E402
+
+COMMON = {"j_green_joker", "j_blackboard", "j_supernova", "j_ramen"}        # thousands of Gold wins each on the copies
+# fresh-002's open jokers at run 4,951
+OPEN = """dna troubadour baron pareidolia perkeo burnt turtle_bean diet_cola family invisible smeared vagabond tribe idol seance selzer triboulet luchador trio
+ring_master glass trading bloodstone erosion merry_andy sixth_sense campfire crafty ancient four_fingers throwback dusk superposition yorick faceless crazy
+shortcut caino sock_and_buskin oops wee stone todo_list photograph loyalty_card onyx_agate arrowhead wrathful_joker popcorn obelisk astronomer drivers_license
+lucky_cat clever steel_joker ice_cream chicot"""
+
+
+def init():
+    """A worker's set-up. A failure is kept for its first case: a pool replaces a worker that dies here, for ever."""
+    try:
+        set_up()
+    except Exception:  # noqa: BLE001
+        import traceback
+        S["failed"] = traceback.format_exc()
+
+
+def set_up():
+    cc.init()
+    import priced
+    if "off" in sys.argv[5:]:
+        priced.Priced.choose = lambda self, sim, policy, o, a: a
+    if "rule" in sys.argv[5:]:
+        def rule(self, sim, policy, o, a):
+            self.old = getattr(self, "old", None) or cc.rule(self.open_jokers(), not self.deck_open())
+            return self.old.choose(sim, policy, o, a)
+        priced.Priced.choose = rule
+
+
+def table(rates=None):
+    """The real prices, some jokers' rates replaced; what a win holds anyway follows from the rate."""
+    from priced import Prices
+    t = Prices()
+    win = 13206 / 110693
+    for k, r in (rates or {}).items():
+        t.rates[k], t.at_a_win[k] = r, r / win
+    return t
+
+
+def priced(missing, rates=None, deck_open=False):
+    from priced import Priced
+    return Priced(lambda: frozenset(missing), "b_blue", lambda: deck_open, table(rates))
+
+
+def decide(chooser, step=True, own=None):
+    """(its move, add7's own, why) here; step: and plays it. own: called add7's own move instead."""
+    from rollout import Policy
+    sim = S["sim"]
+    policy, o = Policy(sim, S["model"], S["args"]), sim.observe()
+    a = policy(o) if own is None else next(i for i in range(len(o["act"])) if desc(i) == own)
+    b = chooser.choose(sim, policy, o, a)
+    out = desc(b), desc(a), (chooser.log[-1] if b != a and chooser.log else None)
+    if step:
+        sim.step(b)
+    return out
+
+
+def ante(n):
+    S["g"].GAME.round_resets.ante = n
+
+
+def first(run, want):
+    """The first step of a saved run at which want() is true, the game left there."""
+    sim, r = S["sim"], S["old"][run]
+    sim.reset(r["seed"], r["back"], r["stake"])
+    for n, a in enumerate(r["acts"]):
+        sim.observe()
+        if want():
+            return n
+        sim.step(a)
+    return None
+
+
+# ---------------- the numbers ----------------
+
+def numbers():
+    import numpy as np
+    import priced as p
+    t, keys = table(), ["j_" + k for k in OPEN.split()]
+    check("p0 / p by ante: 4.26 at 1-2, 2.84 at 3-5, 2.24 at 6-8", [round(t.cost[a], 2) for a in range(1, 9)] == [4.26] * 2 + [2.84] * 3 + [2.24] * 3, t.cost)
+    rates = [t.rates[k] * 110693 / 123448 for k in keys]
+    whole, v = p.race(rates)
+    said = {"dna": 1677, "troubadour": 1677, "baron": 754, "pareidolia": 369, "perkeo": 369, "burnt": 295, "turtle_bean": 295, "glass": 58}
+    got = dict(zip(OPEN.split(), v))
+    check("fresh-002's list at run 4,951, with the chat's n: its table to the run", len(keys) == 57 and abs(whole / 27433 - 1) < 0.001
+          and all(abs(got[k] - x) < 1 for k, x in said.items()), {k: round(got[k], 1) for k in said})
+    check("and v falls as the rate rises", all(x >= y for x, y in zip(v, v[1:])))
+    rates = [t.rates[k] for k in keys]
+    whole, v = p.race(rates)
+    rng, total, less, n = np.random.default_rng(1), 0.0, 0.0, 0
+    for _ in range(40):
+        w = rng.exponential(1 / np.array(rates), (25000, len(rates)))
+        total, less, n = total + w.max(1).sum(), less + w[:, 1:].max(1).sum(), n + len(w)
+    check("E[T] within 1% of a million simulated saves, DNA's value within 3%", abs(whole / (total / n) - 1) < 0.01 and abs(v[0] / ((total - less) / n) - 1) < 0.03,
+          (whole, total / n, v[0], (total - less) / n))
+    check("one joker left: its whole wait", abs(p.race([0.001])[0] - 1000) < 1 and abs(p.race([0.001])[1][0] - 1000) < 1, p.race([0.001]))
+    c = priced(keys)
+    c.v = c.prices.values(keys)
+    check("one table while the list is the same", c.prices.values(set(keys)) is c.v)
+
+
+# ---------------- single decisions ----------------
+
+def two_on_sale():
+    """Ante 1, two jokers on sale that can both be bought and that add7 doesn't buy now: their keys. The game is left there."""
+    from rehearse import lines
+    from rollout import Policy
+    sim = S["sim"]
+
+    def here():
+        if sim.H.state_name() != "SHOP" or int(sim.H.shop_ante()) != 1:
+            return False
+        keys = [k for k, *_ in lines(sim.H.shop_jokers_now())]
+        had, S["g"].GAME.dollars = S["g"].GAME.dollars, 30
+        o = sim.observe()
+        moves = {desc(i) for i in range(len(o["act"]))}
+        if len(keys) == 2 and {"buy 1", "buy 2"} <= moves and not desc(Policy(sim, S["model"], S["args"])(o)).startswith("buy"):
+            here.keys = keys
+            return True
+        S["g"].GAME.dollars = had
+        sim.observe()
+        return False
+    for run in sorted(S["old"]):
+        n = first(run, here)
+        if n is not None:
+            return run, n, here.keys
+    raise AssertionError("no such shop")
+
+
+def rare_among_commons():
+    run, step, (x, y) = two_on_sale()
+
+    def there():
+        at(run, step)
+        S["g"].GAME.dollars = 30
+    for rare, common, move in ((x, y, "buy 1"), (y, x, "buy 2")):
+        rates = {rare: 1e-4, common: 0.02}
+        there()
+        c = priced(COMMON | {rare, common}, rates)
+        got, own, note = decide(c)
+        check(f"ante 1, {rare} rare and {common} common on sale: takes the rare one", got == move and rare in S["sim"].env.jokers_held(), (got, own, note))
+        left = [decide(c)[:2] for _ in range(1)]
+        check("and then leaves the common one to add7", all(g == o for g, o in left), left)
+        there()
+        got, own, note = decide(priced(COMMON | {"j_perkeo", common}, {common: 0.02}), step=False)
+        check(f"ante 1, {common} common, a rare one open elsewhere: add7's move", got == own, (got, own, note))
+    there()
+    got, own, note = decide(priced({y}, {y: 0.02}), step=False)
+    check("ante 1, a common one the only one missing: V = 0, it is taken", got == "buy 2" and own != got, (got, own, note))
+    there()
+    got, own, note = decide(priced({y}, {y: 0.02}, deck_open=True), step=False)
+    check("the same with Blue's own box open (V = 18.9, v = 50): not at ante 1", got == own, (got, own, note))
+    there()
+    got, own, note = decide(priced({y}, {y: 1 / 65}, deck_open=True), step=False)
+    check("and at v = 65, above 3.26 V: taken", got == "buy 2", (got, own, note))
+    for n, takes in ((1, False), (4, True), (8, True)):
+        there()
+        ante(n)
+        got, own, note = decide(priced({y}, {y: 0.02}, deck_open=True), step=False)
+        check(f"v = 50, V = 18.9, at ante {n}: {'' if takes else 'not '}taken", got == ("buy 2" if takes else own) and own != "buy 2", (got, own, note))
+
+
+def keeping():
+    """A sale add7 makes for itself in a run, met again with that joker missing."""
+    run = 8945
+    ep = play(run, None)
+    sim, sold = S["sim"], None
+    sim.reset(ep["seed"], ep["back"], ep["stake"])
+    for n, a in enumerate(ep["acts"]):
+        d, held = ep["desc"][n].split(), sim.env.jokers_held()
+        if d[0] == "sell_joker" and held.count(held[int(d[1]) - 1]) == 1:
+            sold = n, held[int(d[1]) - 1]
+            break
+        sim.step(a)
+        sim.observe()
+    n, key = sold
+
+    def there():
+        sim.reset(ep["seed"], ep["back"], ep["stake"])
+        for a in ep["acts"][:n]:
+            sim.step(a)
+            sim.observe()
+    where = int(sim.H.shop_ante())
+    there()
+    got, own, note = decide(priced({key}, {key: 0.02}))
+    check(f"add7 sells {key} at ante {where}: the only one missing, it is kept", own.startswith("sell_joker") and got != own and note and note["why"] == "keep"
+          and key in sim.env.jokers_held(), (got, own, note))
+    there()
+    got, own, note = decide(priced({key, "j_dna"}, {key: 0.02}), step=False)
+    check("a rare one open besides: add7 sells it", got == own, (got, own, note))
+    there()
+    got, own, note = decide(priced({key} | COMMON, {key: 1e-4}), step=False)
+    check("it the rare one: kept", got != own and note["why"] == "keep", (got, own, note))
+    from rehearse import lines
+    there()
+    S["g"].GAME.dollars = 30
+    on_sale = {x[0] for x in lines(sim.H.shop_jokers_now())} - {key}
+    got, own, note = decide(priced({key} | on_sale, {key: 1e-4, **{k: 0.05 for k in on_sale}}), step=False, own=ep["desc"][n])
+    check("and a common one on sale isn't taken along with it", own.startswith("sell_joker") and on_sale and note and note["why"] == "keep" and not got.startswith("buy"),
+          (got, own, note, on_sale))
+
+
+def room():
+    held = S["sim"].env.jokers_held
+    at(8943, 229)               # five jokers, no slot free, The Order on sale for $8 in place 1; slots 1, 2 and 5 can be sold
+    S["g"].GAME.dollars = 8
+    want, cards = cc.favourite((1, 2, 5)), held()
+    c = priced({"j_order"})
+    (got, own, note), (then, *_) = decide(c), decide(c)
+    check("no slot free: add7's favourite sale, then the joker", [got, then] == [want, "buy 1"] and "j_order" in held(), (got, then, want, own, note))
+    slot = int(want.split()[1])
+    others = {f"sell_joker {k}" for k in (1, 2, 5) if k != slot}
+    at(8943, 229)
+    S["g"].GAME.dollars = 8
+    got, own, note = decide(priced({"j_order", cards[slot - 1]}, {"j_order": 1e-4, cards[slot - 1]: 1e-3}), step=False)
+    check("its favourite sale is a missing joker too: another is sold", got in others, (got, want, own, note))
+    at(8943, 229)
+    S["g"].GAME.dollars = 8
+    all3 = {cards[k - 1] for k in (1, 2, 5)}
+    got, own, note = decide(priced({"j_order"} | all3, {"j_order": 5e-3, **{k: 1e-4 for k in all3}}), step=False)
+    check("every sale is a rarer missing joker: none is made for it", not got.startswith("sell_joker") or got == own and note is None, (got, own, note))
+    at(8943, 229)
+    got, own, note = decide(priced({"j_order"}), step=False) if S["g"].GAME.dollars < 5 else (None, None, None)
+    if got is None:
+        S["g"].GAME.dollars = 4
+        got, own, note = decide(priced({"j_order"}), step=False)
+    check("too little money even with a sale: add7's move", got == own, (got, own, note))
+    at(8945, 217)               # a Buffoon pack, no slot free, Madness in place 2
+    c = priced({"j_madness"})
+    (got, *_), (then, *_) = decide(c), decide(c)
+    check("a pack, slots full: a sale, then the pick", got.startswith("sell_joker") and then == "pick 2" and "j_madness" in held(), (got, then))
+
+
+def last_shop():
+    sim = S["sim"]
+    at(9148, 288)               # the last shop, no slot free, DNA ($8) not on sale, the best sale that frees a slot $3
+    edge = float(sim.H.reroll_cost()) + 8 - 3
+    for dollars, missing, rates, rolls, what in (
+            (edge, {"j_dna"} | COMMON, {}, True, "the money pays for DNA after a reroll: rerolls"),
+            (edge - 1, {"j_dna"} | COMMON, {}, False, "a dollar less: add7's move"),
+            (edge, {"j_blackboard", "j_troubadour"}, {"j_blackboard": 0.05}, None, "with Troubadour open too: for Troubadour only")):
+        at(9148, 288)
+        S["g"].GAME.dollars = dollars
+        got, own, note = decide(priced(missing, rates), step=False)
+        ok = got == "reroll" and own != "reroll" if rolls else got == own and own != "reroll" if rolls is False else note is None or note["key"] == "j_troubadour"
+        check(f"the last shop, ${dollars:g}, {what}", ok, (got, own, note))
+    at(9148, 288)
+    S["g"].GAME.dollars = 200
+    key = sim.env.jokers_held()[0]
+    got, own, note = decide(priced({"j_dna", key}, {key: 1e-5}), step=False)
+    check("a rare one held: no reroll", got == own, (got, own, note))
+
+
+def soul():
+    sim, held, lua = S["sim"], S["sim"].env.jokers_held, S["sim"].env.lua
+    for run in sorted(S["old"]):
+        n = first(run, lambda: sim.H.state_name() == "TAROT_PACK")
+        if n is not None:
+            break
+
+    def there(full):
+        at(run, n)
+        lua.execute("G.pack_cards.cards[1]:set_ability(G.P_CENTERS.c_soul)")
+        lua.execute(f"G.jokers.config.card_limit = #G.jokers.cards + {0 if full else 1}")
+    there(False)
+    got, own, note = decide(priced(LEGENDARY | COMMON, {k: 1e-4 for k in LEGENDARY}))
+    check("The Soul in a pack, rare Legendaries open: taken, and one is held", got.startswith("pick 1") and bool(LEGENDARY & set(held())), (got, own, note))
+    there(True)
+    c = priced(LEGENDARY | COMMON, {k: 1e-4 for k in LEGENDARY})
+    sells = any(d.startswith("sell_joker") for d in (desc(i) for i in range(len(sim.observe()["act"]))))
+    (got, own, note), (then, *_) = decide(c), decide(c)
+    check("no slot free: a sale first", sells and got.startswith("sell_joker") and then.startswith("pick 1") and bool(LEGENDARY & set(held())), (sells, got, then, note))
+    there(False)
+    c = priced({"j_troubadour"} | COMMON)
+    got, own, note = decide(c, step=False)
+    check("every Legendary ticked: no deviation", got == own, (got, own, note))
+
+
+# ---------------- whole runs ----------------
+
+def add7s_own():
+    """Commons open, and Perkeo, which no shop sells: nothing pays for itself, whatever comes up."""
+    missing, runs, same, stakes = COMMON | {"j_perkeo"}, (8945, 9104, 9148), [], []
+    for run in runs:
+        alone, c = play(run, None), priced(missing, {k: 0.05 for k in COMMON})
+        ep = play(run, c)
+        same.append(ep["desc"] == alone["desc"] and not c.log)
+        stakes.append(play(run, cc.stake(missing))["desc"] != alone["desc"])
+    check("nothing pays: add7's moves exactly, three whole runs", all(same), same)
+    check("where goals.Stake's differ", any(stakes), stakes)
+
+
+def whole():
+    from collections import Counter
+    done = Counter()
+    for run in cc.RUNS[:3]:
+        c = priced(set(S["sim"].env.joker_keys()))
+        ep = play(run, c)
+        done.update(m["why"] for m in c.log)
+        check(f"run {run} with every joker missing, {len(c.log)} deviations: replays move for move", replays(ep, run))
+        sold = [m for m in c.log if m["why"] == "sell"]
+        check(f"every sale for a joker ({len(sold)}) is followed by a take", all(ep["desc"][m["step"] + 1].split()[0] in ("buy", "pick") for m in sold), sold)
+        check("a take pays by itself: (v + V) x p / p0 > V", all((m["v"] + m["V"]) / table().ratio(m["ante"]) > m["V"] for m in c.log if m["why"] in ("take", "sell")), c.log)
+        check("each noted with a gain above 0", all(m["gain"] >= 0 and m["own"] != m["move"] for m in c.log), c.log)
+    check("they take jokers", done["take"] > 0, done)
+
+
+def wiring():
+    from argparse import Namespace
+    from play_save import sticker_pay
+    from priced import Priced
+    import savelist
+    sim = S["sim"]
+    sim.reset("AAAAAAAA", "b_blue", 8)
+    on, no = (sticker_pay(Namespace(win_counts=False, priced=w), sim, "b_blue") for w in (True, False))
+    check("a save: only with --priced, with the record's open jokers and the deck's box ticked", isinstance(on, Priced) and not isinstance(no, Priced)
+          and on.open_jokers() == savelist.left(sim, "joker") and not on.deck_open() and on.deck == "b_blue")
+    ch = sim.env.challenge_ids()[0]
+    c, asked = priced({"j_troubadour"}), []
+    c.deviation = lambda *x: asked.append(x)
+    sim.reset("AAAAAAAA", "b_challenge", 1, ch)
+    decide(c, step=False)
+    check("a challenge run: never asked", not asked)
+
+
+CASES = (add7s_own, whole, keeping, rare_among_commons, room, last_shop, soul, numbers, wiring)
+
+
+def run_case(i):
+    cc.OUT.clear()
+    try:
+        if "failed" in S:
+            raise RuntimeError(S["failed"])
+        CASES[i]()
+    except BaseException:  # noqa: BLE001
+        import traceback
+        check(CASES[i].__name__, False, traceback.format_exc()[-600:])
+    return list(cc.OUT)
+
+
+def main():
+    fails, names = 0, [c.__name__ for c in CASES]
+    todo = [i for i, n in enumerate(names) if n in sys.argv[5:]] or range(len(CASES))
+    with mp.get_context("spawn").Pool(2, initializer=init) as pool:
+        for got in pool.imap(run_case, todo):
+            for name, ok, note in got:
+                print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"  ({note})" if note and not ok else ""), flush=True)
+                fails += not ok
+    print("ALL PASS" if not fails else f"FAILED: {fails}")
+    raise SystemExit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

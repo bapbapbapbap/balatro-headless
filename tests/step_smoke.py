@@ -33,6 +33,12 @@ def put_on(sim, profile, untick):
             raise SystemExit(f"{untick} is still ticked")
 
 
+def rule_moves(run):
+    """What the chooser of a Gold run did against add7 or Stake: train/priced.py's log, or train/counts.py's."""
+    log = run.get("search") or {}
+    return log.get("priced") or (log.get("counts") or {}).get("moves", [])
+
+
 def main():
     cut = sys.argv.index("--")
     mine, options = sys.argv[1:cut], sys.argv[cut + 1:]
@@ -62,7 +68,7 @@ def main():
         bad += [(i, "not selectable")] * (not saves.selectable(sim, r)) + [(i, p) for p in saves.replay_run(sim, r, before=False)]
     still = len(savelist.boxes(sim)) - len(savelist.done(sim))
     wrong = [r["phase"] for r in runs if step not in ("next", r["phase"])]
-    why = Counter(m["why"] for r in runs for m in ((r.get("search") or {}).get("counts") or {}).get("moves", []))
+    why = Counter(m["why"] for r in runs for m in rule_moves(r))
     ok = len(runs) == int(n) and not bad and not wrong and still == runs[-1]["open"] and all(r["commit"] for r in runs)
     print(f"{'PASS' if ok else 'FAIL'} {step}: {len(runs)} runs ({', '.join(sorted({r['phase'] for r in runs}))}), {len(bad)} mismatches when replayed, "
           f"{still} boxes open in both{'' if still == runs[-1]['open'] else ' NOT: ' + str(runs[-1]['open'])}, weights "
