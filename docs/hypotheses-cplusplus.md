@@ -796,3 +796,55 @@ records its commit, so the change shows in the proof run by run. The 7.4 h stay 
 
 **Check** (`tests/savelist_check.py`, part O, fails before and passes after): with only Seeing Double open and locked, and its lock's turn spent, the order
 names the lock again in round 2, not the stickers; with it unlocked, the stickers.
+
+## Added 2026-12-24, after chud's messages (the lock-turns task): the order knows what each box needs, and fresh-002 from run 1, registered before its code and data
+
+Claude's design; the call to restart is chud's, who also named the failure. It corrects the order registered on 2026-12-23 and widens this morning's
+locked-yields section.
+
+**What failed in fresh-001** (stopped by chud at 522 of 525: 25,653 runs, 11.97 h of play; read from its file and log, nothing replayed)
+- Seeing Double's lock program (four 7 of Clubs on Erratic) had a turn of 0.03 minutes, the copies' mean. Runs 548 to 593: 44 deals given up, 2 accepted
+  (553, 575), both lost at ante 1. It never opened. Every other lock opened in its turn, but Petroglyph, which opened later inside Stuntman's program.
+- Its collection box and its sticker could then never be had, and the order didn't know it. Runs 12,482 to 25,653, 7.4 h, ticked nothing.
+- By fresh-save's own terms a save that doesn't finish misses F1 to F4: **fresh-001 misses all four.**
+- Not a failure: Jokerless, 0 wins in 5,825 games (1.4 expected at 7 in 30,000; none has a chance of 26%).
+
+**The issue:** turns exist so that a box nothing else needs can't hide the rest. A lock is the opposite: other boxes need it. A search without memory that is
+stopped at its mean time falls short about 37% of the time (e^-1), and what needed it goes to the end of the save.
+
+**The rule** (`train/savelist.py`; one `needs` function, read from the game's state):
+1. A locked card's collection box and sticker need its lock. A sticker needs Blue's Gold win. A Gold deck needs its deck and stake open. A challenge the menu
+   doesn't offer yet needs a win in one that it does (each new win opens the next).
+2. A box is playable only when what it needs is done. This replaces `playable` of the locked-yields section.
+3. Inside a step, what an open box still needs goes first, and has no turn. Once only boxes that nothing needs are left, the step's turn holds as before,
+   counted over the whole step. So a lock runs until it opens and Blue goes first at Gold; another hard deck still yields at 0.53 h, Jokerless at 1.3 h.
+   No number is added, and the locks' turns are gone.
+
+**Two readings of it, said here because they aren't forced:**
+- "Needs its lock" holds for a lock that a program opens. The other locks open in ordinary play: the career counts, and the Legendaries, which the game
+  unlocks as they are picked up (card.lua) and deals while locked. If they counted as a need, a save with only such a box left would have nothing to play and stop.
+- The game lets Blue be played at Gold after the climb, without its Gold win. The win is made a need because the win-counts rule acts only on a deck
+  whose Gold box is ticked, and the stickers are all played on Blue.
+
+**On fresh-001 it would have changed** only this, from its lock runs: Seeing Double (after run 593) and Petroglyph (after run 630) play on. The Gold step
+plays Blue first (its win came at run 1,274, inside the step's 0.29 h). The 19 challenges took 0.06 h, inside their turn.
+
+**Resuming without the replay** (`tools/play_save.py`): after each run the profile is written beside the save, with the number of runs and a hash of the file up
+to there. A start loads it if the hash matches the file and replays only the runs after it; otherwise it replays everything, as now. It changes no move. The
+proof stays the full replay of the whole file at the end.
+
+**The save:** `saves/fresh/fresh-002.jsonl`, a new profile from run 1, because fresh-001's hours carry the 7.4 h. Everything else as registered for fresh-save on
+2026-12-23: add7 at temperature 0, `--win-counts`, v7xs-jokerless in Jokerless, seeds from the file's name and the run's number.
+
+**Predictions** (Claude's; chud gave none; the same questions, decided the same way)
+- G1: fresh-002 reaches C+++, every box ticked, with 0 mismatches when replayed on the untouched game: 90%.
+- G2: under 20 h of play: 88%.
+- G3: under 30 h of play: 89%.
+- G4: fewer runs than c08's 10,487: 55%.
+
+**Already seen:** fresh-001 had all but its last 3 boxes at run 12,481 and 4.47 h, of which 5,825 runs and 1.3 h were Jokerless. The odds rest on that.
+
+**Checks**, each failing on main and passing on the branch (`tests/savelist_check.py`): a lock past its old turn still gets the next run; a box whose need isn't
+met isn't offered; a needed box goes first in its step; a step whose open boxes nothing needs yields at its turn. For the snapshot: restored at fresh-001's step
+changes (runs 336, 778, 1,605, 1,789), the next 20 runs are the same as without it; snapshot, restore, snapshot gives the same bytes; one run more in the file than in
+the snapshot is replayed alone.
