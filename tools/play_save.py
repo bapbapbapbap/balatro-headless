@@ -153,6 +153,15 @@ def pick(sim, played):
     return first or run, reopen, note
 
 
+def sticker_pay(a, sim, back):
+    """What takes the missing jokers in a deck run at Gold: goals.Stake, and with --win-counts the rule around it (train/counts.py)."""
+    import goals
+    from counts import Counts
+    ps = {p.joker: p for p in goals.compile_stakes(sim, savelist.ticked(sim, "joker"), saves.locked_jokers(sim)).values()}
+    stake, done = goals.Stake(lambda: ps, STAKE_PAY, STAKE_PACK), back in savelist.ticked(sim, "deck")
+    return Counts(stake, lambda: done) if a.win_counts else stake
+
+
 def last_boss(a, need):
     """What chooses the final jokers of a run at Gold: --rehearse, --last-shop with few jokers open, or nothing."""
     from eval_ladder import FEW
@@ -200,6 +209,8 @@ def main():
                     "rehearsing the last boss (algorithm 2, train/rehearse.py)")
     ap.add_argument("--last-shop", action="store_true", help="in a run at Gold with FEW (tools/eval_ladder.py) jokers open or fewer, spend "
                     "the last shop on finding one (train/rehearse.py; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
+    ap.add_argument("--win-counts", action="store_true", help="in a deck run at Gold whose win would tick no box, get hold of a missing joker and "
+                    "keep it (train/counts.py, around goals.Stake; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
     ap.add_argument("--feats", action="store_true", help="at every hand of every run, take a play or discard that the game's own "
                     "check says unlocks a joker (train/unlock_search.py FeatCheck; docs/hypotheses-v7.md 2026-12-18, part 2)")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
@@ -228,6 +239,8 @@ def main():
         raise SystemExit("--boss-sells goes with --rehearse")
     if (a.rehearse or a.last_shop) and a.temp:
         raise SystemExit("--rehearse and --last-shop play their copies at temperature 0, so the run must be too")
+    if a.win_counts and (a.rehearse or a.last_shop or a.temp):
+        raise SystemExit("--win-counts replaces --rehearse and --last-shop, and was tested at temperature 0")
     if a.boss_sells and a.last_shop:
         raise SystemExit("--boss-sells may sell a needed joker in the last boss, --last-shop never does: one or the other")
     temps = challenge_temps(a.challenge_temp)
@@ -285,8 +298,7 @@ def main():
             goals.Collect() if step == "collection" else None
         # sticker pay (goals.Stake) for weights that don't read the list; the ones that do learned when to take a joker
         if own is None and nxt.stake == GOLD and not reads[weights]:
-            ps = goals.compile_stakes(sim, savelist.ticked(sim, "joker"), saves.locked_jokers(sim))
-            own = goals.Stake(lambda ps={p.joker: p for p in ps.values()}: ps, STAKE_PAY, STAKE_PACK)
+            own = sticker_pay(a, sim, nxt.back)
         parts = [FeatCheck() if a.feats else None, search, own, boss, BossSells(need) if boss and a.boss_sells else None]
         args.chooser = Chain(parts) if any(parts) else None
         args.eval_temp = run_temp(challenge, temps, a.temp)
