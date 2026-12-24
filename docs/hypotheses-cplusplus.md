@@ -872,3 +872,98 @@ unlock list, and at run 2 of fresh-001. The next 2 or 3 runs are move for move t
   the save's first run and doesn't start the save unless it passes. There Seeing Double's lock counts as open on both sides, or its program would be
   every run played.
 - A snapshot costs 4.7 ms a run (median of 30, 34 KB, c10's profile), about 2 minutes over a save of 25,000 runs. It isn't in the runs' seconds.
+
+## Added 2026-12-24, after chud's messages (the priced task): one price for every missing joker in a Gold run, and fresh-003 from run 1, registered before its code and data
+
+The aim (one fresh save to C+++, 525 boxes, as fast as it goes, in runs and hours) and the call to restart are chud's; the design and the odds are Claude's,
+reviewed by chud. It replaces `goals.Stake`'s flat bonus and the win-counts rule (`train/counts.py`) in Gold deck runs. No training.
+
+**What's wrong** (read from the record; nothing replayed). `Stake` pays 4 for any missing joker, and the rule, when a win would tick nothing, takes the first one on
+sale at any ante and never sells it. Both price every box the same.
+- The win-counts test by jokers open, Gold wins `Stake` / rule and boxes: 1-10 open 11.8% / 6.6%, 2 / 36; 11-30 9.4% / 4.3%, 0 / 16; **31-70 10.7% / 1.4%, 13 / 3**;
+  71+ 3.8% / 1.5%, 6 / 5. Its priced score passed because it weighted the tail.
+- fresh-002's sticker step, runs 2,354 to 4,530 (110 to 75 missing): 18 Gold wins in 2,183 (0.82%), 37 boxes, about 60 runs a box. fresh-001's first 30 sticker
+  boxes: about 1.1%; its last stretch, after the rule stopped firing: 12.5% over 13,172 runs.
+- What caps a save, from the 12 copies: DNA and Troubadour (10 Gold wins each), Baron (13). 9 of the 12 copies ended missing one of these three.
+
+**The issue:** the price of a box doesn't depend on how long its joker would otherwise take, and the wins lost by taking it aren't priced at all. The save ends
+when its slowest joker is done, so a common joker's box is worth almost nothing while rarer ones are open.
+
+**The change** (`train/priced.py`; `--priced` in `tools/play_save.py`): one formula at every shop and pack decision of a Gold deck run.
+1. **Rates.** r_k = (w_k + 0.5) / n: w_k the copies' Gold wins holding k (`joker_usage[k].wins[8]`, cpp3-006's own counts taken off each copy's), n their Gold
+   deck runs. **n = 110,693, 13,206 of them won**, every joker at least 10. Fixed for the save. Not the save being played (its forced takes would lower a price because it was
+   forced), nor fresh-001 (no snapshot holds its profile).
+2. **Value of a box**, in runs: v_k = E[T(S)] - E[T(S without k)], S the open jokers, E[T(S)] = the integral over t of 1 - prod over S of (1 - exp(-r_k t)). The waits are taken as
+   independent, but one win ticks several, so it is an approximation. The rates are add7's under `Stake`; the takes will raise the rare ones', so v is a one-step
+   improvement, not the optimum. Legendaries are in S; they are never bought or looked for. The Soul in an open pack counts as a take worth the mean v of the
+   Legendaries it can still make (0 for a ticked one).
+3. **The choice.** add7's own move (not `Stake`'s) unless a deviation pays: taking a missing joker, with a sale if needed; keeping one add7 would sell; or a last-shop reroll. At
+   ante a it pays when (p(a) / p0(a)) x (v_k + V) > V. V = the values of the missing jokers held + v_nat, the boxes a win ticks on its own: sum over the other open jokers of
+   v_j x q_j, q_j the share of add7's Gold wins that hold j (the copies' wins and the `Stake` arm's wins on lists with j open). While the deck's Gold box is open, V also holds
+   1 / p_deck.
+   - V leaves out k itself on both sides, so with one joker missing and the deck done V = 0, and it is taken and kept at any ante.
+   - If add7's own move takes or loses a missing joker, the right side counts it. Several candidates: the largest gain. A sale that loses a missing joker costs its value;
+     among sales that gain the same, add7's own ranking decides.
+   - The last shop, holding nothing that passes: reroll while some k in the shop's pool would pass at ante 8 and the money, after the reroll and the best qualifying sale, pays for it.
+4. Hands, discards and blinds are add7's. Challenges and Jokerless don't change. No copy of the game, no new constant.
+5. A Perishable joker that is debuffed at the win still gets its sticker (`set_joker_win` in the game's `misc_functions.lua` has no such test; `tests/counts_check.py` shows it), so
+   Perishable ones are priced like the rest.
+
+**The win rates by ante**, from `experiments/win-counts/games.jsonl` (2,284 pairs, same seeds and code). p0: the `Stake` arm's wins among games that reached the ante. p: the rule
+arm's wins among games whose first forced take (`moves`, why "take", own false) was there, the keeps after it included. Neighbouring antes are pooled until
+10 wins, p0 weighted by the forced games at each ante. Both are conditional on reaching the ante, so the deck's own rate cancels and one table serves every deck.
+
+| Ante | p0 | forced, won / games | pooled p0 / p | v_k must exceed |
+|---|---|---|---|---|
+| 1, 2 | 10.9%, 11.4% | 8 / 361, 6 / 178 | 4.26 | 3.26 V |
+| 3, 4, 5 | 12.9%, 15.2%, 18.7% | 6 / 129, 3 / 109, 8 / 80 | 2.84 | 1.84 V |
+| 6, 7, 8 | 26.8%, 42.1%, 57.0% | 4 / 34, 3 / 22, 5 / 15 | 2.24 | 1.24 V |
+
+**The decks' Gold boxes:** p_deck = 14 / the Gold runs up to and including the first Gold win, over 14 saves (the 12 cplus3 saves, fresh-001 and fresh-002). Runs a win: Yellow 9.3, Green 11.3,
+Zodiac 12.1, Checkered 15.6, Ghost 15.6, Blue 18.9, Magic 21.3, Abandoned 25.4, Plasma 25.4, Red 25.6, Nebula 25.9, Erratic 35.4, Anaglyph 38.5, Painted 56.0, Black 108.7.
+
+**The values on fresh-002 at run 4,951** (57 open), against the table computed in chat with n = 123,448 (all the copies' runs): the same to the run. DNA and Troubadour 1,677,
+Baron 754, Pareidolia and Perkeo 369, Burnt and Turtle Bean 295, Glass 58. E[T] 27,428 against 27,433. One difference: 15 jokers are under 1 run, not 20. With n = 110,693 every
+value is 0.897 times that: E[T] 24,594, DNA 1,504, Baron 676, Glass 52.
+
+**w_k, the copies' Gold wins holding each joker** (wins: jokers):
+
+10: dna, troubadour; 12: ceremonial, madness; 13: baron; 16: pareidolia, perkeo; 17: burnt, turtle_bean; 18: diet_cola, family, invisible, ticket; 19: hack,
+smeared, vagabond; 20: tribe; 21: devious, idol, order, seance, selzer, triboulet; 22: hit_the_road, luchador, trio; 23: ring_master; 25: glass; 26: trading;
+27: bloodstone, droll, erosion, merry_andy; 28: matador, sixth_sense; 29: campfire, crafty; 30: ancient, four_fingers, stencil, throwback; 33: dusk, mail,
+mime, superposition, yorick; 35: faceless; 36: 8_ball, crazy, shortcut; 37: caino, greedy_joker, midas_mask; 38: credit_card, zany; 39: sock_and_buskin; 41:
+oops, wily; 45: satellite, wee; 48: scholar, stone; 49: castle, drunkard; 55: juggler; 61: todo_list; 62: hiker, photograph; 64: loyalty_card, onyx_agate; 65:
+arrowhead, gluttenous_joker; 67: wrathful_joker; 68: popcorn; 69: lusty_joker, obelisk; 71: fibonacci, rough_gem; 72: flower_pot; 74: hallucination, marble,
+walkie_talkie; 75: astronomer; 76: reserved_parking; 77: red_card; 84: drivers_license; 88: mad; 90: lucky_cat; 96: ride_the_bus; 99: splash; 101: clever;
+109: even_steven; 113: odd_todd; 126: hologram; 128: cartomancer, shoot_the_moon; 131: steel_joker; 137: gros_michel; 140: ice_cream; 146: chicot; 149:
+scary_face; 150: joker, to_the_moon; 154: smiley; 162: certificate; 180: cloud_9; 185: business; 188: jolly; 207: hanging_chad; 236: banner; 250:
+delayed_grat; 254: mystic_summit; 294: gift; 318: chaos; 339: misprint; 344: sly; 354: golden; 409: rocket; 411: runner; 417: riff_raff; 446: half; 469: egg;
+627: space; 642: vampire; 893: trousers; 911: swashbuckler; 965: abstract; 1007: mr_bones; 1052: blue_joker; 1104: seeing_double; 1157: fortune_teller; 1197:
+acrobat; 1219: bootstraps; 1228: brainstorm; 1312: raised_fist; 1493: square; 1696: bull; 1935: duo; 2088: blueprint; 2122: flash; 2244: stuntman; 2291:
+baseball; 2500: cavendish; 2512: supernova; 2872: burglar; 3393: ramen; 3719: card_sharp; 4964: constellation; 5412: blackboard; 7305: green_joker
+
+**The save:** `saves/fresh/fresh-003.jsonl`, a new profile from run 1. Everything else as registered for fresh-002: add7 at temperature 0, v7xs-jokerless in Jokerless, the
+lock-turns order, seeds from the file's name and the run's number. fresh-002 is stopped by chud; its file stays as the comparison.
+
+**Predictions** (Claude's, from the chat, before this session; chud gave none)
+- P1: fresh-003's Gold win rate in the sticker step while 31 or more jokers are open is at least 8% (fresh-002: 0.82%): 75%.
+- P2: its runs per sticker box at 31 or more open are under half of fresh-002's at the same counts: 70%.
+- P3: its sticker step takes fewer runs than fresh-001's productive sticker runs (4,739 for 100 boxes): 55%.
+- P4: it reaches 525 boxes in under 20 h of play: 45%.
+
+**Decided by:** the save's own lines. Jokers open before a run = 150 less the `new_stickers` of the runs before it. P1: won / runs over the `stickers` runs with 31 or more open. P2: runs
+over boxes ticked there, both saves over the counts both played. P3: the number of `stickers` runs, once all 150 are ticked. P4: the runs' `seconds`. A save that doesn't finish misses P3 and P4.
+
+**Against P1, seen while writing this and before any code.** v_nat comes out at 8.1 runs from 150 open down to 51, because it is about 1 over add7's win rate. So at
+antes 1 and 2 a joker passes from about 26 runs up, and 24 to 29 open jokers do at every count on fresh-002's path. If most runs meet one of them early, the table's own p
+(2.6% at antes 1 and 2, 5.3% at 3 to 5) puts the win rate well under 8%. The formula takes that trade knowingly; P1 as worded doesn't. The odds stay as given.
+
+**Limits**
+- One table for every joker: a dead slot (Glass with no Glass Cards) costs more than the mean, a useful one less. Each pooled p rests on 12 to 17 wins.
+- p was measured on the rule's forced games: it took whatever `Stake` ranked first, on Blue, and never sold it.
+- Taking one joker now can close the slot to a rarer one later in the run; that isn't priced.
+- No paired test (chud: no long ones when the record already gives the verdict): one save, read against fresh-001 and fresh-002 by open count.
+
+**Checks** (`tests/priced_check.py`, launch check `priced`), each failing with the choice switched off or on the old rule: no deviation passing, add7's moves exactly; a rare joker open among
+commons, the rare one is taken at ante 1 and the commons aren't; only commons on sale while a rare one is open, add7's moves; one missing joker left, V = 0, taken and kept at any
+ante; a take that passes at ante 8 fails at ante 1 for the same v_k and V; E[T] within 1% of a Monte Carlo; no copy of the game; runs replay move for move.
