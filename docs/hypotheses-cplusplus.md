@@ -778,3 +778,21 @@ Claude's, reviewed by chud. The design, the predictions and their odds stand as 
 - For the steps after locks on these profiles, the steps before counted as having had their turn, so **the order's own passage from one step to the next, on one save, is still untried.**
 - A new save whose last line was cut off, started again, dropped it and played the same run.
 - Too few runs to say anything about rates; none is used.
+
+## Added 2026-12-24, after chud's 08:53 message (fresh-save, mid-save): a step whose open boxes are all locked yields its turn, registered before the code
+
+Claude's, reviewed by chud. **What happened** (`fresh-save/run.log`, read at 08:53): 522 of 525 at run 25,500 and 11.87 h. Open: Jokerless, one collection
+box and one sticker, Seeing Double. The last sticker before it was Perkeo at run 12,481, 4.47 h; since then about 13,000 runs and 7.4 h of sticker play ticked
+nothing. **Seeing Double is still locked** (its program, four 7 of Clubs on Erratic, had its 0.03-minute turn: 46 deals, each given up), so no run can ever
+offer it. The sticker step keeps its turn (16.8 h) all the same, and the next round, where the lock gets another turn, comes only after it: about 7 h more.
+
+**The issue:** the turns were made so that a box that can't be had hides no other (the 12-23 order), but a step can't tell an open box from one the game has
+locked. A locked joker can't be held at a win, nor met for the collection.
+
+**The change:** `stickers` and `collection` leave out every key the profile still marks locked; a step with nothing else open yields, as a finished one does,
+so the order goes on to the next round (the lock's program again, Jokerless, the collection) and comes back to the stickers when it opens. No number is added.
+Nothing changes while every open box is unlocked, so the runs already played replay as they were. The save goes on from its file with this code; each run
+records its commit, so the change shows in the proof run by run. The 7.4 h stay in the save's hours.
+
+**Check** (`tests/savelist_check.py`, part O, fails before and passes after): with only Seeing Double open and locked, and its lock's turn spent, the order
+names the lock again in round 2, not the stickers; with it unlocked, the stickers.
