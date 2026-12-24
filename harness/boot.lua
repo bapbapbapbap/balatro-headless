@@ -588,6 +588,70 @@ function H.restore_profile()
   quiet_tallies()
 end
 
+-- Everything a save's profile holds between two runs, for tools/play_save.py to go on from without replaying the save
+-- (docs/hypotheses-cplusplus.md, 2026-12-24, the lock-turns task). Beside the flags and the profile table:
+--   p_locked   the list the unlock check walks, in its order. A card can be locked and missing from it (H.reopen says how; also a
+--              chip-score unlock whose event the run's end cut off), so it can't be built again from the flags
+--   backs      the order of the deck pool, which unlock_card sorts
+--   challenge  the last run's challenge: the unlock check does nothing in one, also at the menu's checks after it (H.reopen)
+--   career     the order pairs() walks the career counts in, which is the order the menu checks them in (H.main_menu_checks)
+-- The table is packed as STR_PACK does, but by key, with every digit, and inf and nan as numbers. Read only.
+local function exact(v)
+  if type(v) == "table" then
+    local out = {}
+    for k, x in pairs(v) do out[#out + 1] = "[" .. (type(k) == "string" and string.format("%q", k) or tostring(k)) .. "]=" .. exact(x) .. "," end
+    table.sort(out)
+    return "{" .. table.concat(out) .. "}"
+  elseif type(v) == "number" then
+    if v ~= v then return "0/0" elseif v == math.huge then return "1/0" elseif v == -math.huge then return "-1/0" end
+    return string.format("%.17g", v)
+  end
+  return type(v) == "string" and string.format("%q", v) or tostring(v)
+end
+function H.kept()
+  local out = { alerted = {}, p_locked = {}, backs = {}, profile_pack = "return " .. exact(G.PROFILES[G.SETTINGS.profile]),
+                challenge = G.GAME and G.GAME.challenge or nil }
+  for name, pool in pairs(POOLS) do
+    local t = {}
+    for k, v in pairs(G[pool]) do if v.alerted then t[#t + 1] = k end end
+    table.sort(t)
+    out.alerted[name] = t
+  end
+  out.career = {}
+  for k in pairs(G.PROFILES[G.SETTINGS.profile].career_stats) do out.career[#out.career + 1] = k end
+  out.achievements = {}      -- one earned again would be shown again, and the game waits while it is
+  for k in pairs(G.SETTINGS.ACHIEVEMENTS_EARNED or {}) do out.achievements[#out.achievements + 1] = k end
+  table.sort(out.achievements)
+  for i, v in ipairs(G.P_LOCKED or {}) do out.p_locked[i] = v.key end
+  for i, v in ipairs(G.P_CENTER_POOLS["Back"]) do out.backs[i] = v.key end
+  return out
+end
+-- Makes table t hold what `new` does, keeping the tables it has: the ones start-up made then keep their order (career, above).
+local function fill(t, new)
+  for k in pairs(t) do if new[k] == nil then t[k] = nil end end
+  for k, v in pairs(new) do
+    if type(v) == "table" and type(t[k]) == "table" then fill(t[k], v) else t[k] = v end
+  end
+end
+-- Puts it on a runtime that has just started, in save mode (locked and discovered: H.locked_keys' keys and H.discovered_keys).
+function H.put_kept(locked, discovered, kept)
+  H.apply_locked(locked)
+  for name, pool in pairs(POOLS) do
+    local on = {}
+    for _, k in ipairs(kept.alerted[name] or {}) do on[k] = true end
+    for k, v in pairs(G[pool]) do if on[k] then v.alerted = true elseif v.alerted then v.alerted = false end end
+  end
+  fill(G.PROFILES[G.SETTINGS.profile], STR_UNPACK(kept.profile_pack))
+  G.P_LOCKED = {}
+  for i, k in ipairs(kept.p_locked) do G.P_LOCKED[i] = G.P_CENTERS[k] end
+  for i, k in ipairs(kept.backs) do G.P_CENTER_POOLS["Back"][i] = G.P_CENTERS[k] end
+  G.SETTINGS.ACHIEVEMENTS_EARNED, G.ACHIEVEMENTS = {}, nil       -- nil: the game reads them again when it next needs them
+  for _, k in ipairs(kept.achievements) do G.SETTINGS.ACHIEVEMENTS_EARNED[k] = true end
+  G.GAME = G.GAME or G:init_game_object()
+  G.GAME.seeded, G.GAME.challenge = false, kept.challenge
+  H.apply_discovered(discovered)
+end
+
 -- The four parts of the game's own profile bar (UI_definitions.lua create_progress_box), by the game's own counts, "<part> <tally> <of>". The
 -- profile is left as it was.
 function H.profile_bar()

@@ -1,6 +1,6 @@
 """One step of the C+++ order (train/savelist.py ORDER) played by the real tools/play_save.py from a profile that has reached it, then replayed on
 the same starting profile (docs/hypotheses-cplusplus.md, 2026-12-23, the fresh-save task). A new save only reaches the climb in a few minutes, so
-this is how the later steps are tried together with the settings of the save. The steps before the one asked for count as having had their turn.
+this is how the later steps are tried together with the settings of the save. The order starts at the step asked for.
 
   python3 tests/step_smoke.py <game source> <profile.json, tools/save_profile.py's> <step, or "next" for the order's own> <runs> <out.jsonl> [--untick BOX] -- <play_save.py options>
 
@@ -40,7 +40,7 @@ def main():
     untick = mine[6] if mine[5:6] == ["--untick"] else None
     if os.path.exists(out):
         raise SystemExit(f"{out} exists")
-    load, order = play_save.load, savelist.next_run
+    load, names = play_save.load, [f.__name__ for f, _ in savelist.ORDER]
 
     def loaded(*a):
         got = load(*a)
@@ -48,15 +48,9 @@ def main():
         print("at the start: " + play_save.summary(got[1], []), flush=True)
         return got
 
-    def next_run(sim, played):
-        had = []
-        for f, _ in savelist.ORDER:
-            if step in ("next", f.__name__):
-                break
-            for goal in savelist.lock_programs(sim) if f is savelist.locks else [None]:
-                had.append({"round": 1, "phase": f.__name__, "goal": goal, "seconds": 1e6, "back": "b_red", "stake": 1, "challenge": None})
-        return order(sim, had + played)
-    play_save.load, savelist.next_run = loaded, next_run
+    play_save.load = loaded
+    if step != "next":
+        savelist.ORDER = savelist.ORDER[names.index(step):]
     sys.argv = ["play_save.py", "--src", src, "--save", out, "--last-run", n, *options]
     play_save.main()
 

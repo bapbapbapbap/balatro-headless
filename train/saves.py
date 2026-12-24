@@ -6,6 +6,7 @@ A run is reproduced when it was selectable on the profile as it stood, makes the
 (closing and opening the game before it, Endless Mode, save-and-continue, the main menu after it), plays the same moves, and
 ends in the same state and outcome.
 """
+import hashlib
 import json
 import os
 from collections import Counter
@@ -83,15 +84,50 @@ def replay_run(sim, run, watch=None, before=True):
     return problems
 
 
-def replay(src, runs, fast=True, sim=None, strict=False, each=None, say=None):
+def snapshot_path(path):
+    return os.path.splitext(path)[0] + ".snapshot.json"
+
+
+def write_snapshot(sim, path, n, sha):
+    """The profile after the save's first n runs, beside its file, so that a stopped save goes on without replaying them. sha: of the file's
+    bytes up to there. Written whole or not at all."""
+    out = snapshot_path(path)
+    with open(out + ".tmp", "w") as f:
+        json.dump({"runs": n, "sha256": sha, **sim.env.kept()}, f)
+    os.replace(out + ".tmp", out)
+
+
+def resume(sim, path):
+    """Puts the save's snapshot on a game that has just started. Returns how many of the file's runs it stands for: 0, and nothing is put
+    on, if there is none or the file's first runs aren't the ones it was made from."""
+    try:
+        with open(snapshot_path(path)) as f:
+            snap = json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return 0
+    sha, n = hashlib.sha256(), 0
+    with open(path, "rb") as f:
+        for line in f:
+            if n == snap["runs"]:
+                break
+            sha.update(line)
+            n += 1
+    if n != snap["runs"] or sha.hexdigest() != snap["sha256"]:
+        return 0
+    sim.env.put_kept(snap)
+    return n
+
+
+def replay(src, runs, fast=True, sim=None, strict=False, each=None, say=None, first=1):
     """Replays a whole save in order on one new profile. each(i, run, sim) is called after run i (from 1).
+    first: the number of runs[0], when the sim already holds the profile after the runs before it (resume).
     strict: stop at the first run that isn't reproduced, for tools that need the exact profile.
     Returns (sim, {"mismatches": [(i, problems)], "unselectable": [i]})."""
     if not runs:
         raise SystemExit("empty save")
     sim = sim or new_sim(src, runs[0], fast)
     bad, locked = [], []
-    for i, r in enumerate(runs, 1):
+    for i, r in enumerate(runs, first):
         if kind(r) != kind(runs[0]):
             raise SystemExit(f"run {i}: another action list or encoding than run 1's; one save is played with one")
         before_run(sim, r)
@@ -105,7 +141,7 @@ def replay(src, runs, fast=True, sim=None, strict=False, each=None, say=None):
         if each:
             each(i, r, sim)
         if say and i % 100 == 0:
-            say(f"{i} of {len(runs)} replayed")
+            say(f"{i} of {first - 1 + len(runs)} replayed")
     return sim, {"mismatches": bad, "unselectable": locked}
 
 

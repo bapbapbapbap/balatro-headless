@@ -99,6 +99,8 @@ CHECKS = {
                  ["tests/savelist_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "--profiles", "{work}/saves/cplus2u_profile.json", "{work}/cplus3-machine/cpp3-006.json", "{work}/cplus3-machine/finish/c07.json",
                   "{work}/cplus3-machine/finish/c08.json", "{work}/cplus3-machine/finish/c10.json", "--save",
                   "{work}/saves/cplus3/cpp3-006.jsonl"], "", "ALL PASS"),
+    "save-snapshot": ("a save goes on from its snapshot as if it had been replayed: the same bytes, the same next runs; another file's isn't used",
+                      ["tests/snapshot_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "hand-limit": ("a hand of more than 24 cards: its moves are built within memory, from the first 24 and any forced card; up to 24, as before",
                    ["tests/hand_limit_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "goals": ("the C+++ goal programs: one for every goal, moves right on built states, nothing hidden read, an unlock replays",

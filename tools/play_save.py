@@ -30,13 +30,17 @@ The game can drop a deck from the list its unlock check walks while the deck is 
 it stays locked until the game is closed and opened again. So when nothing is left to climb and a locked deck's
 unlock is already earned by the record, the player closes the game and opens it again before the next run (the run's
 record says so: reopen_before), and plays the game's first deck at its first stake until a win runs the check again
-(docs/hypotheses-v7.md, 2026-12-17 16:29 section). A relaunch replays the file first, so the
-profile is rebuilt exactly, then continues.
+(docs/hypotheses-v7.md, 2026-12-17 16:29 section).
+
+After each run the profile is written beside the file (<save>.snapshot.json, saves.write_snapshot) with a hash of the file up to that run.
+A relaunch goes on from it and replays only the runs after it; without one, or if the file's runs aren't the ones it was made from, it
+replays the whole file first (docs/hypotheses-cplusplus.md, 2026-12-24, the lock-turns task). The proof always replays everything.
 
 usage: python3 tools/play_save.py --src ~/balatro/local/source --weights runs/v7xs-add7/best.pt \\
                                   --save saves/save1.jsonl [--finish-weights runs/v7xs-finisher/final.pt] [--temp 0]
 """
 import argparse
+import hashlib
 import json
 import os
 import random
@@ -288,13 +292,18 @@ def main():
 
     reads = {w: bool(checkpoint(w)["provenance"]["config"].get("sticker_input")) for w in {main_weights[0], finish[0]}}
 
-    played = []
+    played, sha = [], hashlib.sha256()          # sha: of the save's file so far
     if os.path.exists(a.save):
         drop_cut_line(a.save)
         played = saves.read(a.save)
-        print(f"rebuilding the profile from {len(played)} runs ({time.strftime('%T')})", flush=True)
-        saves.replay(a.src, played, sim=sim, strict=True, say=lambda m: print(m, flush=True))
-        print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
+        with open(a.save, "rb") as f:
+            sha.update(f.read())
+        n = saves.resume(sim, a.save)
+        print(f"the profile after {n} runs is loaded, rebuilding it from the other {len(played) - n} ({time.strftime('%T')})", flush=True)
+        if played[n:]:
+            saves.replay(a.src, played[n:], sim=sim, strict=True, say=lambda m: print(m, flush=True), first=n + 1)
+            saves.write_snapshot(sim, a.save, len(played), sha.hexdigest())
+        print(f"going on after {len(played)} runs: {summary(sim, played)}", flush=True)
     print(f"playing with commit {code}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
     name = a.seed_name or os.path.basename(a.save)
@@ -360,9 +369,12 @@ def main():
         if args.chooser:
             r["search"] = {k: v for k, v in args.chooser.log.items() if v and not (boss and k == boss.name)}
         r["open"] = len(savelist.boxes(sim)) - len(savelist.done(sim))
+        line = json.dumps(r) + "\n"
         with open(a.save, "a") as f:
-            f.write(json.dumps(r) + "\n")
+            f.write(line)
         played.append(r)
+        sha.update(line.encode())
+        saves.write_snapshot(sim, a.save, len(played), sha.hexdigest())
         out = "WON" if r["progress"]["won"] else (f"cut short ({r['abandoned']})" if r["abandoned"] else "lost")
         print((f"closed and opened the game again ({', '.join(reopen)} still locked though earned)\n" if reopen else "")
               + f"run {r['run']}: {step}{' ' + r['goal'] if r['goal'] else ''}: {r['challenge'] or r['back']} stake {r['stake']} seed {seed}: "

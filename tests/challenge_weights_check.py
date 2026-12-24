@@ -31,7 +31,7 @@ sys.path[:0] = {paths!r}
 import savelist, play_save
 step = getattr(savelist, {step!r})
 if {step!r} == "stickers":
-    def stickers(sim, played, spent): return savelist.Run("stickers", "b_red", 1)
+    def stickers(*_): return savelist.Run("stickers", "b_red", 1)
     step = stickers
 savelist.ORDER = ((step, None),)
 sys.argv = ["play_save.py"] + sys.argv[1:]
@@ -52,7 +52,7 @@ def main():
         start = open(FIXTURE).readlines()[:12]
         open(save, "w").writelines(start)
         sim, _ = saves.replay(src, saves.read(save))
-        first = savelist.challenges(sim, [], {}).challenge
+        first = savelist.challenges(sim, [], {b for b, waits in savelist.needs(sim, {}).items() if not waits}, {}).challenge
         del sim
 
         def play(step, n, *extra, save=save):

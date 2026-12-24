@@ -157,6 +157,26 @@ class BalatroEnv:
         self.accrue = accrue
         self.discovered, self.pack = prof.get("discovered"), prof.get("profile_pack")
 
+    def kept(self):
+        """What a save keeps between two runs, as JSON (boot.lua H.kept): "locked", "discovered" and "profile_pack" as in tools/save_profile.py's
+        file, so it can be played from as one too, the rest of the profile, and the moves set for the next run."""
+        k = to_py(self.H.kept())
+        return {"locked": self.locked_keys(), "discovered": self.discovered_keys(), "profile_pack": k["profile_pack"],
+                "alerted": {name: list(v or []) for name, v in sorted(k["alerted"].items())}, "p_locked": list(k["p_locked"] or []),
+                "backs": list(k["backs"]), "achievements": list(k["achievements"] or []), "career": list(k["career"]),
+                "challenge": k.get("challenge"),
+                "continue_next": self.continue_next, "endless": self.endless}
+
+    def put_kept(self, kept):
+        """Goes on from kept(), in a game that has just started in save mode."""
+        table = self.lua.table_from
+        lists = lambda d: table({k: table(v) for k, v in d.items()})
+        self.H.put_kept(table([k for keys in kept["locked"].values() for k in keys]), lists(kept["discovered"]),
+                        table({"alerted": lists(kept["alerted"]), "p_locked": table(kept["p_locked"]), "backs": table(kept["backs"]),
+                               "achievements": table(kept["achievements"]),
+                               "profile_pack": kept["profile_pack"], "challenge": kept["challenge"]}))
+        self.continue_next, self.endless = kept["continue_next"], kept["endless"]
+
     def discovered_keys(self):
         """{"centers"|"blinds"|"tags": [keys]} the profile has discovered (boot.lua H.discovered_keys)."""
         return {k: list(v) for k, v in (to_py(self.H.discovered_keys()) or {}).items()}
