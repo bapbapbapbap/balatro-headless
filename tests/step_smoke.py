@@ -2,9 +2,9 @@
 the same starting profile (docs/hypotheses-cplusplus.md, 2026-12-23, the fresh-save task). A new save only reaches the climb in a few minutes, so
 this is how the later steps are tried together with the settings of the save. The steps before the one asked for count as having had their turn.
 
-  python3 tests/step_smoke.py <game source> <profile.json, tools/save_profile.py's> <step, or "next" for the order's own> <runs> <out.jsonl> [--reopen-challenge ID] -- <play_save.py options>
+  python3 tests/step_smoke.py <game source> <profile.json, tools/save_profile.py's> <step, or "next" for the order's own> <runs> <out.jsonl> [--untick BOX] -- <play_save.py options>
 
---reopen-challenge ID: the profile's win of that challenge is taken off first. Prints one line a run and PASS or FAIL.
+--untick BOX: challenge:<id> or deck:<key> (its Gold win) is taken off the profile first. Prints one line a run and PASS or FAIL.
 """
 import json
 import os
@@ -18,27 +18,33 @@ import savelist  # noqa: E402
 import saves  # noqa: E402
 
 
-def put_on(sim, profile, reopen):
+def put_on(sim, profile, untick):
     with open(profile) as f:
         sim.env.set_profile(json.load(f), accrue=True)
     sim.env.reset("AAAAAAAA", "b_red", 1)        # the first reset puts the profile on
-    if reopen:
-        G = sim.env.lua.globals().G
-        G.PROFILES[G.SETTINGS.profile].challenge_progress.completed[reopen] = None
+    if untick:
+        G, (kind, key) = sim.env.lua.globals().G, untick.split(":")
+        p = G.PROFILES[G.SETTINGS.profile]
+        if kind == "challenge":
+            p.challenge_progress.completed[key] = None
+        else:
+            p.deck_usage[key].wins[savelist.GOLD] = None
+        if key not in savelist.left(sim, kind):
+            raise SystemExit(f"{untick} is still ticked")
 
 
 def main():
     cut = sys.argv.index("--")
     mine, options = sys.argv[1:cut], sys.argv[cut + 1:]
     src, profile, step, n, out = mine[:5]
-    reopen = mine[6] if mine[5:6] == ["--reopen-challenge"] else None
+    untick = mine[6] if mine[5:6] == ["--untick"] else None
     if os.path.exists(out):
         raise SystemExit(f"{out} exists")
     load, order = play_save.load, savelist.next_run
 
     def loaded(*a):
         got = load(*a)
-        put_on(got[1], profile, reopen)
+        put_on(got[1], profile, untick)
         print("at the start: " + play_save.summary(got[1], []), flush=True)
         return got
 
@@ -56,7 +62,7 @@ def main():
 
     runs, bad = saves.read(out), []
     sim = saves.new_sim(src, runs[0])
-    put_on(sim, profile, reopen)
+    put_on(sim, profile, untick)
     for i, r in enumerate(runs, 1):
         saves.before_run(sim, r)
         bad += [(i, "not selectable")] * (not saves.selectable(sim, r)) + [(i, p) for p in saves.replay_run(sim, r, before=False)]
