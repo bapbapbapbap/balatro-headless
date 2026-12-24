@@ -43,6 +43,13 @@ def left(sim, kind):
     return keys(sim, kind) - ticked(sim, kind)
 
 
+def playable(sim, kind):
+    """The keys of one kind still open that the profile doesn't mark locked: a locked joker can't be held at a win or met for the collection
+    (docs/hypotheses-cplusplus.md, 2026-12-24, locked-yields)."""
+    shut = set().union(*map(set, sim.env.locked_keys().values()))
+    return left(sim, kind) - shut
+
+
 def boxes(sim):
     """The names of all 525."""
     return {f"{kind}:{k}" for kind in KINDS for k in keys(sim, kind)}
@@ -172,7 +179,7 @@ def jokerless(sim, played, spent):
 
 def collection(sim, played, spent):
     """What the other runs haven't picked up: Ghost while a Spectral is open (its shops sell them), else Blue, at White."""
-    still, centers = left(sim, "collect"), sim.env.lua.globals().G.P_CENTERS
+    still, centers = playable(sim, "collect"), sim.env.lua.globals().G.P_CENTERS
     if still:
         spectral = any(centers[k] and centers[k].set == "Spectral" for k in still)
         opts = sim.env.save_options()["decks"]
@@ -180,7 +187,7 @@ def collection(sim, played, spent):
 
 
 def stickers(sim, played, spent):
-    if left(sim, "joker") and sim.env.save_options()["decks"].get("b_blue") == GOLD and not climb(sim, played):
+    if playable(sim, "joker") and sim.env.save_options()["decks"].get("b_blue") == GOLD and not climb(sim, played):
         return Run("stickers", "b_blue")
 
 
