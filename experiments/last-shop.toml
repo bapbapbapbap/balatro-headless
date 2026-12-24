@@ -1,0 +1,51 @@
+# The test of the last-shop rule (train/rehearse.py; docs/hypotheses-cplusplus.md, 2026-12-23, the last-shop task):
+#   python3 tools/experiment.py run last-shop --work <work folder>
+
+question = "On real lists with 10 or fewer jokers open, does add7 with Stake tick more boxes an hour when it spends the last shop on finding a missing joker?"
+why = """If the rule ticks more boxes an hour, it plays the sticker step of a save at 10 or fewer jokers open, which is 67% of the copies' sticker hours. It is called \
+better only if the 95% interval of the paired difference in boxes a game is above 0. Otherwise add7 with Stake alone keeps the step."""
+by = "The aim is chud's; the rule is Claude's, reviewed by chud, who set the lists, the number of pairs and the arms. P1 to P3 are Claude's; chud gave none."
+registered = "docs/hypotheses-cplusplus.md"
+
+seen = [
+  "Tried in the cloud on 39 of copy c12's saved runs that reached the last shop: 2 stickers with the rule, 0 as played (about 0.13 expected). A needed joker came up in 3 of them.",
+  "On all real lists add7 with Stake ticked about 0.012 boxes a game; the lists here are the ones where boxes are rarest.",
+  "The rule's checks (tests/last_shop_check.py) played 7 saved runs of c12 with other jokers called needed.",
+  "Smoke of the test tool on other seeds: 24 pairs, 4 wins and 0 boxes in each arm; 5 reached the last shop, 13 rerolls, nothing needed came up.",
+]
+limits = [
+  "Games on drawn lists, not whole saves. A run that never reaches the last shop is the same in both arms.",
+  "P2 and P3 are decided on the measured value, with no interval.",
+  "Seconds are wall-clock with 10 workers, beside the untouched replay while it runs; the arms of a seed are played back to back, so both carry the same load.",
+  "A game that fails is kept in the file and left out of both arms; the number is reported.",
+]
+checks = ["repo", "experiment", "last-shop"]
+
+[[step]]
+name = "play"
+what = """add7 with Stake (reward 4, packs 0.25) plays Blue Deck at Gold at temperature 0 on the first 10,000 seeds of the seed name last-shop whose real list has 10 or \
+fewer jokers open, each seed twice, back to back in one worker: with the last-shop rule and without it (no Rehearser). Which goes first alternates by seed."""
+cmd = ["{python}", "tools/rehearsal_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--list", "real",
+       "--games", "10000", "--workers", "10", "--seed-set", "last-shop", "--out", "{out}/games.jsonl"]
+
+[measure]   # nothing is left to play; it reads the games
+cmd = ["{python}", "tools/rehearsal_test.py", "--src", "{src}", "--weights", "{work}/runs/v7xs-add7/best.pt", "--list", "real",
+       "--games", "10000", "--workers", "10", "--seed-set", "last-shop", "--out", "{out}/games.jsonl"]
+
+[[prediction]]
+id = "P1"
+says = "The rule ticks more boxes an hour, and the 95% interval of the paired difference in boxes a game is above 0"
+when = [["all.per_hour_diff", ">", 0], ["all.boxes_low95", ">", 0]]
+confidence = 0.85
+
+[[prediction]]
+id = "P2"
+says = "The rule ticks at least twice the boxes an hour"
+when = [["all.per_hour_ratio", ">=", 2]]
+confidence = 0.75
+
+[[prediction]]
+id = "P3"
+says = "The Gold win rate falls by less than 1 point"
+when = [["all.won_points_diff", ">", -1]]
+confidence = 0.75

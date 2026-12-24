@@ -153,6 +153,14 @@ def pick(sim, played):
     return first or run, reopen, note
 
 
+def last_boss(a, need):
+    """What chooses the final jokers of a run at Gold: --rehearse, --last-shop with few jokers open, or nothing."""
+    from eval_ladder import FEW
+    from rehearse import Rehearser
+    few = FEW if a.last_shop else 0
+    return Rehearser(need, few=few) if a.rehearse or 0 < len(need()) <= few else None
+
+
 def watched(chooser, over):
     """The chooser, leaving the run (Opened) at the first decision after over() is true."""
     choose = chooser.choose
@@ -190,6 +198,8 @@ def main():
                     "stickers) with these weights, one network for both; --weights before them")
     ap.add_argument("--rehearse", action="store_true", help="choose the final jokers of the runs at Gold by "
                     "rehearsing the last boss (algorithm 2, train/rehearse.py)")
+    ap.add_argument("--last-shop", action="store_true", help="in a run at Gold with FEW (tools/eval_ladder.py) jokers open or fewer, spend "
+                    "the last shop on finding one (train/rehearse.py; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
     ap.add_argument("--feats", action="store_true", help="at every hand of every run, take a play or discard that the game's own "
                     "check says unlocks a joker (train/unlock_search.py FeatCheck; docs/hypotheses-v7.md 2026-12-18, part 2)")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
@@ -211,14 +221,15 @@ def main():
     import goals
     from common import rand_seed
     from rewards import REWARDS
-    from rehearse import Rehearser
     from unlock_search import BossSells, Chain, FeatCheck
     from shop_search import ShopSearch
     from train import play_games
     if a.boss_sells and not a.rehearse:
         raise SystemExit("--boss-sells goes with --rehearse")
-    if a.rehearse and a.temp:
-        raise SystemExit("--rehearse plays its copies at temperature 0, so the run must be too")
+    if (a.rehearse or a.last_shop) and a.temp:
+        raise SystemExit("--rehearse and --last-shop play their copies at temperature 0, so the run must be too")
+    if a.boss_sells and a.last_shop:
+        raise SystemExit("--boss-sells may sell a needed joker in the last boss, --last-shop never does: one or the other")
     temps = challenge_temps(a.challenge_temp)
     if any(run_temp(c, temps, a.temp) for c in a.challenge_search):
         raise SystemExit("--challenge-search plays its copies at temperature 0, so that challenge must be played at 0 too")
@@ -267,7 +278,7 @@ def main():
         saves.set_moves(sim, a.endless, bool(program and program.save_continue))
         # only a deck run at Gold credits stickers (state_events.lua win_game), so no other last boss is rehearsed for one
         weights, run_state = by_challenge.get(challenge) or (finish if step in savelist.FINISH else main_weights)
-        boss = Rehearser(need) if a.rehearse and nxt.stake == GOLD and not program else None
+        boss = last_boss(a, need) if nxt.stake == GOLD and not program else None
         search = ShopSearch() if challenge in a.challenge_search else None
         centers = sim.env.lua.globals().G.P_CENTERS
         own = watched(goals.Runner(program), lambda: centers[program.goal].unlocked) if program else \

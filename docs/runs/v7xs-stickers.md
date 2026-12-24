@@ -15,9 +15,10 @@ Registered in [docs/hypotheses-cplusplus.md](../hypotheses-cplusplus.md) (2026-1
 
 **Why add7:** it wins 12.7% on Blue at Gold where v7xs-jokerless wins 3.9%, so it has about three times the boxes to learn from (about 650 in 200 rounds).
 
-**Status:** not launched.
+**Status:** stopped by chud at round 77 of 200 (2026-12-23, 1.67 h): it got worse. Evals 14, 9, 7 and 5 wins of 120 at rounds 0, 20, 40 and 60; table entropy 0.78 to 2.50.
+Result: [docs/hypotheses-cplusplus.md](../hypotheses-cplusplus.md), "Results 2026-12-23". add7 stays as it is.
 
-**Test (registered):** `experiments/stickers-test.toml`, after the run stops: with `Stake` on top and alone, against add7 with `Stake`, on real
+**Test (registered, not run):** `experiments/stickers-test.toml`, after the run stops: with `Stake` on top and alone, against add7 with `Stake`, on real
 lists, paired by seed.
 
 Output: `balatro-work/runs/v7xs-stickers/`, `balatro-work/experiments/stickers-test/`.
