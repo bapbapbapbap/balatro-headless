@@ -1050,3 +1050,30 @@ looks, each replaying move for move.
 
 **The smoke** (`tests/step_smoke.py --only j_perkeo` on cpp3-006, the stickers step, through the real `play_save.py --priced`): 8 runs, 0 mismatches when replayed, the same
 boxes open after. 19 looks: 9 packs at add7's end of the shop, 10 skips, V = 0 at each. One Gold win, with no Soul. Far too few runs to say anything about P5.
+
+## Added 2026-12-24, after chud's message (the priced task, before fresh-003): fresh-003 deals its Gold seeds as the game does, with the Gold Stake's steer to a Legendary without a sticker, registered before its code
+
+The design is chud's, reviewed by Claude. The section on The Soul above stands; this changes how fresh-003 deals its seeds and, under it, what The Soul is worth.
+
+**Why.** The harness gives every run its seed, so `generate_starting_seed` never runs (above). A player who starts an unseeded run at Gold always gets it: at stake 8, with
+some Legendaries Gold and some not, the game draws seeds until the first Legendary of the run (`get_first_legendary`, the first draw of the `Joker4` pool) is one without a
+Gold sticker. Fresh-003 plays the game as such a player would.
+
+**The change: `tools/play_save.py --gold-steer`, used by fresh-003 only.**
+- At stake 8 the run's seed is dealt by `generate_starting_seed`'s own test, run in the game on the save's profile as it stands before the run: candidates are drawn one
+  after another from the stream the save deals from now (`random.Random("save-<file name>-<run number>")`), and the first that passes is the run's. With no Legendary
+  Gold, or all five, the test passes the first candidate, as the game's does. Stakes 1 to 7 and challenge runs take the first candidate, the seed they take now.
+- The seed dealt is the run's `seed` in its line, with `steered` (how many candidates were drawn). A replay reads `seed` as it does now, so nothing in replay changes.
+- Without the flag (fresh-001, fresh-002, the copies, the fixtures) seeds are dealt and replayed exactly as now. The flag refuses to go on with a save that has runs dealt
+  without it, so fresh-002 can't be continued under it. `fresh-save/run.sh` passes it.
+- Under the flag, `Priced.soul()` divides the open Legendaries' values in the pool by their number, not by the pool's size, while the run's first Legendary draw is still to
+  come (`G.GAME.pseudorandom.Joker4` not yet made). After it, a second Soul in the same run isn't steered, and the whole pool's mean stands as before.
+- Said now: the test uses `math.randomseed` (in `pseudorandom_element`) before the run, as the game's own does, and a replay doesn't run it; the smoke's replay checks this.
+
+**Checks** (`tests/priced_check.py`): under the flag at stake 8 with only Perkeo open, each run's first Soul makes Perkeo (without it, about 1 in 5); stakes 1 to 7 under the
+flag, and every stake without it, deal the seed `rand_seed` deals now, and every recorded seed of fresh-001 and fresh-002 is the one the unflagged deal gives; under the
+flag The Soul is worth Perkeo's whole value with only Perkeo open. Replays: fresh-002 and copy c12 (their first runs, in this session), and a flagged smoke through the
+real `play_save.py`, 0 mismatches.
+
+**P5's note** (its odds stay 70%): fresh-003 now gets the steer, so with only Perkeo open its first Soul of each Gold run makes Perkeo, not 1 in 5. P5 is decided as
+registered.
