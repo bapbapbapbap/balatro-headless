@@ -134,6 +134,19 @@ def part_o(a):
         got.append(savelist.next_run(s, [])[0])
     check(f"O with less and less open: {', '.join(r.step if r else 'done' for r in got)}", [r and r.step for r in got] == [w for _, w in rows])
     check("O the collection is on Ghost while a Spectral is open", got[3].back == "b_ghost" and got[3].stake == 1)
+    # a locked joker can't be had: its step yields, and the next round gives the lock its turn again (2026-12-24, locked-yields)
+    sd = "j_seeing_double"
+    set_list(s, {"joker:" + sd, "collect:" + sd})
+    s.H.apply_locked(s.env.lua.table_from([sd]))
+    spent = [{"phase": "locks", "round": 1, "goal": sd, "seconds": 60, "back": "b_erratic", "stake": 1, "challenge": None, "progress": {"won": False}}]
+    first, again = savelist.next_run(s, []), savelist.next_run(s, spent)
+    s.H.apply_locked(s.env.lua.table_from([]))
+    opened = savelist.next_run(s, spent)
+    check(f"O with only a locked joker open: {first[0] and first[0].step} first; its turn spent, {again[0] and again[0].step} in round {again[1]}; "
+          f"unlocked, {opened[0] and opened[0].step}",
+          first[0] and (first[0].step, first[0].program and first[0].program.goal) == ("locks", sd)
+          and again[0] and (again[0].step, again[0].program and again[0].program.goal, again[1]) == ("locks", sd, 2)
+          and opened[0] and opened[0].step in ("collection", "stickers"))
     # nothing can be won: every open box still gets its turns
     set_list(s, {"deck:b_red", "deck:b_blue", "challenge:" + C[0], "challenge:" + C[1], last, "collect:c_ankh", "joker:" + J[0]})
     played = []
