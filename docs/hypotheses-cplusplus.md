@@ -848,3 +848,27 @@ proof stays the full replay of the whole file at the end.
 met isn't offered; a needed box goes first in its step; a step whose open boxes nothing needs yields at its turn. For the snapshot: restored at fresh-001's step
 changes (runs 336, 778, 1,605, 1,789), the next 20 runs are the same as without it; snapshot, restore, snapshot gives the same bytes; one run more in the file than in
 the snapshot is replayed alone.
+
+## Added 2026-12-24, before fresh-002 is run: what was built for the lock-turns task, and its checks
+
+Claude's, reviewed by chud. The rule, the predictions and their odds stand as registered above.
+
+**Built** as registered. `needs`, `next_run` and the steps are in `train/savelist.py`; `playable` and `LOCK_TURNS` are gone. The snapshot is `saves.write_snapshot`
+and `saves.resume` (`H.kept` and `H.put_kept` in `harness/boot.lua`).
+
+**The order's checks** (`tests/savelist_check.py`, new part N): all pass on the branch. Of its 11, 7 fail on main. The other 4 pass on both, because they hold what
+stays as it was: a step whose open boxes nothing needs yields at its turn (Gold, a challenge, Jokerless), and Blue isn't first when no sticker is open. So
+"each failing on main" above was wrong for that one check.
+- Two of the 7 are a stop in main's order that fresh-001 didn't reach: with only a Legendary, or a joker a career count unlocks, open and still locked,
+  it had nothing to play and would have ended the save.
+- The locked-yields check still passes with one change: the lock is named in round 1, not in round 2, since it no longer uses up a turn.
+- Two older checks assumed the locks' turns, or an impossible Blue; they now test the locks opening one after another, and an impossible Black Deck.
+
+**The snapshot's checks** (`tests/snapshot_check.py`): pass on the fixture `ghost_dropped.jsonl` at runs 4 and 13, where Ghost Deck is locked but missing from the game's
+unlock list, and at run 2 of fresh-001. The next 2 or 3 runs are move for move the same, and so is the profile after them, byte for byte.
+- The first version differed: Lua walked the restored profile table in another order, and the menu checks the career counts in that order. The snapshot now
+  keeps the order and the check compares it.
+- **Not yet run: the registered check at fresh-001's runs 336, 778, 1,605 and 1,789, 20 runs each**, about 20 minutes, so chud's. `fresh-save/run.sh` runs it before
+  the save's first run and doesn't start the save unless it passes. There Seeing Double's lock counts as open on both sides, or its program would be
+  every run played.
+- A snapshot costs 4.7 ms a run (median of 30, 34 KB, c10's profile), about 2 minutes over a save of 25,000 runs. It isn't in the runs' seconds.

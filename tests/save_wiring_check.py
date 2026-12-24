@@ -37,9 +37,7 @@ def part_d(src, weights, other):
 
 def part_e(src, weights, other):
     def pick(offered, won, runs):
-        ids = ["c_a", "c_b", "c_c", "c_d", savelist.JOKERLESS]
-        run = savelist.challenges(NS(env=NS(challenge_ids=lambda: ids, progress_record=lambda: {"challenges": {c: 1 for c in won}},
-                                            save_options=lambda: {"challenges": offered})), runs, {})
+        run = savelist.challenges(None, runs, {f"challenge:{c}" for c in set(offered) - set(won)}, {})
         return run and run.challenge
     runs = [{"challenge": c} for c in ("c_a", "c_a", "c_b", None, "c_c", "c_c")]
     got = [pick(["c_a", "c_b", "c_c"], [], runs),             # fewest: b

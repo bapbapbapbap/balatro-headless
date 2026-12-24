@@ -43,13 +43,6 @@ def left(sim, kind):
     return keys(sim, kind) - ticked(sim, kind)
 
 
-def playable(sim, kind):
-    """The keys of one kind still open that the profile doesn't mark locked: a locked joker can't be held at a win or met for the collection
-    (docs/hypotheses-cplusplus.md, 2026-12-24, locked-yields)."""
-    shut = set().union(*map(set, sim.env.locked_keys().values()))
-    return left(sim, kind) - shut
-
-
 def boxes(sim):
     """The names of all 525."""
     return {f"{kind}:{k}" for kind in KINDS for k in keys(sim, kind)}
@@ -109,11 +102,13 @@ def put(sim, open_boxes):
 
 
 # ---------------- the order (chud's; docs/hypotheses-cplusplus.md, 2026-12-23, "the turns of the order from the record") ----------------
-# The next run belongs to the first step that isn't done, can be played, and hasn't used up its turn; when every open step has had its
-# turn, a new round starts from the top. A step's function gives its run, or None: it is done, or nothing of it can be played yet.
-# Turns are play time, read from the save's own run list ("round", "phase", "goal", "seconds" of each run), so a stopped save goes on.
+# The next run belongs to the first step that has something to play. Inside a step, what an open box still needs (needs) goes first and has no
+# turn; the boxes nothing needs share the step's turn, so an impossible one can't hide the rest (2026-12-24, the lock-turns task). When every
+# open step has had its turn, a new round starts from the top. Turns are play time, read from the save's own run list ("round", "phase",
+# "goal", "seconds" of each run), so a stopped save goes on.
 
 JOKERLESS = "c_jokerless_1"
+STICKER_DECK = "b_blue"
 
 
 @dataclass
@@ -130,15 +125,6 @@ def fewest(keys, runs):
     return min(keys, key=lambda k: (runs[k], k))
 
 
-def climb(sim, played, spent=None):
-    """The unlocked deck with the lowest record, at the highest stake the game offers on it, until all can be picked at Gold."""
-    opts = sim.env.save_options()["decks"]
-    behind = [d for d in sorted(opts) if opts[d] < GOLD]
-    if behind:
-        deck = min(behind, key=opts.get)
-        return Run("climb", deck, opts[deck])
-
-
 def lock_programs(sim):
     """{key: goals.Program} for every locked joker and voucher that a program opens. Not the ones that come with play: career counts, and
     the Legendaries, which The Soul has to make."""
@@ -148,58 +134,86 @@ def lock_programs(sim):
     return {k: p for k, p in ps.items() if p.play_on in ("", "many runs")}
 
 
-def locks(sim, played, spent):
-    """A lock's own program (train/goals.py) on its own deck, each for its turn; Stuntman, the slow one, last."""
+def needs(sim, programs):
+    """{open box: what has to be done before it can be played for}, from the game's own state; nothing for a box that can be played for now.
+      lock:<key>    a locked card can't be collected or held at a win. Only the locks a program opens (programs, lock_programs): the others
+                    open in ordinary play, a Legendary as it is picked up, so the run that plays for the box is the one that opens them
+      deck:b_blue   the stickers are played on Blue, once it has its Gold win (train/counts.py acts only on a deck that has it)
+      climb         the deck can't be picked at Gold yet
+      challenge:<>  the menu doesn't offer the challenge yet: a win in any that it offers opens the next; climb, while it offers none"""
+    opts = sim.env.save_options()
+    still = {kind: left(sim, kind) for kind in KINDS}
+    lock = {k: {f"lock:{k}"} for k in programs}
+    blue = {f"deck:{STICKER_DECK}"} if STICKER_DECK in still["deck"] else set()
+    offered = {f"challenge:{c}" for c in still["challenge"] & set(opts["challenges"])}
+    return {**{f"collect:{k}": lock.get(k, set()) for k in still["collect"]},
+            **{f"joker:{k}": lock.get(k, set()) | blue for k in still["joker"]},
+            **{f"deck:{k}": set() if opts["decks"].get(k) == GOLD else {"climb"} for k in still["deck"]},
+            **{f"challenge:{k}": set() if f"challenge:{k}" in offered else offered or {"climb"} for k in still["challenge"]}}
+
+
+# A step's function gives its run for one of the names it may play for now (`names`: boxes, and "lock:<key>"), or None: none of them is its.
+
+def of(names, kind):
+    return {n.split(":", 1)[1] for n in names if n.startswith(kind + ":")}
+
+
+def climb(sim, played, names, programs):
+    """The unlocked deck with the lowest record, at the highest stake the game offers on it, until all can be picked at Gold."""
     opts = sim.env.save_options()["decks"]
-    ours = [p for k, p in lock_programs(sim).items() if p.deck in opts and spent["locks", k] < 60 * LOCK_TURNS.get(k, 1.0)]
+    behind = [d for d in sorted(opts) if opts[d] < GOLD]
+    if behind:
+        deck = min(behind, key=opts.get)
+        return Run("climb", deck, opts[deck])
+
+
+def locks(sim, played, names, programs):
+    """A lock's own program (train/goals.py) on its own deck, until it opens; Stuntman, the slow one, last."""
+    opts = sim.env.save_options()["decks"]
+    ours = [programs[k] for k in of(names, "lock") if programs[k].deck in opts]
     if ours:
         p = min(ours, key=lambda p: (p.goal == "j_stuntman", p.goal.startswith("v_"), p.goal))
         return Run("locks", p.deck, p.stake, program=p)
 
 
-def gold(sim, played, spent):
+def gold(sim, played, names, programs):
     """A deck without its Gold win."""
-    opts = sim.env.save_options()["decks"]
-    still = [d for d in left(sim, "deck") if opts.get(d) == GOLD]
-    if still and not climb(sim, played):
+    still = of(names, "deck")
+    if still:
         return Run("gold", fewest(still, Counter(r["back"] for r in played if r["stake"] == GOLD)))
 
 
-def challenges(sim, played, spent):
+def challenges(sim, played, names, programs):
     """A challenge the game offers and hasn't recorded as won. Its menu opens at 5 decks won and offers the first (won + 5)."""
-    still = left(sim, "challenge") & set(sim.env.save_options()["challenges"]) - {JOKERLESS}
+    still = of(names, "challenge") - {JOKERLESS}
     if still:
         return Run("challenges", "b_challenge", 1, fewest(still, Counter(r.get("challenge") for r in played)))
 
 
-def jokerless(sim, played, spent):
-    if JOKERLESS in left(sim, "challenge") & set(sim.env.save_options()["challenges"]):
+def jokerless(sim, played, names, programs):
+    if JOKERLESS in of(names, "challenge"):
         return Run("jokerless", "b_challenge", 1, JOKERLESS)
 
 
-def collection(sim, played, spent):
+def collection(sim, played, names, programs):
     """What the other runs haven't picked up: Ghost while a Spectral is open (its shops sell them), else Blue, at White."""
-    still, centers = playable(sim, "collect"), sim.env.lua.globals().G.P_CENTERS
+    still, centers = of(names, "collect"), sim.env.lua.globals().G.P_CENTERS
     if still:
         spectral = any(centers[k] and centers[k].set == "Spectral" for k in still)
         opts = sim.env.save_options()["decks"]
         return Run("collection", next(d for d in (["b_ghost"] if spectral else []) + ["b_blue", "b_red"] if d in opts), 1)
 
 
-def stickers(sim, played, spent):
-    if playable(sim, "joker") and sim.env.save_options()["decks"].get("b_blue") == GOLD and not climb(sim, played):
-        return Run("stickers", "b_blue")
+def stickers(sim, played, names, programs):
+    if of(names, "joker"):
+        return Run("stickers", STICKER_DECK)
 
 
 # Turns, from the record (the registration has the working): each step's own mean, so an impossible box can't hide the rest. Gold and
 # the challenges have the longest time any of the 12 cplus3 saves took, so that an ordinary save isn't cut short.
-LOCK_TURNS = {                      # minutes, the mean a lock's program took; any other 1 (goal-programs: a minute or so at most)
-    "j_stuntman": 10.67, "v_antimatter": 2.45, "v_illusion": 0.73, "j_onyx_agate": 0.35, "j_rough_gem": 0.33, "j_astronomer": 0.15,
-    "v_liquidation": 0.13, "j_bloodstone": 0.09, "j_arrowhead": 0.06, "j_seeing_double": 0.03, "j_ticket": 0.88, "j_satellite": 0.88,
-    "j_duo": 0.15, "j_hit_the_road": 0.007, "j_brainstorm": 0.003, "j_throwback": 0.002}
-ORDER = (                           # step, its turn in hours (None: until it is done)
+ORDER = (                           # step, its turn in hours for the boxes nothing needs (None: until it is done)
     (climb, None),                  # done when all 15 decks can be picked at Gold
-    (locks, None),                  # done when nothing with a program is locked; each lock has its own turn
+    (locks, None),                  # done when nothing with a program is locked
     (gold, 0.53),                   # 15 boxes; mean 0.31
     (challenges, 0.45),             # 19 boxes; mean 0.26
     (jokerless, 1.30),              # 1 box
@@ -213,16 +227,20 @@ def next_run(sim, played):
     """(Run, its round), or (None, why there is none)."""
     if finished(sim):
         return None, f"C+++: all {len(boxes(sim))} boxes of the list are ticked"
+    programs = lock_programs(sim)
+    waits = needs(sim, programs)
+    needed = {n for n in set().union(*waits.values()) if not waits.get(n)}      # what an open box waits for, itself playable now
+    free = {b for b, n in waits.items() if not n} - needed
     now = (played[-1].get("round") or 1) if played else 1
     for turn in (now, now + 1):
         spent = Counter()
         for r in played:
             if r.get("round") == turn:
                 spent[r["phase"]] += r["seconds"]
-                spent[r["phase"], r.get("goal")] += r["seconds"]
         for step, longest in ORDER:
-            if longest is None or spent[step.__name__] < 3600 * longest:
-                run = step(sim, played, spent)
-                if run:
-                    return run, turn
+            run = step(sim, played, needed, programs)
+            if not run and (longest is None or spent[step.__name__] < 3600 * longest):
+                run = step(sim, played, free, programs)
+            if run:
+                return run, turn
     return None, "nothing on the list can be played: open " + ", ".join(f"{len(left(sim, k))} {k}" for k in KINDS)
