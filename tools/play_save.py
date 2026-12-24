@@ -21,6 +21,8 @@ is chosen, skipped or replayed by its outcome. A run is cut short, and kept with
 dead end (Immolate with a pack open, env.lua H.dead_end), when the harness offers no move, when a program's deal doesn't have
 what it needs, or when a program has opened its lock (a player can always start a new run).
 
+Each run records the commit of the code it was played with ("commit", with -dirty if that code had changes not committed).
+
 After each run the player goes to the main menu (unless --no-menu), where the game checks its career unlocks
 (Game:main_menu); the run's record says so (menu_after), and every replay makes the same visit.
 
@@ -38,6 +40,7 @@ import argparse
 import json
 import os
 import random
+import subprocess
 import sys
 import time
 
@@ -123,6 +126,30 @@ def run_temp(challenge, temps, temp):
 
 STAKE_PAY, STAKE_PACK = 4.0, 0.25      # goals.Stake's, as on the cplus3 copies
 FIRST = ("b_red", 1)     # the game's first deck at its first stake: any win runs the unlock check that opens a due deck
+
+
+def commit():
+    """The commit this code is at, "-dirty" after it if a tracked file differs from it. Read once, as the program starts: so is the code."""
+    return subprocess.run(["git", "-C", ROOT, "describe", "--always", "--dirty", "--abbrev=40", "--exclude", "*"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def drop_cut_line(path):
+    """A crash in the middle of a write leaves a last line without its end: it is dropped, and the same run (same seed) is played again."""
+    with open(path, "rb+") as f:
+        data = f.read()
+        whole = data.rfind(b"\n") + 1
+        if whole < len(data):
+            print(f"dropped a last line cut off by a crash ({len(data) - whole} bytes)", flush=True)
+            f.truncate(whole)
+
+
+def boxes_line(sim, played):
+    """Every 100 runs: runs, hours, boxes of the 525 by kind, the step."""
+    t = saves.totals(played)
+    kinds = ", ".join(f"{k} {len(savelist.ticked(sim, k))}/{len(savelist.keys(sim, k))}" for k in savelist.KINDS)
+    return (f"SAVE {t['runs']} runs, {t['hours']:.2f} h, {len(savelist.done(sim))}/{len(savelist.boxes(sim))} boxes ({kinds}), "
+            f"round {played[-1]['round']}, {played[-1]['phase']}")
 
 
 class Opened(Exception):
@@ -229,6 +256,7 @@ def main():
 
     import torch
     torch.set_num_threads(1)
+    import counts  # noqa: F401  (sticker_pay's: read now, so a pull while the save plays can't mix two commits)
     import goals
     from common import rand_seed
     from rewards import REWARDS
@@ -243,6 +271,7 @@ def main():
         raise SystemExit("--win-counts replaces --rehearse and --last-shop, and was tested at temperature 0")
     if a.boss_sells and a.last_shop:
         raise SystemExit("--boss-sells may sell a needed joker in the last boss, --last-shop never does: one or the other")
+    code = commit()
     temps = challenge_temps(a.challenge_temp)
     if any(run_temp(c, temps, a.temp) for c in a.challenge_search):
         raise SystemExit("--challenge-search plays its copies at temperature 0, so that challenge must be played at 0 too")
@@ -261,10 +290,12 @@ def main():
 
     played = []
     if os.path.exists(a.save):
+        drop_cut_line(a.save)
         played = saves.read(a.save)
         print(f"rebuilding the profile from {len(played)} runs ({time.strftime('%T')})", flush=True)
         saves.replay(a.src, played, sim=sim, strict=True, say=lambda m: print(m, flush=True))
         print(f"rebuilt the profile from {len(played)} runs: {summary(sim, played)}", flush=True)
+    print(f"playing with commit {code}", flush=True)
     os.makedirs(os.path.dirname(os.path.abspath(a.save)), exist_ok=True)
     name = a.seed_name or os.path.basename(a.save)
     need, step = lambda: savelist.left(sim, "joker"), None
@@ -316,7 +347,7 @@ def main():
              "actions": args.actions, "enc": args.enc, "acts": list(sim.route), "desc": list(sim.desc), "final": sim.final_hash(),
              "n": sim.steps, "progress": sim.progress, "mode": "save", "run": len(played) + 1, "abandoned": cut,
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-             "weights": weights, "search_used": search.name if search else None, "temp": args.eval_temp, "seconds": round(time.time() - t0, 1),
+             "weights": weights, "commit": code, "search_used": search.name if search else None, "temp": args.eval_temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
              "continue": sim.env.continue_next, "continued": sim.env.continued, "phase": step, "round": note, "goal": program.goal if program else None}
         if r["menu_after"]:
@@ -339,7 +370,11 @@ def main():
               + (f"; unlocked {', '.join(r['unlocked_jokers'])}" if r["unlocked_jokers"] else ""), flush=True)
         if r["run"] % 25 == 0:
             print(f"  {summary(sim, played)}", flush=True)
+        if r["run"] % 100 == 0:
+            print(boxes_line(sim, played), flush=True)
     print(summary(sim, played), flush=True)
+    if played and savelist.finished(sim):
+        print(f"{boxes_line(sim, played)}\nDONE: C+++; the game's own profile bar: {json.dumps(saves.bar(sim))}", flush=True)
 
 
 if __name__ == "__main__":

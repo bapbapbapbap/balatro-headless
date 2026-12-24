@@ -8,7 +8,7 @@ against. --fresh-each boots a new runtime for every game (default: one per file,
 --save checks a whole save (tools/play_save.py): one new profile, every run in file order, each
 one selectable on the profile as it stood then, and at the end the game's own record against 100%
 (a Gold Stake win with every joker, Gold Stake on every deck, every challenge), with Completionist+ (Gold on
-every deck) and Completionist++ (Gold with every joker) reported on their own.
+every deck), Completionist++ (Gold with every joker) and Completionist+++ (all 525 boxes) reported on their own.
 Exit code 0 only if every game checked replays exactly.
 """
 import argparse
@@ -20,6 +20,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import savelist  # noqa: E402
 import saves  # noqa: E402
 from saves import NOT_REPLAYED  # noqa: E402
 from sim import Sim  # noqa: E402
@@ -93,7 +94,7 @@ def check_save(args):
     if not runs:
         print("FAIL (empty save)")
         raise SystemExit(1)
-    sim, got = saves.replay(args.src, runs, fast=not args.full)
+    sim, got = saves.replay(args.src, runs, fast=not args.full, say=lambda m: print(m, flush=True))
     for i in got["unselectable"]:
         r = runs[i - 1]
         print(f"LOCKED run {i} seed {r['seed']}: {r.get('challenge') or r['back']} stake {r['stake']} "
@@ -110,6 +111,8 @@ def check_save(args):
     if ok:      # chud's milestones (docs/hypotheses-v7.md 2026-12-13): Gold on every deck, then with every joker
         print(f"Completionist+ (Gold Stake win on every deck): {'PROVEN' if rec['completionist_plus'] else 'not yet'}")
         print(f"Completionist++ (Gold Stake win with every joker): {'PROVEN' if rec['completionist_plus_plus'] else 'not yet'}")
+        print(f"Completionist+++ (all {len(savelist.boxes(sim))} boxes, the collection too): {'PROVEN' if savelist.finished(sim) else 'not yet'}")
+    print(f"the game's own profile bar: {json.dumps(saves.bar(sim))}")
     print(("SAVE 100% PROVEN" if ok and done == total else "PASS (save replays; not 100% yet)") if ok else "FAIL")
     raise SystemExit(0 if ok else 1)
 

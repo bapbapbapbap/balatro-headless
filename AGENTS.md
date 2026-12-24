@@ -17,6 +17,8 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
   Completionist++ (a Gold win holding each of the 150 jokers). Every run replays on the untouched game. Proven on
   `cplus2` (626 runs, 0 mismatches; `docs/hypotheses-v7.md`). Tests are experiment forms (`experiments/*.toml`); current
   registrations: `docs/hypotheses-v7.md` and `docs/hypotheses-cplusplus.md`.
+- **Now: fresh-save** (registered 2026-12-23, `docs/hypotheses-cplusplus.md`): one new save from run 1 to C+++, all 525 boxes, add7 with
+  `--win-counts`. Its file is `saves/fresh/fresh-001.jsonl` in the work folder; don't write to it.
 - **v6g** (round 660): the earlier lineage. Its Gold routes stand (`gold/README.md`) and its weights are released
   (`v6g-r660`); it isn't built on (it learned on inputs the 11-27 fixes changed).
 - Prior art to cite wherever results are stated: Balatro Lab, AnteZero, Atol8/balatro-ai. See README "Related work".
