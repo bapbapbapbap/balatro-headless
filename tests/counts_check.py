@@ -295,7 +295,7 @@ def wiring():
     from play_save import sticker_pay
     sim = S["sim"]
     sim.reset("AAAAAAAA", "b_blue", 8)
-    on, no = (sticker_pay(Namespace(win_counts=w), sim, "b_blue") for w in (True, False))
+    on, no = (sticker_pay(Namespace(win_counts=w, priced=False), sim, "b_blue") for w in (True, False))
     check("a save: the rule only with --win-counts, on once Blue has its Gold win", isinstance(on, Counts) and on.deck_done() and not isinstance(no, Counts))
     check("a save: the missing jokers are the record's", set(on.stake.programs()) == set(no.programs()) and len(on.stake.programs()) == 150 - len(__import__("savelist").ticked(sim, "joker")))
 

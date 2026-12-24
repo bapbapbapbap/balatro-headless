@@ -872,3 +872,227 @@ unlock list, and at run 2 of fresh-001. The next 2 or 3 runs are move for move t
   the save's first run and doesn't start the save unless it passes. There Seeing Double's lock counts as open on both sides, or its program would be
   every run played.
 - A snapshot costs 4.7 ms a run (median of 30, 34 KB, c10's profile), about 2 minutes over a save of 25,000 runs. It isn't in the runs' seconds.
+
+## Added 2026-12-24, after chud's messages (the priced task): one price for every missing joker in a Gold run, and fresh-003 from run 1, registered before its code and data
+
+The aim (one fresh save to C+++, 525 boxes, as fast as it goes, in runs and hours) and the call to restart are chud's; the design and the odds are Claude's,
+reviewed by chud. It replaces `goals.Stake`'s flat bonus and the win-counts rule (`train/counts.py`) in Gold deck runs. No training.
+
+**What's wrong** (read from the record; nothing replayed). `Stake` pays 4 for any missing joker, and the rule, when a win would tick nothing, takes the first one on
+sale at any ante and never sells it. Both price every box the same.
+- The win-counts test by jokers open, Gold wins `Stake` / rule and boxes: 1-10 open 11.8% / 6.6%, 2 / 36; 11-30 9.4% / 4.3%, 0 / 16; **31-70 10.7% / 1.4%, 13 / 3**;
+  71+ 3.8% / 1.5%, 6 / 5. Its priced score passed because it weighted the tail.
+- fresh-002's sticker step, runs 2,354 to 4,530 (110 to 75 missing): 18 Gold wins in 2,183 (0.82%), 37 boxes, about 60 runs a box. fresh-001's first 30 sticker
+  boxes: about 1.1%; its last stretch, after the rule stopped firing: 12.5% over 13,172 runs.
+- What caps a save, from the 12 copies: DNA and Troubadour (10 Gold wins each), Baron (13). 9 of the 12 copies ended missing one of these three.
+
+**The issue:** the price of a box doesn't depend on how long its joker would otherwise take, and the wins lost by taking it aren't priced at all. The save ends
+when its slowest joker is done, so a common joker's box is worth almost nothing while rarer ones are open.
+
+**The change** (`train/priced.py`; `--priced` in `tools/play_save.py`): one formula at every shop and pack decision of a Gold deck run.
+1. **Rates.** r_k = (w_k + 0.5) / n: w_k the copies' Gold wins holding k (`joker_usage[k].wins[8]`, cpp3-006's own counts taken off each copy's), n their Gold
+   deck runs. **n = 110,693, 13,206 of them won**, every joker at least 10. Fixed for the save. Not the save being played (its forced takes would lower a price because it was
+   forced), nor fresh-001 (no snapshot holds its profile).
+2. **Value of a box**, in runs: v_k = E[T(S)] - E[T(S without k)], S the open jokers, E[T(S)] = the integral over t of 1 - prod over S of (1 - exp(-r_k t)). The waits are taken as
+   independent, but one win ticks several, so it is an approximation. The rates are add7's under `Stake`; the takes will raise the rare ones', so v is a one-step
+   improvement, not the optimum. Legendaries are in S; they are never bought or looked for. The Soul in an open pack counts as a take worth the mean v of the
+   Legendaries it can still make (0 for a ticked one).
+3. **The choice.** add7's own move (not `Stake`'s) unless a deviation pays: taking a missing joker, with a sale if needed; keeping one add7 would sell; or a last-shop reroll. At
+   ante a it pays when (p(a) / p0(a)) x (v_k + V) > V. V = the values of the missing jokers held + v_nat, the boxes a win ticks on its own: sum over the other open jokers of
+   v_j x q_j, q_j the share of add7's Gold wins that hold j (the copies' wins and the `Stake` arm's wins on lists with j open). While the deck's Gold box is open, V also holds
+   1 / p_deck.
+   - V leaves out k itself on both sides, so with one joker missing and the deck done V = 0, and it is taken and kept at any ante.
+   - If add7's own move takes or loses a missing joker, the right side counts it. Several candidates: the largest gain. A sale that loses a missing joker costs its value;
+     among sales that gain the same, add7's own ranking decides.
+   - The last shop, holding nothing that passes: reroll while some k in the shop's pool would pass at ante 8 and the money, after the reroll and the best qualifying sale, pays for it.
+4. Hands, discards and blinds are add7's. Challenges and Jokerless don't change. No copy of the game, no new constant.
+5. A Perishable joker that is debuffed at the win still gets its sticker (`set_joker_win` in the game's `misc_functions.lua` has no such test; `tests/counts_check.py` shows it), so
+   Perishable ones are priced like the rest.
+
+**The win rates by ante**, from `experiments/win-counts/games.jsonl` (2,284 pairs, same seeds and code). p0: the `Stake` arm's wins among games that reached the ante. p: the rule
+arm's wins among games whose first forced take (`moves`, why "take", own false) was there, the keeps after it included. Neighbouring antes are pooled until
+10 wins, p0 weighted by the forced games at each ante. Both are conditional on reaching the ante, so the deck's own rate cancels and one table serves every deck.
+
+| Ante | p0 | forced, won / games | pooled p0 / p | v_k must exceed |
+|---|---|---|---|---|
+| 1, 2 | 10.9%, 11.4% | 8 / 361, 6 / 178 | 4.26 | 3.26 V |
+| 3, 4, 5 | 12.9%, 15.2%, 18.7% | 6 / 129, 3 / 109, 8 / 80 | 2.84 | 1.84 V |
+| 6, 7, 8 | 26.8%, 42.1%, 57.0% | 4 / 34, 3 / 22, 5 / 15 | 2.24 | 1.24 V |
+
+**The decks' Gold boxes:** p_deck = 14 / the Gold runs up to and including the first Gold win, over 14 saves (the 12 cplus3 saves, fresh-001 and fresh-002). Runs a win: Yellow 9.3, Green 11.3,
+Zodiac 12.1, Checkered 15.6, Ghost 15.6, Blue 18.9, Magic 21.3, Abandoned 25.4, Plasma 25.4, Red 25.6, Nebula 25.9, Erratic 35.4, Anaglyph 38.5, Painted 56.0, Black 108.7.
+
+**The values on fresh-002 at run 4,951** (57 open), against the table computed in chat with n = 123,448 (all the copies' runs): the same to the run. DNA and Troubadour 1,677,
+Baron 754, Pareidolia and Perkeo 369, Burnt and Turtle Bean 295, Glass 58. E[T] 27,428 against 27,433. One difference: 15 jokers are under 1 run, not 20. With n = 110,693 every
+value is 0.897 times that: E[T] 24,594, DNA 1,504, Baron 676, Glass 52.
+
+**w_k, the copies' Gold wins holding each joker** (wins: jokers):
+
+10: dna, troubadour; 12: ceremonial, madness; 13: baron; 16: pareidolia, perkeo; 17: burnt, turtle_bean; 18: diet_cola, family, invisible, ticket; 19: hack,
+smeared, vagabond; 20: tribe; 21: devious, idol, order, seance, selzer, triboulet; 22: hit_the_road, luchador, trio; 23: ring_master; 25: glass; 26: trading;
+27: bloodstone, droll, erosion, merry_andy; 28: matador, sixth_sense; 29: campfire, crafty; 30: ancient, four_fingers, stencil, throwback; 33: dusk, mail,
+mime, superposition, yorick; 35: faceless; 36: 8_ball, crazy, shortcut; 37: caino, greedy_joker, midas_mask; 38: credit_card, zany; 39: sock_and_buskin; 41:
+oops, wily; 45: satellite, wee; 48: scholar, stone; 49: castle, drunkard; 55: juggler; 61: todo_list; 62: hiker, photograph; 64: loyalty_card, onyx_agate; 65:
+arrowhead, gluttenous_joker; 67: wrathful_joker; 68: popcorn; 69: lusty_joker, obelisk; 71: fibonacci, rough_gem; 72: flower_pot; 74: hallucination, marble,
+walkie_talkie; 75: astronomer; 76: reserved_parking; 77: red_card; 84: drivers_license; 88: mad; 90: lucky_cat; 96: ride_the_bus; 99: splash; 101: clever;
+109: even_steven; 113: odd_todd; 126: hologram; 128: cartomancer, shoot_the_moon; 131: steel_joker; 137: gros_michel; 140: ice_cream; 146: chicot; 149:
+scary_face; 150: joker, to_the_moon; 154: smiley; 162: certificate; 180: cloud_9; 185: business; 188: jolly; 207: hanging_chad; 236: banner; 250:
+delayed_grat; 254: mystic_summit; 294: gift; 318: chaos; 339: misprint; 344: sly; 354: golden; 409: rocket; 411: runner; 417: riff_raff; 446: half; 469: egg;
+627: space; 642: vampire; 893: trousers; 911: swashbuckler; 965: abstract; 1007: mr_bones; 1052: blue_joker; 1104: seeing_double; 1157: fortune_teller; 1197:
+acrobat; 1219: bootstraps; 1228: brainstorm; 1312: raised_fist; 1493: square; 1696: bull; 1935: duo; 2088: blueprint; 2122: flash; 2244: stuntman; 2291:
+baseball; 2500: cavendish; 2512: supernova; 2872: burglar; 3393: ramen; 3719: card_sharp; 4964: constellation; 5412: blackboard; 7305: green_joker
+
+**The save:** `saves/fresh/fresh-003.jsonl`, a new profile from run 1. Everything else as registered for fresh-002: add7 at temperature 0, v7xs-jokerless in Jokerless, the
+lock-turns order, seeds from the file's name and the run's number. fresh-002 is stopped by chud; its file stays as the comparison.
+
+**Predictions** (Claude's, from the chat, before this session; chud gave none)
+- P1: fresh-003's Gold win rate in the sticker step while 31 or more jokers are open is at least 8% (fresh-002: 0.82%): 75%.
+- P2: its runs per sticker box at 31 or more open are under half of fresh-002's at the same counts: 70%.
+- P3: its sticker step takes fewer runs than fresh-001's productive sticker runs (4,739 for 100 boxes): 55%.
+- P4: it reaches 525 boxes in under 20 h of play: 45%.
+
+**Decided by:** the save's own lines. Jokers open before a run = 150 less the `new_stickers` of the runs before it. P1: won / runs over the `stickers` runs with 31 or more open. P2: runs
+over boxes ticked there, both saves over the counts both played. P3: the number of `stickers` runs, once all 150 are ticked. P4: the runs' `seconds`. A save that doesn't finish misses P3 and P4.
+
+**Against P1, seen while writing this and before any code.** v_nat comes out at 8.1 runs from 150 open down to 51, because it is about 1 over add7's win rate. So at
+antes 1 and 2 a joker passes from about 26 runs up, and 24 to 29 open jokers do at every count on fresh-002's path. If most runs meet one of them early, the table's own p
+(2.6% at antes 1 and 2, 5.3% at 3 to 5) puts the win rate well under 8%. The formula takes that trade knowingly; P1 as worded doesn't. The odds stay as given.
+
+**Limits**
+- One table for every joker: a dead slot (Glass with no Glass Cards) costs more than the mean, a useful one less. Each pooled p rests on 12 to 17 wins.
+- p was measured on the rule's forced games: it took whatever `Stake` ranked first, on Blue, and never sold it.
+- Taking one joker now can close the slot to a rarer one later in the run; that isn't priced.
+- No paired test (chud: no long ones when the record already gives the verdict): one save, read against fresh-001 and fresh-002 by open count.
+
+**Checks** (`tests/priced_check.py`, launch check `priced`), each failing with the choice switched off or on the old rule: no deviation passing, add7's moves exactly; a rare joker open among
+commons, the rare one is taken at ante 1 and the commons aren't; only commons on sale while a rare one is open, add7's moves; one missing joker left, V = 0, taken and kept at any
+ante; a take that passes at ante 8 fails at ante 1 for the same v_k and V; E[T] within 1% of a Monte Carlo; no copy of the game; runs replay move for move.
+
+## Added 2026-12-24, before fresh-003 is run: what was built for the priced task, its checks, and a smoke that speaks against P1
+
+Claude's, reviewed by chud. The design, the predictions and their odds stand as registered above.
+
+**Built** as registered: `train/priced.py`; `tools/prices.py`, which reads the counts from the work folder into `train/prices.json`; `--priced` in `tools/play_save.py`, refused
+together with `--win-counts`, `--rehearse`, `--last-shop` or a temperature. `goals.Stake` and `train/counts.py` stay until after the save. Each deviation is in the run's line
+(`search.priced`): ante, joker, add7's own move, v, V and the gain.
+
+**One thing the registration left open.** When add7 would sell a missing joker worth keeping, it is kept first, and a take then has to pay by itself over add7's best move that
+keeps it. The first version gave the take the kept joker's value as well, so with DNA held a worthless common came along whenever add7 wanted to sell DNA. Found by reading
+the smoke's log before anything was committed; it has its own check now.
+
+**Checks** (`tests/priced_check.py`, about a minute with 2 workers): all pass. With the choice switched off 15 fail; with the win-counts rule in its place 14 do. The ones that pass there too are
+those where doing nothing, or what the old rule did, is right. The numbers (the table by ante, the values, E[T] against a million simulated saves) and the wiring
+had nothing to fail against. `tests/counts_check.py` still passes.
+
+**The smoke** (`tests/step_smoke.py`, through the real `play_save.py`): the Gold step on cpp3-006 with Black Deck's win taken off, 8 runs, and the stickers on copy c09 (2 open), 8 runs: 0 mismatches
+when replayed, the same boxes open after.
+
+**Already seen, so not predictions: 90 sticker runs from cpp3-006's profile (111 open), seeds of their own.**
+- **4 Gold wins (4.4%, 95% 1.7 to 10.9), 6 boxes**, 2.0 s a run. 75 of the 90 runs took a joker add7 wouldn't have, 56 of them in ante 1 or 2.
+- So P1 (8%) is now less likely than not, and the reason is the one given above: at V = 8 runs, about 28 of the 111 open jokers pass at ante 1, and most runs meet one.
+- The boxes are nearly all ones the values ask for: Troubadour, Ceremonial Dagger twice (each run started from the profile as the one before left it, in two series),
+  Pareidolia, Madness; and Runner. 6 boxes in 90 runs is 15 runs a box (fresh-002: about 60), on far too few to hold P2 to.
+- 134 runs of the first version, with the fault above: 2 wins, 2 boxes.
+
+## Added 2026-12-24, after chud's message (the priced task, before fresh-003): with only Legendaries open, look for The Soul, registered before its code
+
+The design is chud's, reviewed by Claude; the reading of the game's source and the prediction are Claude's, reviewed by chud. The section above stands; this adds to it.
+
+**Why.** fresh-002 sat at 524 of 525 on Perkeo alone. fresh-001 and fresh-002 put a Perkeo sticker at about 1 in 6,700 Gold runs. With only Legendaries open, V is about 0
+(no missing joker held, none that a win holds anyway, the deck's box ticked), so priced's own gain, after / (p0 / p) - now with now about 0, says any chance of The Soul
+pays. But `offers()` sees only jokers on sale, jokers in a Buffoon pack and The Soul once it is in an open pack: never a pack bought to look, never a blind skipped for a tag.
+
+**First, from the game's source (1.0.1o): the Gold Stake steer doesn't happen on the harness's runs.** The steer is `generate_starting_seed` (functions/misc_functions.lua):
+at stake 8, with some Legendaries Gold and some not, it draws seeds until `get_first_legendary` (the first draw of the `Joker4` pool) is one without a Gold sticker.
+`Game:start_run` calls it only when no seed is given (`args.seed or ... or generate_starting_seed()`, game.lua). The harness always gives one: `tools/play_save.py` deals
+each run's seed from its own stream (`rand_seed`), and `boot.lua`'s `H.start_run` passes it to `start_run`, then clears `G.GAME.seeded` in a save so the run counts. So on
+a save's runs The Soul draws from the whole Legendary pool (`get_current_pool`: all five, less those held, unless Showman), ticked or not: with Perkeo the only one open
+and no Legendary held, about 1 in 5. **So The Soul keeps the whole pool's mean** (as now: the mean of v over the pool, 0 for a ticked one), not the mean over the open ones.
+
+**The change, only while every open box is a Legendary** (the jokers the chooser is given are all of rarity 4, and the deck's own Gold box is ticked). There V is about 0
+and `ratio(ante)`, measured on forced joker takes, can't decide anything; pricing money earlier would need a measured $ to win-rate cost and is out of scope. New offers in
+`offers()`, each worth P(Soul) x v(Soul), with v(Soul) the pool mean above and P(Soul) = 1 - 0.997^cards, and decided by the same gain as every other offer:
+- **SHOP:** opening an Arcana or a Spectral pack, only where add7's own move is `end_shop`, with the money left (the move must be legal: `G.FUNCS.can_open`). After the
+  pack the shop is add7's again, and at its next `end_shop` another pack can be bought while the money lasts. Before the shop's end, add7's moves are untouched.
+- **BLIND_SELECT:** skipping the Small or Big Blind when the tag the skip gives (the Tag object in that blind's box, the one `G.FUNCS.skip_blind` adds) is a Charm Tag or an
+  Ethereal Tag.
+- **The Soul with no joker room:** the sale that frees a slot, as for jokers (add7's favourite among those that make room). This was already priced's; it is checked here
+  as the end of the chain.
+
+From the game's source, read live rather than copied: a pack's cards are its `ability.extra` (Arcana 3, Jumbo 5, Mega 5; Spectral 2, Jumbo 4, Mega 4), its price the shop
+card's `cost` ($4, $6, $8 before vouchers); the Charm Tag opens a free Mega Arcana pack (`p_arcana_mega_1` or `_2`, 5 cards) and the Ethereal Tag a free Spectral pack
+(`p_spectral_normal_1`, 2 cards), tag.lua. `create_card` rolls each Tarot or Spectral card of a pack for The Soul at 0.003 (`pseudorandom(...) > 0.997`), but only while
+`c_soul` isn't banned and no Soul card exists (`used_jokers.c_soul` is set when one is made, cleared when it is removed) unless Showman is held: otherwise P(Soul) = 0.
+- Limits, said now: the money a pack costs and the blind a skip gives up (its reward and its shop) are not priced, by chud's call above. In a Spectral card the Black Hole
+  roll comes after The Soul's and replaces it 0.3% of the time; the formula leaves that out (P overstated by 0.3%). With an open Legendary held, now is its v and the
+  hunt gives way (the gain prices the pack as a forced take): the cautious side.
+
+**Checks** (`tests/priced_check.py`), each failing on the branch as it is: with only Legendaries open, at add7's `end_shop` it opens an affordable Arcana pack, skips for a
+Charm Tag, and in the pack picks The Soul after a sale when no slot is free; with any non-Legendary open, no pack bought and no skip, add7's moves exactly; before the
+shop's end, add7's own shop moves unchanged. A smoke through the real `tools/play_save.py` on a profile with only Legendaries open: 0 mismatches when replayed.
+
+**Prediction (Claude's), P5:** with only Legendaries open, fresh-003 takes under 1,000 runs per Legendary sticker: **70%**. Decided by the save's `stickers` runs that
+start with only Legendaries open: their number over the Legendary stickers they tick (none ticked counts as a miss once there are 1,000 such runs).
+
+## Added 2026-12-24, before fresh-003 is run: what was built to look for The Soul, its checks and the smoke
+
+Claude's, reviewed by chud. The design and P5 stand as registered just above.
+
+**Built** as registered, in `train/priced.py`: `Priced.hunting` (the deck's box ticked and every open joker of rarity 4), `Priced.soul` (the pool's mean, as before), and in
+`offers()` `open_pack i` at add7's `end_shop` and `skip_blind` for a Charm or an Ethereal Tag, each worth `soul_chance(cards)` x that mean. The Lua reads the shop pack's
+`ability.extra` and `cost`, the Tag in the blind's box, and `create_card`'s own condition for rolling The Soul. A pack or a skip is made only with the money there is,
+never with a sale for it. Each is noted in the run's line as `look`. `tests/step_smoke.py` takes `--only JOKERS`: every other joker and every deck given its Gold win first.
+
+**Checks** (`tests/priced_check.py`, about 80 s with 2 workers): all pass. On the branch before this change, 6 fail: the pack at the shop's end, the pack open, The Soul in it
+after a sale, the skips for Charm and for Ethereal, and packs opened in whole runs. The ones that pass there too are those where doing nothing is right: DNA or the deck's box
+open, a dollar short, an Economy Tag, a Soul card already made, and add7's moves before the shop's end. In three whole runs of copy c12 with only Legendaries open: 3, 5 and 2
+looks, each replaying move for move.
+
+**The smoke** (`tests/step_smoke.py --only j_perkeo` on cpp3-006, the stickers step, through the real `play_save.py --priced`): 8 runs, 0 mismatches when replayed, the same
+boxes open after. 19 looks: 9 packs at add7's end of the shop, 10 skips, V = 0 at each. One Gold win, with no Soul. Far too few runs to say anything about P5.
+
+## Added 2026-12-24, after chud's message (the priced task, before fresh-003): fresh-003 deals its Gold seeds as the game does, with the Gold Stake's steer to a Legendary without a sticker, registered before its code
+
+The design is chud's, reviewed by Claude. The section on The Soul above stands; this changes how fresh-003 deals its seeds and, under it, what The Soul is worth.
+
+**Why.** The harness gives every run its seed, so `generate_starting_seed` never runs (above). A player who starts an unseeded run at Gold always gets it: at stake 8, with
+some Legendaries Gold and some not, the game draws seeds until the first Legendary of the run (`get_first_legendary`, the first draw of the `Joker4` pool) is one without a
+Gold sticker. Fresh-003 plays the game as such a player would.
+
+**The change: `tools/play_save.py --gold-steer`, used by fresh-003 only.**
+- At stake 8 the run's seed is dealt by `generate_starting_seed`'s own test, run in the game on the save's profile as it stands before the run: candidates are drawn one
+  after another from the stream the save deals from now (`random.Random("save-<file name>-<run number>")`), and the first that passes is the run's. With no Legendary
+  Gold, or all five, the test passes the first candidate, as the game's does. Stakes 1 to 7 and challenge runs take the first candidate, the seed they take now.
+- The seed dealt is the run's `seed` in its line, with `steered` (how many candidates were drawn). A replay reads `seed` as it does now, so nothing in replay changes.
+- Without the flag (fresh-001, fresh-002, the copies, the fixtures) seeds are dealt and replayed exactly as now. The flag refuses to go on with a save that has runs dealt
+  without it, so fresh-002 can't be continued under it. `fresh-save/run.sh` passes it.
+- Under the flag, `Priced.soul()` divides the open Legendaries' values in the pool by their number, not by the pool's size, while the run's first Legendary draw is still to
+  come (`G.GAME.pseudorandom.Joker4` not yet made). After it, a second Soul in the same run isn't steered, and the whole pool's mean stands as before.
+- Said now: the test uses `math.randomseed` (in `pseudorandom_element`) before the run, as the game's own does, and a replay doesn't run it; the smoke's replay checks this.
+
+**Checks** (`tests/priced_check.py`): under the flag at stake 8 with only Perkeo open, each run's first Soul makes Perkeo (without it, about 1 in 5); stakes 1 to 7 under the
+flag, and every stake without it, deal the seed `rand_seed` deals now, and every recorded seed of fresh-001 and fresh-002 is the one the unflagged deal gives; under the
+flag The Soul is worth Perkeo's whole value with only Perkeo open. Replays: fresh-002 and copy c12 (their first runs, in this session), and a flagged smoke through the
+real `play_save.py`, 0 mismatches.
+
+**P5's note** (its odds stay 70%): fresh-003 now gets the steer, so with only Perkeo open its first Soul of each Gold run makes Perkeo, not 1 in 5. P5 is decided as
+registered.
+
+## Added 2026-12-24, before fresh-003 is run: what was built for the Gold Stake's steer, its checks and the replays
+
+Claude's, reviewed by chud. The design and P5's note stand as registered just above.
+
+**Built** as registered: `play_save.deal` (the seed of a run, and how many candidates were drawn) with `--gold-steer`, whose test is `generate_starting_seed`'s own, run in the
+game on the save's profile (`H.steer_keeps`: the Legendaries split by a Gold sticker, then `get_first_legendary`). The run's line has `seed` and, under the flag, `steered`.
+The flag refuses a save with runs dealt without it. `Priced(..., steered=)` from `sticker_pay`; `Priced.soul` takes the open Legendaries' mean while
+`G.GAME.pseudorandom.Joker4` isn't made yet. `fresh-save/run.sh` passes `--gold-steer` and checks that main has it.
+
+**Checks** (`tests/priced_check.py`, all pass): under the flag at Gold with only Perkeo open, the first Soul of each of 20 runs makes Perkeo (17 of them needed more than one
+candidate); with the seeds dealt now, 3 of the same 20. With every Legendary Gold the first candidate is kept, as in the game. Stakes 1 to 7 under the flag and stakes 1 to
+8 without it deal `rand_seed`'s seed, and every recorded seed of fresh-001 (25,653 runs) and of fresh-002 (8,068 so far) is the one the deal gives unflagged. The Soul with
+only Perkeo open: Perkeo's whole value under the flag, a fifth without it or once the run's first Legendary is drawn. The flag reaches priced. On the branch before this
+change the case fails (no `deal`); the seed checks are ones where nothing changing is what is checked.
+
+**Replays** (in this session, 0 mismatches each): fresh-002's first 40 runs from a new profile; copy c12's first 40 from cpp3-006's profile (how the copies are replayed);
+and a flagged smoke, `tests/step_smoke.py --only j_perkeo` on cpp3-006 through the real `play_save.py --priced --gold-steer`, 8 runs replayed, 20 looks. Replay code is
+unchanged: it reads each run's `seed` as before.

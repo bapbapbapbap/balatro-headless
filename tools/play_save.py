@@ -17,7 +17,8 @@ get a column of zeros for it, which changes none of their moves. --challenge-sea
 (train/shop_search.py) in that challenge, --challenge-temp gives it its own temperature.
 
 Seeds are random as the game deals them: a fixed stream from the save's file name and the run's number. No seed
-is chosen, skipped or replayed by its outcome. A run is cut short, and kept with its moves so far, at the step cap, at the game's own
+is chosen, skipped or replayed by its outcome. With --gold-steer a run at stake 8 takes the first seed of its stream that the game's own
+generate_starting_seed would keep (deal), as an unseeded run at Gold does; the line records it and how many were drawn ("steered"). A run is cut short, and kept with its moves so far, at the step cap, at the game's own
 dead end (Immolate with a pack open, env.lua H.dead_end), when the harness offers no move, when a program's deal doesn't have
 what it needs, or when a program has opened its lock (a player can always start a new run).
 
@@ -184,8 +185,43 @@ def pick(sim, played):
     return first or run, reopen, note
 
 
+STEER_LUA = r"""
+local H = ...
+-- generate_starting_seed's own test (functions/misc_functions.lua), on the profile as it stands: the game keeps this seed at stake 8
+function H.steer_keeps(seed)
+  local r_leg, r_tally, g_tally = {}, 0, 0
+  for _, v in pairs(G.P_JOKER_RARITY_POOLS[4]) do
+    local win_ante = get_joker_win_sticker(v, true)
+    if win_ante and win_ante >= 8 then g_tally = g_tally + 1 else r_leg[v.key] = true; r_tally = r_tally + 1 end
+  end
+  if not (r_tally > 0 and g_tally > 0) then return true end
+  return r_leg[get_first_legendary(seed)] == true
+end
+"""
+
+
+def deal(sim, name, run, stake, steer=False):
+    """(the run's seed, how many candidates were drawn). Candidates come from one fixed stream for the file's name and the run's number, and the
+    first is the seed. With steer (--gold-steer), at stake 8 the first the game's generate_starting_seed would keep: a run's first Legendary is one
+    without a Gold sticker, as for a player who starts an unseeded run (docs/hypotheses-cplusplus.md, 2026-12-24, before fresh-003)."""
+    from common import rand_seed
+    rng = random.Random(f"save-{name}-{run}")
+    seed, drawn = rand_seed(rng), 1
+    if steer and stake >= GOLD:
+        if sim.H["steer_keeps"] is None:
+            sim.env.lua.execute(STEER_LUA, sim.H)
+        while not sim.H.steer_keeps(seed):
+            seed, drawn = rand_seed(rng), drawn + 1
+    return seed, drawn
+
+
 def sticker_pay(a, sim, back):
-    """What takes the missing jokers in a deck run at Gold: goals.Stake, and with --win-counts the rule around it (train/counts.py)."""
+    """What takes the missing jokers in a deck run at Gold: with --priced one price for each (train/priced.py), else goals.Stake, and with
+    --win-counts the rule around it (train/counts.py)."""
+    if a.priced:
+        from priced import Priced
+        missing, open_ = frozenset(savelist.left(sim, "joker")), back in savelist.left(sim, "deck")      # neither changes before the run's win
+        return Priced(lambda: missing, back, lambda: open_, steered=getattr(a, "gold_steer", False))
     import goals
     from counts import Counts
     ps = {p.joker: p for p in goals.compile_stakes(sim, savelist.ticked(sim, "joker"), saves.locked_jokers(sim)).values()}
@@ -242,6 +278,10 @@ def main():
                     "the last shop on finding one (train/rehearse.py; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
     ap.add_argument("--win-counts", action="store_true", help="in a deck run at Gold whose win would tick no box, get hold of a missing joker and "
                     "keep it (train/counts.py, around goals.Stake; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
+    ap.add_argument("--priced", action="store_true", help="in a deck run at Gold, take, keep or look for a missing joker when what its box is worth "
+                    "in runs of the save pays for the wins it costs (train/priced.py; docs/hypotheses-cplusplus.md 2026-12-24), in place of goals.Stake")
+    ap.add_argument("--gold-steer", action="store_true", help="at stake 8 deal each run's seed as an unseeded run gets it, by the game's "
+                    "generate_starting_seed test: its first Legendary has no Gold sticker (docs/hypotheses-cplusplus.md 2026-12-24). fresh-003 only")
     ap.add_argument("--feats", action="store_true", help="at every hand of every run, take a play or discard that the game's own "
                     "check says unlocks a joker (train/unlock_search.py FeatCheck; docs/hypotheses-v7.md 2026-12-18, part 2)")
     ap.add_argument("--boss-sells", action="store_true", help="with --rehearse: in the last boss of a Gold run, rehearse selling a "
@@ -260,9 +300,8 @@ def main():
 
     import torch
     torch.set_num_threads(1)
-    import counts  # noqa: F401  (sticker_pay's: read now, so a pull while the save plays can't mix two commits)
+    import counts  # noqa: F401  (sticker_pay's, and priced: read now, so a pull while the save plays can't mix two commits)
     import goals
-    from common import rand_seed
     from rewards import REWARDS
     from unlock_search import BossSells, Chain, FeatCheck
     from shop_search import ShopSearch
@@ -273,6 +312,11 @@ def main():
         raise SystemExit("--rehearse and --last-shop play their copies at temperature 0, so the run must be too")
     if a.win_counts and (a.rehearse or a.last_shop or a.temp):
         raise SystemExit("--win-counts replaces --rehearse and --last-shop, and was tested at temperature 0")
+    if a.priced:
+        if a.win_counts or a.rehearse or a.last_shop or a.temp:
+            raise SystemExit("--priced replaces --win-counts, --rehearse and --last-shop, and its win rates were measured at temperature 0")
+        import priced
+        priced.prices()
     if a.boss_sells and a.last_shop:
         raise SystemExit("--boss-sells may sell a needed joker in the last boss, --last-shop never does: one or the other")
     code = commit()
@@ -296,6 +340,8 @@ def main():
     if os.path.exists(a.save):
         drop_cut_line(a.save)
         played = saves.read(a.save)
+        if a.gold_steer and any("steered" not in r for r in played):
+            raise SystemExit("--gold-steer: this save's runs were dealt without it; it goes on only as it was played")
         with open(a.save, "rb") as f:
             sha.update(f.read())
         n = saves.resume(sim, a.save)
@@ -327,7 +373,7 @@ def main():
         challenge, program = nxt.challenge, nxt.program
         args.back, args.stake = nxt.back, nxt.stake
         args.challenges, args.challenge_share = [challenge] if challenge else [], 1.0     # common.game_config: always this one
-        seed = rand_seed(random.Random(f"save-{name}-{len(played) + 1}"))
+        seed, drawn = deal(sim, name, len(played) + 1, nxt.stake, a.gold_steer)
         saves.set_moves(sim, a.endless, bool(program and program.save_continue))
         # only a deck run at Gold credits stickers (state_events.lua win_game), so no other last boss is rehearsed for one
         weights, run_state = by_challenge.get(challenge) or (finish if step in savelist.FINISH else main_weights)
@@ -359,6 +405,8 @@ def main():
              "weights": weights, "commit": code, "search_used": search.name if search else None, "temp": args.eval_temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
              "continue": sim.env.continue_next, "continued": sim.env.continued, "phase": step, "round": note, "goal": program.goal if program else None}
+        if a.gold_steer:
+            r["steered"] = drawn
         if r["menu_after"]:
             sim.env.main_menu()
         r["unlocked_jokers"] = sorted(locked - saves.locked_jokers(sim))      # in the run or at the menu after it
