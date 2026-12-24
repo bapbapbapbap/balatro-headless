@@ -681,3 +681,75 @@ Claude's, reviewed by chud. The design, the predictions and their odds stand as 
 
 **Already seen in those 16 pairs, so not predictions.** `Stake` won 3 and ticked 1 box; the rule won 1 and ticked 1 (Ceremonial Dagger, after 7 rerolls in the last shop). The rule took a joker in 10 games, in ante 1 or 2 in 8 of them, and 1 of the 10 won, 3 with `Stake` alone. Far too few
 to say, but it shows where the rule could lose: it takes a missing joker as early as it can and never sells it, and the build pays for that.
+
+## Results 2026-12-23: win-counts was stopped by chud, partial: W1, W2 and W4 hit, W3 missed; the rule plays the fresh save
+
+**A stopped test.** chud stopped it at 2,284 of the 84,621 pairs its sizing rule asked for (33.4 h). It didn't end by its own rule, and `experiment.py score` was never run. The numbers below are `tools/counts_test.py`'s own `results()` on the 2,284 pairs in `games.jsonl` (4,568 games, 9.05 h of play, 0
+errors), run again for this section. The interval isn't corrected for stopping early.
+
+| | Decided by | Measured | |
+|---|---|---|---|
+| W1 (75%) | `all.score_low95 > 0` | paired score +0.0202 h a game, 95% 0.0119 to 0.0286 | hit |
+| W2 (60%) | `open_1_10.per_hour_ratio >= 2` | 18.3: 36 boxes against 2 | hit |
+| W3 (at most half: 40%) | `sticker_hours.ratio > 0.5`, the form's opposite at 60% | 0.33 | the form's W3 missed (at most half came true) |
+| W4 (70%) | 31+ open: the interval covers 0 | -0.0012 to 0.0004 | hit |
+
+| Open jokers | Pairs | Boxes, `Stake` / rule | Boxes an hour, `Stake` / rule | Gold wins, `Stake` / rule |
+|---|---|---|---|---|
+| 1-3 | 945 | 0 / 18 | 0 / 9.4 | 108 / 70 |
+| 4-10 | 601 | 2 / 18 | 1.6 / 15.0 | 75 / 32 |
+| 11-30 | 394 | 0 / 16 | 0 / 21.5 | 37 / 17 |
+| 31+ | 344 | 19 / 8 | 26.7 / 14.4 | 28 / 5 |
+| all | 2,284 | 21 / 60 | 4.5 / 13.6 | 248 / 124 |
+
+- **W3's ratio misleads.** With 21 `Stake` boxes in all, its pooling joined every count into one pool (1 to 111 open). 19 of those 21 boxes were at 31+ open, so the ratio mixes the rule's loss there with its gain in the tail.
+- **At 31 or more open the rule is probably slower:** 0.54 times the boxes an hour, on 19 boxes against 8. The paired difference in boxes a game is -0.032 (95% -0.067 to 0.003). W4 hits because a box there is worth little time.
+- **The rule plays the fresh save's Gold runs** (chud), at every number open, as its test was registered.
+
+## Added 2026-12-23, after chud's messages (the fresh-save task): fresh-save, one new save from run 1 to C+++, registered before its data
+
+The project's deliverable. The aim (one save from a new profile to 100% of the game, as fast as it goes, counted in runs and hours) and the order are chud's; the settings are Claude's, reviewed by chud. F1 to F4 are Claude's; chud gave none. No training.
+
+**What plays**
+- `tools/play_save.py` from a new profile, by the merged order (`train/savelist.py` ORDER) to all 525 boxes: climb, locks, Gold on every deck, challenges, Jokerless, the collection, stickers on Blue at Gold.
+- add7 (`runs/v7xs-add7/best.pt`) at temperature 0. Jokerless with v7xs-jokerless best.pt at temperature 0 without the shop search, as the resumed cplus3 saves did.
+- `--win-counts` from run 1. The rule acts only in a Gold run on a deck whose Gold box is ticked, so in this order in the sticker step; the Gold step is `goals.Stake` (reward 4, packs 0.25).
+- Not `--last-shop` or `--rehearse`: `train/counts.py` spends the last shop itself.
+- One save, `saves/fresh/fresh-001.jsonl`. Seeds as `play_save.py` deals them, from the file's name and the run's number. No run is chosen, skipped or replayed by its outcome. A stopped save replays its file and goes on.
+
+**Added to `tools/play_save.py` for it; none of it changes a move**
+- Each run records the git commit it was played with, and whether the code differed from it. A fix made mid-save shows in the proof, run by run.
+- The rule's code is read when the program starts, not at the first Gold run, so a pull while it plays can't mix two commits.
+- A last line cut off by a crash is dropped before the replay. That run is dealt the same seed again.
+- A line every 100 runs, and DONE with the game's own profile bar.
+
+**F2 to F4 were set again after win-counts, before the save starts.** The copies' mean sticker hours are 4.23 at 1-3 open, 2.57 at 4-10, 1.77 at 11-30 and 1.55 at 31+, and they ticked 0.5, 2.7, 11 and 52 stickers an hour there. The rule ticked 9.4, 15.0, 21.5 and 14.4 boxes an hour in the test:
+
+| Open | Stickers to earn | Hours at the rule's rate |
+|---|---|---|
+| 1-3 | 3 | 0.3 |
+| 4-10 | 7 | 0.5 |
+| 11-30 | 20 | 0.9 |
+| 31+ | about 80 | 2.9 (the copies' 1.55 h over 0.54) to 5.6 (80 over 14.4) |
+
+- That is about 5 to 7 h. Simulated joker by joker from the copies' own rates (as the 16.8 h was), with the rule's gain on all but the Legendaries, which it doesn't chase: mean 8 h, 10 to 14 h if the gain is much smaller than measured.
+- The steps before: about 2.8 h (climb 0.5, locks 0.3, Gold 0.3, challenges 0.3, Jokerless 1.3, the collection 0.1). **So about 11 h in all, likely 8 to 17.** The task file's 20 h was for `Stake`.
+- **The tail estimate rests on 52 of the rule's boxes** (30 or fewer open), and on drawn lists, not a save.
+- Runs: about 4,300 in the sticker step at the rule's boxes a game, and about 5,500 before it, of which Jokerless 2,200 to 3,400 (5 wins in 10,986 on the saves, 7 in 30,000 in jokerless-temp). Close to c08's 10,487, so F4 is even.
+
+**Predictions**
+- F1: the save reaches C+++, every box ticked, with 0 mismatches when replayed on the untouched game: 90%.
+- F2: under 20 h of play: 75% (45% in the task file).
+- F3: under 30 h of play: 85% (as in the task file; F1 bounds it).
+- F4: fewer runs than c08's 10,487: 50% (30% in the task file).
+
+**Decided by:** F1 `train/verify_games.py --save --full` on the whole file printing SAVE 100% PROVEN, and the profile bar at 340, 120, 1,200 and 20; F2 and F3 the sum of the runs' `seconds`; F4 the number of lines. A save that doesn't finish misses all four.
+
+**Already seen, so not predictions**
+- c08: 10,487 runs and 18.6 h; c07: 11,563 and 19.4 h: the best 2 of 12 copies forked from one save, whose 2,166 first runs came from the old order.
+- The win-counts numbers above.
+
+**Limits**
+- One save, one seed stream: it shows that it can be done and what it took once, not what a save takes on average.
+- Hours are per-run seconds added up, on chud's laptop. Any hours spent beside other work are reported apart; they make the total an upper bound for this code. The moves, and so the number of runs, don't depend on load.
+- The merged order has never played a whole save.
