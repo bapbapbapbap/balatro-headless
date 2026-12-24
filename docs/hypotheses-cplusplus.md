@@ -605,3 +605,67 @@ gained; -1.0 points, 95% -2.5 to 0.5). That is far too few to say, but P3 is dec
 - The rerolls of case 2 don't count toward the 8 rehearsed ones of case 3.
 - 10 workers, not 12, because the untouched replay may still be running.
 The checks (`tests/last_shop_check.py`) failed in 22 places with the rule switched off and pass with it. The destroyed joker they play is Mr. Bones, gone at a win; no Ceremonial Dagger case was among the saved runs looked at.
+
+## Added 2026-12-23, after chud's 18:41 message (the win-counts task): when a Gold win would tick no box, make it tick one; the rule and its test, registered before the code
+
+The aim is chud's: one fresh save taken to C+++ as fast as it goes, played by the fixed bot from run 1. The rule is Claude's, reviewed by chud. W1 to W4 are Claude's; chud gave none. No training. It replaces the one-chooser task (not built).
+
+**Why.** A Gold win ticks the deck's Gold box if it is open, and a sticker for every missing joker held. In the sticker step the deck boxes are done, so a win that holds no missing joker ticks nothing. That is nearly every add7 win in the tail: DNA was on sale in 42 of 430 of copy
+c12's runs, was bought 4 times, and was sold all 4 times. Keeping the build for such a win is worth nothing.
+
+**The rule** (`train/counts.py`, a chooser around `goals.Stake`; reward 4, packs 0.25). In a deck run at Gold with the deck's Gold box ticked and no missing joker held:
+1. *Shop, any ante, a missing joker on sale:* buy it. If it can't be bought as things stand, first sell the joker `Stake` ranks highest among the sales that make the buy possible. With several missing jokers that can be bought, the one `Stake` ranks highest, ties by shop position. If no sale makes it
+   possible, `Stake`'s own move (in the last shop: 3).
+2. *Buffoon pack open, a missing joker in it:* pick it, the same way.
+3. *The shop before the ante 8 boss, none held after 1:* reroll while the money left after it plus the best qualifying sale still pays for the cheapest missing joker the game's pool can deal now (`shop_prices`). Each new shop goes back to 1. No cap on rerolls.
+4. *From the moment one is held to the end of the run:* never sell a missing joker; `Stake`'s next best move instead (`Keeping`). One the game destroys is allowed, and then 1 to 3 are on again.
+
+Everything else is `Stake`'s own move. No rehearsal, no copies, no new constants. Not chased: Legendaries, The Soul, Wraith, Judgement, packs bought to look.
+
+**Checked from the game's source first**
+- *A debuffed joker gets its sticker.* `win_game` calls `set_joker_win` (`misc_functions.lua`), which counts every card in `G.jokers.cards` whose `ability.set` is Joker. It never looks at `debuff`, and a debuff doesn't change `ability.set`. So a Perishable joker whose rounds have run out still ticks its box, and step 1 takes a Perishable one at any ante.
+- *Eternal* (at Gold 30% of the jokers in shops and packs, if the joker can be): it can't be sold (`Card:can_sell_card`). A missing one is as good as any other. One already held that isn't missing is never a sale in steps 1 to 3, so with every slot Eternal the rule can't act.
+- *Rental* (30%): it costs $1, sells for $1, and takes $3 at the end of each round, also below $0. So step 1 gets it for $1. `shop_prices` gives prices without Rental or an edition, so step 3 stops when only a Rental one could still be paid for. That is as designed, not an oversight.
+
+**Details fixed here**
+- With a slot free but too little money, a sale may pay for the joker too (the task names the sale only for "no room"). Step 3's money test counts on such a sale.
+- Two sales give less than `sales_now` says, so they are corrected: Credit Card's takes its $20 of credit with it, and that of an Invisible Joker that is ready puts a copy of another joker in the slot.
+- Step 3 acts as soon as the last shop opens, before `Stake` spends the money. Once a missing joker is held or the money test fails, `Stake` plays the shop.
+- A held missing Legendary counts: the win ticks its box, so 1 to 3 are off and it isn't sold. If only Legendaries are missing the rule is off altogether, 4 included, as the task says.
+- With the deck's Gold box open, or after the win in Endless Mode, the rule is off, 4 included.
+- If the Big Blind is skipped, the shop after the Small Blind was the last one and nothing told so at the time; step 3 doesn't run there.
+
+**Checks, each failing before its change and passing after** (`tests/counts_check.py`, launch check `win-counts`), on saved runs and constructed cases:
+- deck's Gold box open: `Stake`'s moves exactly; only Legendaries missing: `Stake`'s moves exactly;
+- a missing joker held: `Stake`'s moves, except that none is sold;
+- none held, one on sale, slots full, money enough with a sale: it sells `Stake`'s highest-ranked qualifying joker and buys it; not enough money: `Stake`'s move;
+- last shop, none held: rerolls past 8 while the money test holds, and stops when it doesn't;
+- no copy of the game is made, ever; runs replay move for move;
+- a debuffed Perishable joker held at a Gold win gets its sticker.
+
+**The test, win-counts** (`experiments/win-counts.toml`)
+- New seeds (seed name win-counts), each with a real list drawn by hours (every count open), Blue at Gold, temperature 0, add7. Two arms: `Stake` alone, the best on record, and `Stake` with the rule. Both arms of a seed back to back in one worker, the first arm alternating.
+- **Score of a game:** each box it ticked, priced at the hours the 12 copies spent per sticker at that game's number of open jokers (`train/copy_lists.json`), minus the game's hours. Neighbouring counts are pooled from 1 upward until a price rests on at least 10 stickers; what is left over at the top joins the last pool. Paired by seed.
+- 2,000 pairs, then sized as stickers-test is, with the score's spread in place of the boxes': the pairs at which the test's own hours equal what it can still miss of a save's 16.8 sticker hours, that miss being the interval's half width over what `Stake`'s boxes are worth a game.
+- **It passes if the 95% interval of the paired score is above 0;** then it plays the sticker step of the fresh save. Otherwise `Stake` does.
+- *Estimated sticker-step hours of an arm:* the copies' hours at each pooled count, a copy's mean, times `Stake`'s boxes an hour there over the arm's. For this the pools are joined further, the same way, until each arm has at least 10 boxes in them, since a pool where an arm ticked nothing has no ratio.
+- Reported: the score; boxes a game and an hour for 1-3, 4-10, 11-30 and 31+ open; those hours; seconds a game; Gold wins; how often the rule took a joker, at which ante, and how often that run won; rerolls in the last shop; stickers by joker.
+
+**Predictions**
+- W1: it passes: 75%.
+- W2: with 1 to 10 jokers open, at least twice the boxes an hour of add7 with `Stake`: 60%.
+- W3: its estimated sticker-step hours are at most half of add7 with `Stake`'s: 40%.
+- W4: with 31 or more open, the 95% interval of the paired score covers 0: 70%.
+
+**Decided by:** W1 `all.score_low95 > 0`; W2 `open_1_10.per_hour_ratio >= 2`; W3 `sticker_hours.ratio <= 0.5`, in the form as its opposite at 60%, since the form takes 50% and up; W4 `open_31_up.score_low95 <= 0` and `open_31_up.score_high95 >= 0`.
+
+**Already seen, so not predictions**
+- The prices: 2.7 h a sticker at 1 or 2 open, 1.0 h at 3, 0.13 h at 10, about 0.01 h at 100 (1,322 stickers in 121.6 h of the copies' sticker play). A third of those hours were at 1 or 2 open.
+- add7 with `Stake` ticked about 0.012 boxes a game on real lists.
+- last-shop, the test of the rule this one replaces, is being run while this is written. Its results haven't been looked at.
+
+**Limits**
+- Games on drawn lists, not whole saves. A run where the rule never acts is the same in both arms.
+- The number of pairs is set from the first 2,000, which stay in the test, and the interval isn't corrected for that.
+- W2 and W3 are decided on the measured value, with no interval. The prices are the copies' own, from 10 to 29 stickers each.
+- Seconds are wall-clock; back to back, both arms carry the same load. The copies' hours were measured under their own load.
