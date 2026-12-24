@@ -12,7 +12,8 @@ raise the rare jokers', so the values are a one-step improvement on that play, n
 
 While every open box is a Legendary (V about 0), it also looks for The Soul (docs/hypotheses-cplusplus.md, 2026-12-24, before fresh-003): an Arcana or
 Spectral pack opened where add7 ends the shop, a Small or Big Blind skipped for a Charm or an Ethereal Tag, each worth P(Soul) x the pool's mean value.
-The harness gives every run its seed, so the Gold Stake's steer (generate_starting_seed) never runs and The Soul draws from the whole pool.
+The harness gives every run its seed, so the Gold Stake's steer (generate_starting_seed) never runs and The Soul draws from the whole pool, unless
+the save deals its Gold seeds by the game's test (play_save.py --gold-steer, steered=True): then a run's first Soul makes an open Legendary.
 
     c = Priced(open_jokers, deck, deck_open)     open_jokers() -> the jokers without a Gold sticker; deck_open() -> the deck's Gold box is open
     a = c.choose(sim, policy, o, a)              a chooser for rollout.play_games (args.chooser); a: add7's own move
@@ -45,6 +46,8 @@ function H.legendary_pool()
   for _, k in ipairs((get_current_pool("Joker", 1, true, "sou"))) do if k ~= "UNAVAILABLE" then out[#out + 1] = k end end
   return table.concat(out, "\n")
 end
+-- The run's first Legendary is still to be drawn: create_card hasn't used the Joker4 pool's stream yet
+function H.legendary_ahead() return G.GAME.pseudorandom["Joker4"] == nil end
 -- create_card rolls a pack's Tarot or Spectral card for The Soul only while it isn't banned and no Soul card exists, unless Showman is held
 function H.soul_rolls()
   return not G.GAME.banned_keys["c_soul"] and not (G.GAME.used_jokers["c_soul"] and next(find_joker("Showman")) == nil)
@@ -139,8 +142,8 @@ def prices():
 class Priced:
     name = "priced"
 
-    def __init__(self, open_jokers, deck, deck_open, table=None):
-        self.open_jokers, self.deck, self.deck_open = open_jokers, deck, deck_open
+    def __init__(self, open_jokers, deck, deck_open, table=None, steered=False):
+        self.open_jokers, self.deck, self.deck_open, self.steered = open_jokers, deck, deck_open, steered
         self.prices, self.log = table or prices(), []
 
     def start(self, run):
@@ -284,9 +287,13 @@ class Priced:
         return {m: x for m, x in out.items() if x[0] not in held}
 
     def soul(self, sim):
-        """(what The Soul is worth, the Legendaries it can make): the mean value over the game's own pool, 0 for a ticked one. Not the open ones
-        only: the harness seeds every run, so the Gold Stake's steer to a Legendary without a sticker never runs."""
+        """(what The Soul is worth, the Legendaries it can make): the mean value over the game's own pool, 0 for a ticked one. With steered
+        (play_save.py --gold-steer) and the run's first Legendary still to come, the mean over the open ones in the pool: the seed was dealt so that
+        it is one of them. Else the harness's seed wasn't steered, or a later Soul isn't, and the whole pool's mean stands."""
         pool = str(sim.H.legendary_pool()).split()
+        open_ = [k for k in pool if k in self.v]
+        if self.steered and open_ and sim.H.legendary_ahead():
+            return math.fsum(self.v[k] for k in open_) / len(open_), set(pool)
         return math.fsum(self.v.get(k, 0.0) for k in pool) / max(len(pool), 1), set(pool)
 
     def hunting(self, sim):

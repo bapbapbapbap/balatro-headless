@@ -1077,3 +1077,22 @@ real `play_save.py`, 0 mismatches.
 
 **P5's note** (its odds stay 70%): fresh-003 now gets the steer, so with only Perkeo open its first Soul of each Gold run makes Perkeo, not 1 in 5. P5 is decided as
 registered.
+
+## Added 2026-12-24, before fresh-003 is run: what was built for the Gold Stake's steer, its checks and the replays
+
+Claude's, reviewed by chud. The design and P5's note stand as registered just above.
+
+**Built** as registered: `play_save.deal` (the seed of a run, and how many candidates were drawn) with `--gold-steer`, whose test is `generate_starting_seed`'s own, run in the
+game on the save's profile (`H.steer_keeps`: the Legendaries split by a Gold sticker, then `get_first_legendary`). The run's line has `seed` and, under the flag, `steered`.
+The flag refuses a save with runs dealt without it. `Priced(..., steered=)` from `sticker_pay`; `Priced.soul` takes the open Legendaries' mean while
+`G.GAME.pseudorandom.Joker4` isn't made yet. `fresh-save/run.sh` passes `--gold-steer` and checks that main has it.
+
+**Checks** (`tests/priced_check.py`, all pass): under the flag at Gold with only Perkeo open, the first Soul of each of 20 runs makes Perkeo (17 of them needed more than one
+candidate); with the seeds dealt now, 3 of the same 20. With every Legendary Gold the first candidate is kept, as in the game. Stakes 1 to 7 under the flag and stakes 1 to
+8 without it deal `rand_seed`'s seed, and every recorded seed of fresh-001 (25,653 runs) and of fresh-002 (8,068 so far) is the one the deal gives unflagged. The Soul with
+only Perkeo open: Perkeo's whole value under the flag, a fifth without it or once the run's first Legendary is drawn. The flag reaches priced. On the branch before this
+change the case fails (no `deal`); the seed checks are ones where nothing changing is what is checked.
+
+**Replays** (in this session, 0 mismatches each): fresh-002's first 40 runs from a new profile; copy c12's first 40 from cpp3-006's profile (how the copies are replayed);
+and a flagged smoke, `tests/step_smoke.py --only j_perkeo` on cpp3-006 through the real `play_save.py --priced --gold-steer`, 8 runs replayed, 20 looks. Replay code is
+unchanged: it reads each run's `seed` as before.

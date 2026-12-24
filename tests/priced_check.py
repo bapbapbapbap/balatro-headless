@@ -9,6 +9,7 @@ c12 with other jokers called missing, and on whole runs played again:
 7. the last shop: rerolls while the money lasts for a joker that would pay, not for a common one, nor with a rare one held;
 8. The Soul in a pack: taken for a rare Legendary, not for a ticked one;
    only Legendaries open: a pack opened at add7's end of the shop, The Soul in it after a sale, skips for Charm and Ethereal Tags, none with another open;
+   play_save.py --gold-steer: the first Soul of a Gold run makes an open Legendary; other stakes, unflagged saves and fresh-001/002 deal as before;
 9. no copy of the game is made, whole runs replay move for move; tools/play_save.py uses it only with --priced.
 
   python3 tests/priced_check.py <game source> <weights> <c12.json> <c12.jsonl> [off | rule] [case ...]
@@ -395,6 +396,75 @@ def hunt_skip():
     check("an Economy Tag: add7's move", got == own, (got, own, note))
 
 
+def steer():
+    """play_save.py --gold-steer: at stake 8 with only Perkeo open, each run's first Soul makes Perkeo; other stakes and unflagged saves deal as
+    before, the recorded seeds of fresh-001 and fresh-002 too; under it The Soul is worth the open Legendaries' mean while the first is to come."""
+    import json
+    import random
+    from common import rand_seed
+    from play_save import deal
+    from priced import Priced, SOUL_LUA
+    sim, lua = S["sim"], S["sim"].env.lua
+    before = {n: rand_seed(random.Random(f"save-steer-check-{n}")) for n in range(1, 41)}
+    check("stakes 1 to 7 under the flag, and every stake without it: the seed dealt now",
+          all(deal(sim, "steer-check", n, s, steer)[0] == before[n] for n in before for s, steer in [(s, True) for s in range(1, 8)] + [(s, False) for s in range(1, 9)]))
+    work = os.environ.get("BALATRO_WORK") or os.path.expanduser("~/balatro-work")
+    for name in ("fresh-001.jsonl", "fresh-002.jsonl"):
+        path, same, n = os.path.join(work, "saves", "fresh", name), True, 0
+        if not os.path.exists(path):
+            check(f"{name}: every recorded seed is the unflagged deal's", False, "no file")
+            continue
+        with open(path) as f:
+            for line in f:
+                try:
+                    r = json.loads(line)
+                except ValueError:          # a line still being written
+                    continue
+                same, n = same and deal(sim, name, r["run"], r["stake"])[0] == r["seed"], n + 1
+        check(f"{name}: every recorded seed ({n}) is the unflagged deal's", same and n > 0)
+
+    def only_perkeo(gold_all=False):
+        lua.execute("for _, v in pairs(G.P_JOKER_RARITY_POOLS[4]) do local u = G.PROFILES[G.SETTINGS.profile].joker_usage; u[v.key] = u[v.key] or"
+                    " {count = 1, order = v.order, wins = {}, losses = {}}; u[v.key].wins[8] = 1 end")
+        if not gold_all:
+            lua.execute("G.PROFILES[G.SETTINGS.profile].joker_usage.j_perkeo.wins = {}")
+    first_soul = "create_card('Joker', G.jokers, true, nil, nil, nil, nil, 'sou').config.center.key"      # Card:use_consumeable, The Soul
+    made, plain, drew = [], [], []
+    for n in range(1, 21):
+        sim.reset("AAAAAAAA", "b_blue", 8)
+        only_perkeo()
+        seed, k = deal(sim, "steer-check", n, 8, True)
+        drew.append(k)
+        sim.reset(seed, "b_blue", 8)
+        made.append(str(lua.eval(first_soul)))
+        sim.reset(before[n], "b_blue", 8)
+        plain.append(str(lua.eval(first_soul)))
+    check(f"under the flag, Gold, only Perkeo open: each run's first Soul makes Perkeo (20 runs; {sum(x > 1 for x in drew)} needed more than one candidate)",
+          made == ["j_perkeo"] * 20, made)
+    check(f"without it: {plain.count('j_perkeo')} of the same 20", plain.count("j_perkeo") < 20, plain)
+    sim.reset("AAAAAAAA", "b_blue", 8)
+    only_perkeo(gold_all=True)
+    check("every Legendary Gold: the first candidate, as the game", deal(sim, "steer-check", 3, 8, True) == (before[3], 1))
+
+    sim.reset(before[1], "b_blue", 8)
+    if sim.H["soul_packs"] is None:
+        lua.execute(SOUL_LUA, sim.H)
+    worth = {}
+    for steered in (True, False):
+        c = Priced(lambda: frozenset({"j_perkeo"}), "b_blue", lambda: False, table(), steered=steered)
+        c.v = c.prices.values({"j_perkeo"})
+        worth[steered] = c.soul(sim)[0] / c.v["j_perkeo"]
+    lua.execute("G.GAME.pseudorandom.Joker4 = 0.5")      # the run's first Legendary drawn, not Perkeo
+    c.steered = True
+    worth["after"] = c.soul(sim)[0] / c.v["j_perkeo"]
+    from argparse import Namespace
+    from play_save import sticker_pay
+    flags = [sticker_pay(Namespace(win_counts=False, priced=True, gold_steer=g), sim, "b_blue").steered for g in (True, False)]
+    check("--gold-steer reaches priced, and only it", flags == [True, False], flags)
+    check("The Soul, only Perkeo open: all of Perkeo's value under the flag, a fifth without it, a fifth for a second Soul in the run",
+          abs(worth[True] - 1) < 1e-9 and abs(worth[False] - 0.2) < 1e-9 and abs(worth["after"] - 0.2) < 1e-9, worth)
+
+
 def hunt_whole():
     """Only Legendaries open, whole runs: it looks, and the runs replay move for move."""
     from collections import Counter
@@ -456,7 +526,7 @@ def wiring():
     check("a challenge run: never asked", not asked)
 
 
-CASES = (add7s_own, whole, hunt_whole, hunt, hunt_skip, keeping, rare_among_commons, room, last_shop, soul, numbers, wiring)
+CASES = (add7s_own, whole, hunt_whole, hunt, hunt_skip, steer, keeping, rare_among_commons, room, last_shop, soul, numbers, wiring)
 
 
 def run_case(i):
