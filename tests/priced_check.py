@@ -8,6 +8,7 @@ c12 with other jokers called missing, and on whole runs played again:
 6. a sale for room: add7's favourite, never the more valuable missing joker for a lesser one;
 7. the last shop: rerolls while the money lasts for a joker that would pay, not for a common one, nor with a rare one held;
 8. The Soul in a pack: taken for a rare Legendary, not for a ticked one;
+   only Legendaries open: a pack opened at add7's end of the shop, The Soul in it after a sale, skips for Charm and Ethereal Tags, none with another open;
 9. no copy of the game is made, whole runs replay move for move; tools/play_save.py uses it only with --priced.
 
   python3 tests/priced_check.py <game source> <weights> <c12.json> <c12.jsonl> [off | rule] [case ...]
@@ -300,6 +301,114 @@ def soul():
     check("every Legendary ticked: no deviation", got == own, (got, own, note))
 
 
+def looks():
+    """The first shop of the saved runs with an Arcana pack on sale and a joker held, and the first blind choice that can be skipped with a joker
+    held: (run, step) of each."""
+    sim, lua = S["sim"], S["sim"].env.lua
+    arcana = ("(function() for i, c in ipairs(G.shop_booster and G.shop_booster.cards or {}) do if c.config.center.kind == 'Arcana' then return i end end"
+              " return 0 end)()")
+    found = {}
+    for run in sorted(S["old"]):
+        if "shop" not in found:
+            n = first(run, lambda: sim.H.state_name() == "SHOP" and int(lua.eval(arcana)) > 0 and len(sim.env.jokers_held()) > 0)
+            if n is not None:
+                found["shop"] = run, n, int(lua.eval(arcana))
+        if "blind" not in found:
+            n = first(run, lambda: "skip_blind" in {desc(i) for i in range(len(sim.observe()["act"]))} and len(sim.env.jokers_held()) > 0)
+            if n is not None:
+                found["blind"] = run, n
+    return found["shop"], found["blind"]
+
+
+def hunt():
+    """Only Legendaries open: at add7's end of the shop an Arcana pack is opened, The Soul in it picked after a sale; a Small or Big Blind skipped for a
+    Charm or an Ethereal Tag. Any other joker open, or the deck's box: add7's moves. Before the shop's end: add7's moves."""
+    sim, lua, held, g = S["sim"], S["sim"].env.lua, S["sim"].env.jokers_held, S["g"]
+    rare = {k: 1e-4 for k in LEGENDARY}
+    (run, n, i), (brun, bn) = looks()
+    pack = f"open_pack {i}"
+
+    def shop(money=30):
+        at(run, n)
+        g.GAME.dollars = money
+        sim.observe()
+    shop()
+    cost = int(lua.eval(f"G.shop_booster.cards[{i}].cost"))
+    cards = int(lua.eval(f"G.shop_booster.cards[{i}].ability.extra"))
+    c = priced(LEGENDARY, rare)
+    got, own, note = decide(c, own="end_shop")
+    mean = sum(c.v[k] for k in LEGENDARY) / len(LEGENDARY)          # none held: the pool is all five
+    check(f"only Legendaries open, add7 ends the shop with ${30}: opens the Arcana pack (${cost}, {cards} cards), worth (1 - 0.997^{cards}) x the pool's mean",
+          got == pack and note and note["why"] == "look" and abs(note["v"] - (1 - 0.997 ** cards) * mean) < 1e-3 * mean, (got, own, note, mean))
+    opened = sim.H.state_name() in ("TAROT_PACK", "SPECTRAL_PACK")
+    check("and the pack is open", opened, sim.H.state_name())
+    got = then = None
+    if opened:
+        lua.execute("G.pack_cards.cards[1]:set_ability(G.P_CENTERS.c_soul)")
+        lua.execute("G.jokers.config.card_limit = #G.jokers.cards")
+        (got, *_), (then, *_) = decide(c), decide(c)
+    check("The Soul in it, no slot free: a sale, then The Soul, and a Legendary is held", opened and got.startswith("sell_joker") and then.startswith("pick 1")
+          and bool(LEGENDARY & set(held())), (got, then, held()))
+    shop(cost - 1)
+    got, own, note = decide(priced(LEGENDARY, rare), own="end_shop", step=False)
+    check("a dollar short of the pack: add7's end of the shop", got == "end_shop", (got, note))
+    for what, missing, deck in (("DNA open too", LEGENDARY | {"j_dna"}, False), ("the deck's box open", LEGENDARY, True)):
+        shop()
+        got, own, note = decide(priced(missing, rare, deck_open=deck), own="end_shop", step=False)
+        check(f"{what}: add7's end of the shop, no pack", got == "end_shop", (got, note))
+    shop()
+    other = next(d for d in (desc(k) for k in range(len(sim.observe()["act"]))) if d.split()[0] in ("reroll", "buy", "redeem", "sell_joker"))
+    got, own, note = decide(priced(LEGENDARY, rare), own=other, step=False)
+    shop()
+    mine, a7, _ = decide(priced(LEGENDARY, rare), step=False)
+    check(f"before the shop's end ({other}, and add7's own move here, {a7}): add7's", got == other and (mine == a7 or a7 == "end_shop"), (got, other, mine, a7))
+    shop()
+    lua.execute("G.GAME.used_jokers.c_soul = true")
+    got, own, note = decide(priced(LEGENDARY, rare), own="end_shop", step=False)
+    check("a Soul card already made (no Showman): the game won't roll another, no pack", got == "end_shop", (got, note))
+
+
+def hunt_skip():
+    """Only Legendaries open: a Small or Big Blind skipped for a Charm or an Ethereal Tag, the pack opening; not for another tag, nor with DNA open."""
+    sim, lua = S["sim"], S["sim"].env.lua
+    rare = {k: 1e-4 for k in LEGENDARY}
+    _, (brun, bn) = looks()
+    v = priced(LEGENDARY, rare).prices.values(LEGENDARY)
+    mean = sum(v.values()) / len(v)                                # none held: the pool is all five
+
+    def blind(tag):
+        at(brun, bn)
+        lua.execute(f"local d = G.GAME.blind_on_deck; local e = G.blind_select_opts[d:lower()]:get_UIE_by_ID('tag_container');"
+                    f" e.config.ref_table = Tag('{tag}', nil, d); G.GAME.round_resets.blind_tags[d] = '{tag}'")
+        sim.observe()
+    for tag, size, kind in (("tag_charm", 5, "TAROT_PACK"), ("tag_ethereal", 2, "SPECTRAL_PACK")):
+        blind(tag)
+        c = priced(LEGENDARY, rare)
+        got, own, note = decide(c)
+        check(f"only Legendaries open, a {tag} on the blind: skipped, worth (1 - 0.997^{size}) x the pool's mean, and its pack opens",
+              got == "skip_blind" and own != got and abs(note["v"] - (1 - 0.997 ** size) * mean) < 1e-3 * mean and sim.H.state_name() == kind, (got, own, note, sim.H.state_name()))
+        blind(tag)
+        got, own, note = decide(priced(LEGENDARY | {"j_dna"}, rare), step=False)
+        check(f"{tag}, DNA open too: add7's move", got == own, (got, own, note))
+    blind("tag_economy")
+    got, own, note = decide(priced(LEGENDARY, rare), step=False)
+    check("an Economy Tag: add7's move", got == own, (got, own, note))
+
+
+def hunt_whole():
+    """Only Legendaries open, whole runs: it looks, and the runs replay move for move."""
+    from collections import Counter
+    why = Counter()
+    for run in cc.RUNS[:3]:
+        c = priced(LEGENDARY, {k: 1e-4 for k in LEGENDARY})
+        ep = play(run, c)
+        why.update(m["move"].split()[0] for m in c.log)
+        check(f"run {run}, only Legendaries open, {len(c.log)} deviations: replays move for move", replays(ep, run))
+        check("each a pack at add7's end of the shop, a skip, The Soul or a sale for it", all(m["own"].split()[0] == "end_shop" for m in c.log if m["move"].startswith("open_pack"))
+              and all(m["key"] == "c_soul" for m in c.log), c.log)
+    check("they open packs", why["open_pack"] > 0, why)
+
+
 # ---------------- whole runs ----------------
 
 def add7s_own():
@@ -347,7 +456,7 @@ def wiring():
     check("a challenge run: never asked", not asked)
 
 
-CASES = (add7s_own, whole, keeping, rare_among_commons, room, last_shop, soul, numbers, wiring)
+CASES = (add7s_own, whole, hunt_whole, hunt, hunt_skip, keeping, rare_among_commons, room, last_shop, soul, numbers, wiring)
 
 
 def run_case(i):

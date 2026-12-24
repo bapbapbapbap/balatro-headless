@@ -10,6 +10,10 @@ A joker's value is E[T(S)] - E[T(S without it)], S being the open jokers and E[T
 taken as independent although one win ticks several, so this is an approximation. The rates are add7's under goals.Stake; the takes themselves
 raise the rare jokers', so the values are a one-step improvement on that play, not the optimum. The numbers are train/prices.json (tools/prices.py).
 
+While every open box is a Legendary (V about 0), it also looks for The Soul (docs/hypotheses-cplusplus.md, 2026-12-24, before fresh-003): an Arcana or
+Spectral pack opened where add7 ends the shop, a Small or Big Blind skipped for a Charm or an Ethereal Tag, each worth P(Soul) x the pool's mean value.
+The harness gives every run its seed, so the Gold Stake's steer (generate_starting_seed) never runs and The Soul draws from the whole pool.
+
     c = Priced(open_jokers, deck, deck_open)     open_jokers() -> the jokers without a Gold sticker; deck_open() -> the deck's Gold box is open
     a = c.choose(sim, policy, o, a)              a chooser for rollout.play_games (args.chooser); a: add7's own move
 """
@@ -41,7 +45,37 @@ function H.legendary_pool()
   for _, k in ipairs((get_current_pool("Joker", 1, true, "sou"))) do if k ~= "UNAVAILABLE" then out[#out + 1] = k end end
   return table.concat(out, "\n")
 end
+-- create_card rolls a pack's Tarot or Spectral card for The Soul only while it isn't banned and no Soul card exists, unless Showman is held
+function H.soul_rolls()
+  return not G.GAME.banned_keys["c_soul"] and not (G.GAME.used_jokers["c_soul"] and next(find_joker("Showman")) == nil)
+end
+-- The Arcana and Spectral packs in the shop: place, cards (Card:open deals ability.extra), price
+function H.soul_packs()
+  local out = {}
+  for i, c in ipairs(G.shop_booster and G.shop_booster.cards or {}) do
+    local kind = c.config.center.kind
+    if kind == "Arcana" or kind == "Spectral" then out[#out + 1] = table.concat({ i, c.ability.extra, c.cost }, " ") end
+  end
+  return table.concat(out, "\n")
+end
+-- The cards of the pack the tag a skip gives opens (the Tag in the blind's box, the one G.FUNCS.skip_blind adds); tag.lua: the Charm Tag opens
+-- p_arcana_mega_1 or _2, the Ethereal Tag p_spectral_normal_1. 0 for any other tag
+local TAG_PACK = { tag_charm = "p_arcana_mega_1", tag_ethereal = "p_spectral_normal_1" }
+function H.skip_pack()
+  local deck = G.GAME.blind_on_deck
+  local box = (deck == "Small" or deck == "Big") and G.blind_select_opts and G.blind_select_opts[deck:lower()]
+  local e = box and box:get_UIE_by_ID("tag_container")
+  local pack = e and e.config.ref_table and TAG_PACK[e.config.ref_table.key]
+  return pack and G.P_CENTERS[pack].config.extra or 0
+end
 """
+LOOKS = ("open_pack", "skip_blind")       # moves made only to look for The Soul
+SOUL_ROLL = 0.997              # create_card: a card is The Soul when pseudorandom(...) > 0.997
+
+
+def soul_chance(cards):
+    """The chance a pack of this many Tarot or Spectral cards holds The Soul (the Black Hole roll after it in a Spectral card is left out)."""
+    return 1 - SOUL_ROLL ** int(cards)
 
 
 class Prices:
@@ -129,14 +163,16 @@ class Priced:
             return a
         state, own = sim.H.state_name(), str(sim.H.action_desc(a + 1)).split()
         packs = state in ("BUFFOON_PACK", "TAROT_PACK", "SPECTRAL_PACK")
-        if not (state == "SHOP" or packs or own[0] == "sell_joker"):
+        if not (state in ("SHOP", "BLIND_SELECT") or packs or own[0] == "sell_joker"):
             return a
         self.v = self.prices.values(self.open_jokers())
         if not self.v:
             return a
-        for name, code in (("final_shop", SHOP_LUA), ("sale_catches", COUNTS_LUA), ("pack_souls", SOUL_LUA)):
+        for name, code in (("final_shop", SHOP_LUA), ("sale_catches", COUNTS_LUA), ("soul_packs", SOUL_LUA)):
             if sim.H[name] is None:
                 sim.env.lua.execute(code, sim.H)
+        if state == "BLIND_SELECT" and own[0] != "sell_joker" and not self.hunting(sim):
+            return a
         cards, ante = sim.env.jokers_held(), int(sim.H.shop_ante())
         found = self.deviation(sim, policy, o, own, state, cards, ante)
         if found is None:
@@ -151,7 +187,7 @@ class Priced:
     def deviation(self, sim, policy, o, own, state, cards, ante):
         """(move, why, key, gain, v, V) of what pays over add7's own move, or None. A joker worth keeping is kept first, and a take then has to pay by
         itself over add7's best move that keeps it: else a common one would come along on the value of the rare one kept."""
-        held, offers = set(cards), self.offers(sim, state, set(cards))
+        held, offers = set(cards), self.offers(sim, state, set(cards), own)
         moves = [str(sim.H.action_desc(i + 1)).split() for i in range(len(o["act"]))]
         at = {}
         for i, d in enumerate(moves):
@@ -183,7 +219,9 @@ class Priced:
         for name, (key, value, among, cost, room) in offers.items():
             now = soul + self.worth(mine, among)
             if name in at:
-                ways = [(at[name], "take", held)]
+                ways = [(at[name], "look" if name.split()[0] in LOOKS else "take", held)]
+            elif name.split()[0] in LOOKS:      # a pack or a skip only with the money there is, never a sale for it
+                continue
             else:
                 money = float(sim.H.money_now())
                 ways = [(at[f"sell_joker {slot}"], "sell", without(slot)) for slot, leaves, frees in sales
@@ -222,8 +260,9 @@ class Priced:
                     best = reroll, "reroll", key, gain, self.v[key], now
         return best
 
-    def offers(self, sim, state, held):
-        """{move: (key, value, the jokers it is about, cost, room without a sale)} for each missing joker, and The Soul, that can be had here."""
+    def offers(self, sim, state, held, own):
+        """{move: (key, value, the jokers it is about, cost, room without a sale)} for each missing joker, and The Soul, that can be had here; while
+        every open box is a Legendary, also each pack opened at add7's end of the shop and each skip that may bring The Soul."""
         v, out = self.v, {}
         if state == "SHOP":
             out = {f"buy {i}": (key, v[key], {key}, float(cost), room == "1") for key, i, cost, room in lines(sim.H.shop_jokers_now()) if key in v}
@@ -231,11 +270,28 @@ class Priced:
             out = {f"pick {i}": (key, v[key], {key}, 0.0, bool(sim.H.joker_room())) for key, i in lines(sim.H.pack_jokers()) if key in v}
         elif state in ("TAROT_PACK", "SPECTRAL_PACK"):
             for i in str(sim.H.pack_souls()).split():
-                pool = str(sim.H.legendary_pool()).split()
-                worth = math.fsum(v.get(k, 0.0) for k in pool) / max(len(pool), 1)
+                worth, pool = self.soul(sim)
                 if worth:
-                    out[f"pick {i}"] = SOUL, worth, set(pool), 0.0, bool(sim.H.joker_room())
+                    out[f"pick {i}"] = SOUL, worth, pool, 0.0, bool(sim.H.joker_room())
+        if state in ("SHOP", "BLIND_SELECT") and self.hunting(sim) and sim.H.soul_rolls():
+            worth, pool = self.soul(sim)
+            if worth and state == "SHOP" and own[0] == "end_shop":
+                money = float(sim.H.money_now())
+                out.update({f"open_pack {i}": (SOUL, soul_chance(cards) * worth, pool, float(cost), True)
+                            for i, cards, cost in lines(sim.H.soul_packs()) if float(cost) <= money})
+            elif worth and state == "BLIND_SELECT" and int(sim.H.skip_pack()):
+                out["skip_blind"] = SOUL, soul_chance(sim.H.skip_pack()) * worth, pool, 0.0, True
         return {m: x for m, x in out.items() if x[0] not in held}
+
+    def soul(self, sim):
+        """(what The Soul is worth, the Legendaries it can make): the mean value over the game's own pool, 0 for a ticked one. Not the open ones
+        only: the harness seeds every run, so the Gold Stake's steer to a Legendary without a sticker never runs."""
+        pool = str(sim.H.legendary_pool()).split()
+        return math.fsum(self.v.get(k, 0.0) for k in pool) / max(len(pool), 1), set(pool)
+
+    def hunting(self, sim):
+        """Every open box is a Legendary: the deck's Gold box is ticked and each open joker is of rarity 4."""
+        return not self.deck_open() and all(sim.H.legendary(k) for k in self.v)
 
     @staticmethod
     def sales(sim):

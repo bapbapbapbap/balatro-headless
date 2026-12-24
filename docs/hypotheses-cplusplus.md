@@ -1033,3 +1033,20 @@ shop's end, add7's own shop moves unchanged. A smoke through the real `tools/pla
 
 **Prediction (Claude's), P5:** with only Legendaries open, fresh-003 takes under 1,000 runs per Legendary sticker: **70%**. Decided by the save's `stickers` runs that
 start with only Legendaries open: their number over the Legendary stickers they tick (none ticked counts as a miss once there are 1,000 such runs).
+
+## Added 2026-12-24, before fresh-003 is run: what was built to look for The Soul, its checks and the smoke
+
+Claude's, reviewed by chud. The design and P5 stand as registered just above.
+
+**Built** as registered, in `train/priced.py`: `Priced.hunting` (the deck's box ticked and every open joker of rarity 4), `Priced.soul` (the pool's mean, as before), and in
+`offers()` `open_pack i` at add7's `end_shop` and `skip_blind` for a Charm or an Ethereal Tag, each worth `soul_chance(cards)` x that mean. The Lua reads the shop pack's
+`ability.extra` and `cost`, the Tag in the blind's box, and `create_card`'s own condition for rolling The Soul. A pack or a skip is made only with the money there is,
+never with a sale for it. Each is noted in the run's line as `look`. `tests/step_smoke.py` takes `--only JOKERS`: every other joker and every deck given its Gold win first.
+
+**Checks** (`tests/priced_check.py`, about 80 s with 2 workers): all pass. On the branch before this change, 6 fail: the pack at the shop's end, the pack open, The Soul in it
+after a sale, the skips for Charm and for Ethereal, and packs opened in whole runs. The ones that pass there too are those where doing nothing is right: DNA or the deck's box
+open, a dollar short, an Economy Tag, a Soul card already made, and add7's moves before the shop's end. In three whole runs of copy c12 with only Legendaries open: 3, 5 and 2
+looks, each replaying move for move.
+
+**The smoke** (`tests/step_smoke.py --only j_perkeo` on cpp3-006, the stickers step, through the real `play_save.py --priced`): 8 runs, 0 mismatches when replayed, the same
+boxes open after. 19 looks: 9 packs at add7's end of the shop, 10 skips, V = 0 at each. One Gold win, with no Soul. Far too few runs to say anything about P5.
