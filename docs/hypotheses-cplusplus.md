@@ -753,3 +753,28 @@ The project's deliverable. The aim (one save from a new profile to 100% of the g
 - One save, one seed stream: it shows that it can be done and what it took once, not what a save takes on average.
 - Hours are per-run seconds added up, on chud's laptop. Any hours spent beside other work are reported apart; they make the total an upper bound for this code. The moves, and so the number of runs, don't depend on load.
 - The merged order has never played a whole save.
+
+## Added 2026-12-23, before fresh-save is run: what was built, and the smoke
+
+Claude's, reviewed by chud. The design, the predictions and their odds stand as registered above.
+
+**Built** as registered (`tools/play_save.py`), and two things for the proof and the smoke:
+- `train/verify_games.py --save` also prints whether all 525 boxes are ticked (Completionist+++) and the game's own profile bar. Its SAVE 100% line counts decks, jokers and challenges only, not the collection, so F1 is decided by the new line and the bar.
+- `tests/step_smoke.py` plays one step of the order through the real `play_save.py` from a saved profile, with the save's own settings, then replays the runs on the same starting profile.
+
+**The smoke** (at most 2 processes, on the committed code). Every step 0 mismatches when replayed, the same boxes open after it, and the right weights:
+
+| Step | Starting profile | Runs |
+|---|---|---|
+| climb | a new profile | 4, all won; replayed with the game's code untouched |
+| locks | cplus2u (891 runs) and cpp3-006 (2,166 runs) | 2 and 2 |
+| gold | cpp3-006 with Red Deck's Gold win taken off | 2 |
+| challenges | cplus2u | 2, one won |
+| Jokerless | cpp3-006 with its Jokerless win taken off; v7xs-jokerless | 2 |
+| collection | cpp3-006, 31 open | 1 |
+| stickers | cpp3-006 (111 jokers open) and copy c09 (2 open) | 3 and 3; the rule took, sold, rerolled and kept |
+
+- Two starting profiles had one win taken off, because no recorded profile stands exactly at those steps. Rebuilding one from a save's first 358 runs was stopped at its time limit (5 minutes).
+- For the steps after locks on these profiles, the steps before counted as having had their turn, so **the order's own passage from one step to the next, on one save, is still untried.**
+- A new save whose last line was cut off, started again, dropped it and played the same run.
+- Too few runs to say anything about rates; none is used.
