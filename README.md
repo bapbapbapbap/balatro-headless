@@ -3,25 +3,45 @@
 [![seeds proven beatable](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge.json&cacheSeconds=3600)](wins/README.md)
 [![highest stake beaten](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge_stake.json&cacheSeconds=3600)](wins/README.md)
 
-Balatro's own game code, run headless; a policy trained on it; and every seed it has beaten, saved as a route that
-replays move for move to the game's own win.
+Balatro's own game code, run headless; a learned bot that plays it seeing only what a player sees; and its wins and whole
+saves, kept as moves that replay on the untouched game.
 
-**A policy trained on the Red Deck alone has won Gold Stake on all 15 decks.** 114 wins, each re-chosen by the
-frozen policy and replayed on the untouched game, 0 mismatches ([`gold/`](gold/README.md)). The rates are low and
-learned policies elsewhere do far better ([limits](#limits), [related work](#related-work)).
+**C+++: a bot takes a new save to 100% of Balatro.** One save, from its first run, ticks all 525 boxes of the game's own
+profile bar: the whole collection (340), Gold Stake on all 15 decks, a Gold sticker on all 150 jokers, and all 20
+challenges. `fresh-003` did it in **7,365 runs and 2.88 hours of play** (2026-12-24), against 10,487 runs and 18.6 hours
+for the first C+++ the day before. Nothing was trained along the way: the frozen policy plays, and a fixed list decides
+what each run is for ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-24-fresh-003-reaches-c-from-run-1-7365-runs-288-h-of-play-p3-and-p4-hit-p1-and-p2-missed-p5-not-decided)).
 
-**Since December the policy in use is v7xs-add7**, a student of AnteZero v0.2.0: Gold Stake on all 15 decks at
-1,016/15,000 = 6.77%. It plays whole saves: a fresh save to Completionist+ (Gold on every deck) is proven on one save,
-626 runs replayed on a new profile with 0 mismatches ([`docs/hypotheses-v7.md`](docs/hypotheses-v7.md)). The work now
-is Completionist++ (a Gold win holding each of the 150 jokers).
+**Status: reached, proof pending.** A save counts as proven when its runs, replayed in order on a new profile with the
+game's code untouched, give 0 mismatches and the full bar. The first C+++ passed that replay with visuals stripped
+(10,487 of 10,487 runs); the untouched replays of fresh-003 and of the first C+++ (copies c07 and c08) run on 2026-12-24/25 ([`docs/cplus3-first.md`](docs/cplus3-first.md)).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
 own purchased copy. Our [MIT license](LICENSE) covers our tooling only.
 
+## The C+++ save, step by step
+
+`fresh-003`, played by add7 (below) at temperature 0, with the Jokerless challenge played by `v7xs-jokerless`. Commit
+e5bcd9c, `tools/play_save.py --priced --gold-steer`. The steps run in a fixed order (`train/savelist.py`).
+
+| Step | Runs | Hours of play | Wins |
+|---|---|---|---|
+| Climb (open the decks and stakes) | 466 | 0.31 | 105 |
+| Locks (what unlocks only by a feat, each by its own program) | 1,602 | 0.33 | 195 |
+| Gold Stake on every deck | 1,124 | 0.48 | 15 |
+| 19 challenges | 255 | 0.09 | 19 |
+| Jokerless | 1,442 | 0.36 | 1 |
+| Collection | 35 | 0.03 | 25 |
+| A Gold sticker on every joker | 2,441 | 1.27 | 102 |
+| **All** | **7,365** | **2.88** | **462** |
+
+Hours of play are the sum of each run's own seconds, on one laptop. Runs don't depend on what else the machine was
+doing; hours do. Every prediction made for this save before it was played, hits and misses, is graded in the record.
+
 ## Replay a win
 
-Anyone with Balatro 1.0.1o on Steam can check any win here without our weights: the game is deterministic, so a seed
-and its moves are the whole run. HTBDF155 at Gold Stake, won on 7 decks:
+Anyone with Balatro 1.0.1o on Steam can check any won run here without our weights: the game is deterministic, so a
+seed and its moves are the whole run. HTBDF155 at Gold Stake, won on 7 decks:
 
 ```bash
 # one-time setup from your Steam copy (Windows + WSL): docs/REPRODUCE.md
@@ -29,50 +49,60 @@ python3 -c "import json; [print(l, end='') for l in open('wins/routes.jsonl') if
 python3 train/verify_games.py --src ~/balatro/local/source htbdf155.jsonl --full
 ```
 
-`--full` runs the game with nothing stripped and checks every move, the move count, the final state and the win.
+`--full` runs the game with nothing stripped and checks every move, the move count, the final state and the win. A
+whole save replays the same way, in order from a new profile: `train/verify_games.py --save <save>.jsonl --full`.
 
-## Results: v6g, the 15-deck result of 2026-11-24
+## How it got here
 
-v6g best.pt (round 660), Gold Stake, temperature 0, one game per seed on the fixed eval list:
+| Date | Result | Policy |
+|---|---|---|
+| 2026-11-01 | First PPO bot; first wins at Red Deck, White Stake | 0.1 |
+| 2026-11-22 | First Gold Stake win (seed QLZFCTL8) | v6g, taught by Balatro Lab's bot, then PPO |
+| 2026-11-24 | Gold Stake wins on all 15 decks from a policy trained on Red Deck alone; 114 routes replayed | v6g (`v6g-r660`, released) |
+| 2026-12-13 | Gold Stake on all 15 decks at 1,016/15,000 = 6.77% | add7, a student of AnteZero v0.2.0 |
+| 2026-12-14 | Completionist+ (Gold on every deck) from a new save, proven: 626 runs, 0 mismatches | add7 |
+| 2026-12-21 | Every challenge won at least once, Jokerless by `v7xs-jokerless` in training (23 wins, replayed) | add7 and v7xs-jokerless |
+| 2026-12-23 | First C+++ on one save: 10,487 runs, 18.6 h; fast replay passed | add7 and v7xs-jokerless |
+| 2026-12-24 | C+++ from run 1 by the final algorithm: 7,365 runs, 2.88 h | add7 and v7xs-jokerless |
 
-| Deck | Wins / games | Deck | Wins / games | Deck | Wins / games |
-|---|---|---|---|---|---|
-| Green | 29 / 9,000 | Zodiac | 6 / 9,000 | Red (trained on) | 2 / 9,000 |
-| Blue | 17 / 9,000 | Magic | 5 / 9,000 | Anaglyph | 2 / 9,000 |
-| Yellow | 15 / 9,000 | Nebula | 5 / 9,000 | Black | 2 / 18,000 |
-| Ghost | 10 / 9,000 | Erratic | 5 / 9,000 | Painted | 1 / 9,000 |
-| Abandoned | 3 / 9,000 | Checkered | 3 / 9,000 | Plasma | 1 / 9,000 |
-
-Intervals, mean ante and ante-8 arrivals: [`gold/results/gold_rates.md`](gold/results/gold_rates.md). The wins
-cluster on a band of about 1% of seeds shared across decks: [`gold/results/seed_pool.md`](gold/results/seed_pool.md).
-How the policy was made (imitation of Balatro Lab's bot, then PPO at Gold) and what we learned:
+Since 2026-11-01, every design and prediction was committed before its code or data
+([`docs/hypotheses.md`](docs/hypotheses.md)). The ledger of calls, hits and misses: [`docs/ledger.md`](docs/ledger.md).
+Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/README.md),
 [`docs/system_card_v6g.md`](docs/system_card_v6g.md).
 
 ## Limits
 
-- v6g: 0.01-0.32% per deck at Gold; add7: 6.77% over 15 decks, against AnteZero's reported ~12%. Not competitive on rate.
-- Simulator runs of the game's own code, replayed. Saves are simulated profiles, not a Steam profile, so no Steam achievement.
-- Gold training cost White Stake wins on Red: 273 → 174 of 600.
+- **The C+++ evidence isn't public yet.** The save files and add7's weights are on chud's machine, so only he can run
+  the replay until they're released ([`docs/REPRODUCE.md`](docs/REPRODUCE.md#4-the-evidence-what-is-published-and-where)).
+- **Not competitive on win rate.** add7 wins 6.77% at Gold over 15 decks; AnteZero reports about 12%. C+++ is a
+  different measure: how fast a whole save gets to 100%, in runs and hours.
+- **add7 learned from AnteZero.** It was trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on
+  with more decks. The C+++ machinery around it (the list, its order, the programs for each goal) is this project's.
+- Simulator runs of the game's own code, replayed. Saves are simulated profiles, not a Steam profile, so no Steam
+  achievement.
+- One save so far reached C+++ from run 1 by the final algorithm. Two earlier fresh saves stopped at 522 and 524 of 525.
 
 ## Related work
 
-- **Balatro Lab** ([KvashaIhor/balatro-lab](https://github.com/KvashaIhor/balatro-lab)): the hand-built bot ours
-  was taught by.
 - **AnteZero** ([namecallfilter/antezero](https://github.com/namecallfilter/antezero)): a PPO policy on a Rust
-  reimplementation. Its v0.1.0 (2026-11-12), trained on Red Deck White Stake only, already reported 1-2% at Gold on
-  six decks; its v0.2.0 (2026-11-20), trained on every deck and stake, reports about 12% at Gold over all 15. Both
-  came before our 15-deck result (2026-11-24).
+  reimplementation; add7's teacher. Its v0.1.0 (2026-11-12), trained on Red Deck White Stake only, already reported
+  1-2% at Gold on six decks; its v0.2.0 (2026-11-20), trained on every deck and stake, reports about 12% at Gold over
+  all 15. Both came before our 15-deck result (2026-11-24).
+- **Balatro Lab** ([KvashaIhor/balatro-lab](https://github.com/KvashaIhor/balatro-lab)): the hand-built bot v6g was
+  taught by.
 - **Atol8/balatro-ai** ([Attol8/balatro-ai](https://github.com/Attol8/balatro-ai)): an LLM with exact scoring
   tools; two Black Deck Gold Stake wins in the real game.
 
 ## More
 
 - [`docs/REPRODUCE.md`](docs/REPRODUCE.md): the one guide: setup, the evidence, one command per result.
+- [`docs/cplus3-first.md`](docs/cplus3-first.md): the first C+++, its fingerprints and its replays.
 - [`wins/`](wins/README.md): every beaten seed (all models, all stakes) and the route format.
 - [`docs/hypotheses.md`](docs/hypotheses.md): every design and prediction since 2026-11-01, committed before its data.
 - [`docs/decisions/`](docs/decisions/README.md): how the repo is organized, and why.
-- [`reproduce/balatro_lab/`](reproduce/balatro_lab/README.md): the teacher, reproduced and bridged.
+- [`reproduce/`](reproduce/balatro_lab/README.md): the teachers, Balatro Lab and AnteZero, reproduced on the game's own code.
 - [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
 
-Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code; chud is
-the author and answers for errors. Contact: jacobhadji05@gmail.com
+Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code. chud is the
+author and answers for errors. Who decided, asked, designed, predicted and reviewed each test: [`docs/ledger.md`](docs/ledger.md)
+(to 2026-12-24). Contact: jacobhadji05@gmail.com

@@ -4,8 +4,11 @@ Released as files on the [Releases page](https://github.com/bapbapbapbap/balatro
 
 | File | What | Checked |
 |---|---|---|
-| `balatro-bot-v6g-r660.pt` | **current best.** v6g best.pt, round 660: Red Deck, PPO at Gold Stake from v6dt. Gold wins on all 15 decks ([system card](../docs/system_card_v6g.md)) | replays the published Gold routes move for move at temperature 0 |
+| `balatro-bot-v6g-r660.pt` | **latest released.** v6g best.pt, round 660: Red Deck, PPO at Gold Stake from v6dt. Gold wins on all 15 decks ([system card](../docs/system_card_v6g.md)) | replays the published Gold routes move for move at temperature 0 |
 | `balatro-bot-v6dt.pt` | v6dt best.pt: imitation of Balatro Lab's bot. 273/600 at Red Deck White Stake, temperature 0; the BalatroBench run on the front page | replays its own eval games move for move |
+
+The policy every save is played by, add7 (`v7xs-add7` best.pt, a student of AnteZero v0.2.0), and `v7xs-jokerless` are not
+released yet. add7 learned from AnteZero v0.2.0 (MIT).
 
 Each file holds the network and what is needed to use it (vocabulary, architecture, action set, encoding, reward,
 training settings without local paths, repo commit, `Balatro.exe` hash, round and eval); no optimizer state and no
