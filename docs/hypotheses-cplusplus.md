@@ -1101,7 +1101,7 @@ unchanged: it reads each run's `seed` as before.
 
 **The save:** `saves/fresh/fresh-003.jsonl`, played by commit e5bcd9c (#200) with `--priced --gold-steer`, add7 at temperature 0, v7xs-jokerless in Jokerless.
 Ended on its own (`STOP: C+++: all 525 boxes of the list are ticked`). The game's own profile bar: collection 340/340, deck stakes 120/120, joker stickers
-1,200/1,200, challenges 20/20, 100.0%. Played alone on the laptop (fresh-002 had been stopped). Last box: Glass Joker's sticker, run 7,365.
+1,200/1,200, challenges 20/20, 100.0%. fresh-002 was stopped before it started; whatever else ran on the laptop isn't recorded. Last box: Glass Joker's sticker, run 7,365.
 SHA-256 of the file, taken 2026-12-24 before any replay: `5718e452bda0112eb41791308a27fd37051c8ba64b627f9982c78294784db656`.
 
 **Not proven yet.** As for c07 and c08 (`docs/cplus3-first.md`), it counts as proven only after the replay with the game's code untouched passes
@@ -1123,7 +1123,7 @@ SHA-256 of the file, taken 2026-12-24 before any replay: `5718e452bda0112eb41791
 All 1,318 runs cut short were in the locks step, where the count stood at 295 boxes from about run 500 to about run 1,800.
 
 **Against the record.** c08, the first C+++ (cpp3-006 then its copy): 10,487 runs, 18.6 h, played 12 side by side. fresh-003: 30% fewer runs and 6.5 times fewer
-hours, played alone; hours depend on load, runs don't.
+hours; hours depend on what else the laptop runs, runs don't.
 
 **The predictions**, decided as registered (open jokers before a run = 150 less the `new_stickers` of the runs before it):
 
