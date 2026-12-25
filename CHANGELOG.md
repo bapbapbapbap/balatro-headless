@@ -11,6 +11,7 @@ is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-2
   Related work leads with AnteZero, add7's teacher.
 - `llms.txt` and `AGENTS.md` ("Now"): C+++ is reached; the saves not to write to; tonight's replays.
 - `weights/README.md`: v6g is the latest released policy, not the current best; add7 and v7xs-jokerless not released yet.
+- `README.md` credits: chud ran and directed the project; Claude wrote the code and most designs and predictions, each attributed in the record.
 - `docs/REPRODUCE.md`: the C+++ saves and v7xs-jokerless in the evidence table (not yet published), and the replay
   command for each C+++ claim.
 ### Fixed

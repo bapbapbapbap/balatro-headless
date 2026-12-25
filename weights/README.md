@@ -8,7 +8,7 @@ Released as files on the [Releases page](https://github.com/bapbapbapbap/balatro
 | `balatro-bot-v6dt.pt` | v6dt best.pt: imitation of Balatro Lab's bot. 273/600 at Red Deck White Stake, temperature 0; the BalatroBench run on the front page | replays its own eval games move for move |
 
 The policy every save is played by, add7 (`v7xs-add7` best.pt, a student of AnteZero v0.2.0), and `v7xs-jokerless` are not
-released yet; they will be released crediting AnteZero (MIT) as add7's teacher.
+released yet. add7 learned from AnteZero v0.2.0 (MIT).
 
 Each file holds the network and what is needed to use it (vocabulary, architecture, action set, encoding, reward,
 training settings without local paths, repo commit, `Balatro.exe` hash, round and eval); no optimizer state and no

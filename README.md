@@ -14,7 +14,7 @@ what each run is for ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus
 
 **Status: reached, proof pending.** A save counts as proven when its runs, replayed in order on a new profile with the
 game's code untouched, give 0 mismatches and the full bar. The first C+++ passed that replay with visuals stripped
-(10,487 of 10,487 runs); the untouched replays of both saves run on 2026-12-24/25 ([`docs/cplus3-first.md`](docs/cplus3-first.md)).
+(10,487 of 10,487 runs); the untouched replays of fresh-003 and of the first C+++ (copies c07 and c08) run on 2026-12-24/25 ([`docs/cplus3-first.md`](docs/cplus3-first.md)).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
 own purchased copy. Our [MIT license](LICENSE) covers our tooling only.
@@ -103,5 +103,6 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 - [`reproduce/`](reproduce/balatro_lab/README.md): the teachers, Balatro Lab and AnteZero, reproduced on the game's own code.
 - [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
 
-Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code; chud
-ran the project, made the calls and is the author, and answers for errors. Contact: jacobhadji05@gmail.com
+Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic). chud ran and directed the project,
+chose what got tested and is the author, and answers for errors. Claude wrote the code and most of the designs and predictions;
+the record attributes each one ("chud's, reviewed by Claude" or "Claude's, reviewed by chud"). Contact: jacobhadji05@gmail.com
