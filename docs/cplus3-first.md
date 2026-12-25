@@ -66,3 +66,9 @@ From `cplus3-proof/replay_fast.log`: `replay_full.py` with visuals stripped (`fa
 | Verdict | PASS | PASS |
 
 The reference is the replay with the game's code untouched (`full`), which is running. Until it passes too, the C+++ isn't called proven.
+
+## Correction 2026-12-24: the untouched replay was lost, not finished
+
+The untouched replay (`full`) that the section above says is running was lost when chud restarted the laptop at 20:30 on 2026-12-23. Its log ends at c07
+3,900 of 11,563 and c08 2,800 of 10,487, 0 mismatches each. It hasn't been rerun, so this C+++ is still **not proven**; the fast replay's PASS stands.
+At the log's rate (about 19 runs a minute for c07, 14 for c08, side by side) a rerun takes about 10 and 12 hours.
