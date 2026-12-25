@@ -1096,3 +1096,59 @@ change the case fails (no `deal`); the seed checks are ones where nothing changi
 **Replays** (in this session, 0 mismatches each): fresh-002's first 40 runs from a new profile; copy c12's first 40 from cpp3-006's profile (how the copies are replayed);
 and a flagged smoke, `tests/step_smoke.py --only j_perkeo` on cpp3-006 through the real `play_save.py --priced --gold-steer`, 8 runs replayed, 20 looks. Replay code is
 unchanged: it reads each run's `seed` as before.
+
+## Results 2026-12-24: fresh-003 reaches C+++ from run 1: 7,365 runs, 2.88 h of play. P3 and P4 hit, P1 and P2 missed, P5 not decided
+
+**The save:** `saves/fresh/fresh-003.jsonl`, played by commit e5bcd9c (#200) with `--priced --gold-steer`, add7 at temperature 0, v7xs-jokerless in Jokerless.
+Ended on its own (`STOP: C+++: all 525 boxes of the list are ticked`). The game's own profile bar: collection 340/340, deck stakes 120/120, joker stickers
+1,200/1,200, challenges 20/20, 100.0%. Played alone on the laptop (fresh-002 had been stopped). Last box: Glass Joker's sticker, run 7,365.
+SHA-256 of the file, taken 2026-12-24 before any replay: `5718e452bda0112eb41791308a27fd37051c8ba64b627f9982c78294784db656`.
+
+**Not proven yet.** As for c07 and c08 (`docs/cplus3-first.md`), it counts as proven only after the replay with the game's code untouched passes
+(0 mismatches, full bar), from run 1 on a new profile.
+
+**By step** (from the runs' `phase` and `seconds`):
+
+| Step | First run | Runs | Hours of play | Wins |
+|---|---|---|---|---|
+| climb | 1 | 466 | 0.31 | 105 |
+| locks | 467 | 1,602 | 0.33 | 195 |
+| Gold decks | 2,069 | 1,124 | 0.48 | 15 |
+| challenges | 3,193 | 255 | 0.09 | 19 |
+| Jokerless | 3,448 | 1,442 | 0.36 | 1 |
+| collection | 4,890 | 35 | 0.03 | 25 |
+| stickers | 4,925 | 2,441 | 1.27 | 102 |
+| all | | 7,365 | 2.88 | 462 |
+
+All 1,318 runs cut short were in the locks step, where the count stood at 295 boxes from about run 500 to about run 1,800.
+
+**Against the record.** c08, the first C+++ (cpp3-006 then its copy): 10,487 runs, 18.6 h, played 12 side by side. fresh-003: 30% fewer runs and 6.5 times fewer
+hours, played alone; hours depend on load, runs don't.
+
+**The predictions**, decided as registered (open jokers before a run = 150 less the `new_stickers` of the runs before it):
+
+| | Decided by | Measured | |
+|---|---|---|---|
+| P1 (75%) | Gold win rate over `stickers` runs with 31+ open is at least 8% | 46 of 1,709, 2.69% | miss |
+| P2 (70%) | runs a box at 31+ open, over the counts both saves played (31 to 104), under half of fresh-002's | 22.5 against 30.9, 0.73 | miss |
+| P3 (55%) | `stickers` runs once all 150 are ticked, under 4,739 | 2,441 | hit |
+| P4 (45%) | under 20 h of play | 2.88 h | hit |
+| P5 (70%) | under 1,000 runs per Legendary sticker with only Legendaries open | no run had only Legendaries open: they were ticked before the rest ran out | not decided |
+
+Brier score over P1 to P4: 0.389.
+
+- **P1 missed as the smoke said it would:** the rule trades win rate for boxes on purpose. Under 31 open the win rate was 7.65% (56 of 732), 24.4 runs a box.
+- **P2's comparison was weaker than written:** "about 60 runs a box" (the registration) was fresh-002's whole sticker step to run 4,530. At the counts both saves
+  played, fresh-002 took 30.9 runs a box. fresh-003 was faster there, not twice as fast.
+- **Where the gain is:** the sticker step took 2,441 runs against fresh-001's 4,739 productive ones and ended, where fresh-002 stopped at 1 open after 4.74 h.
+
+## Results 2026-12-24: fresh-002 (the lock-turns save) was stopped by chud at 524 of 525; G1 to G4 missed
+
+`saves/fresh/fresh-002.jsonl`: 8,897 runs, 4.74 h of play, Perkeo's sticker the only box open at its last run. chud stopped it so fresh-003 could start
+(the priced task). By fresh-save's terms a save that doesn't finish misses its predictions: **G1, G2, G3, G4 miss.** The `needs` order worked: no step stuck on a
+lock, unlike fresh-001. SHA-256 of the file as stopped: `ca079db6d68cc710c62e4b65643a0d671e4c82b2676886f8bd292af84e633d35`.
+
+## Status 2026-12-24: two runs that ended without results
+
+- **last-shop** (the 2026-12-23 sections above) stopped at 6,345 pairs when chud restarted the laptop at 20:30 on 12-23. Not scored; its rule was replaced by win-counts and then priced.
+- **The untouched replays of c07 and c08** were lost in the same restart, at 3,900 and 2,800 runs with 0 mismatches. Not rerun yet. See `docs/cplus3-first.md`.
