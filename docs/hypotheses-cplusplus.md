@@ -1152,3 +1152,85 @@ lock, unlike fresh-001. SHA-256 of the file as stopped: `ca079db6d68cc710c62e4b6
 
 - **last-shop** (the 2026-12-23 sections above) stopped at 6,345 pairs when chud restarted the laptop at 20:30 on 12-23. Not scored; its rule was replaced by win-counts and then priced.
 - **The untouched replays of c07 and c08** were lost in the same restart, at 3,900 and 2,800 runs with 0 mismatches. Not rerun yet. See `docs/cplus3-first.md`.
+
+## Added 2026-12-24, the cplus3-bench task: C+++ as a public benchmark, its attempt log and verifier, and a fairness audit of the bot, committed before their code
+
+**The goal (chud's):** C+++ as a public benchmark: the fewest runs for a solver to take a fresh Balatro save to 100%, proven by a log replayed on the game's
+own code. The benchmark lives in its own repository, Cplus3; balatro-headless is the reference agent and entry #1, and is the judge inside Cplus3's `verify`.
+This section was written in the same session as the code it describes and committed before it.
+
+**Decided in chat, 2026-12-24 19:33 to 19:46.** chud's, reviewed by Claude, unless marked:
+- Cplus3 is its own repository; it pins a tagged release of balatro-headless and calls its replayer, never a copy of the harness (Claude's, reviewed by chud).
+- C+++ is the 525 boxes of the game's own profile bar, from a fresh profile: 340 collection, 15 decks at Gold, 150 jokers with a Gold sticker, 20 challenges
+  (`train/savelist.py`, the list of #192). Nothing else counts. Cplus3's list is generated from the game's source by `tools/cplus3_verify.py --boxes`.
+- The score is the runs of one attempt to 525. Unfinished attempts rank by most boxes, ties by fewer runs; each box is stamped with the run that ticked it. Search
+  at play time is allowed. A run is every run started on the profile, whatever its end; a continued run (save-and-continue, Endless) is the same run; search
+  copies are not runs. A reset (a new attempt from a fresh profile) is allowed; only the submitted attempt's runs count. Every entry also reports sim steps
+  including search copies, wall hours, the hardware and how many attempts shared the machine; a field not recorded is written "not recorded".
+- Seeds are random, as a human gets them: the game holds the seed and draws it, the agent sees only what a player sees (rule B, Claude's, reviewed by chud),
+  and the log records each seed after the run. No other seed rule: the real game counts a seeded run toward nothing.
+- Proof: the attempt's log of every run's seed and moves, replayed by `verify` on the entrant's own untouched copy of the game, which then reads the game's bar.
+- Two tiers: replayed (the entrant runs `verify`, submits the log by PR) and rerun (open code and weights; anyone reruns the solver on fresh seeds). Replay proves
+  legal moves and 100%; it can't prove no peeking, nor that the log is complete (a deleted losing run still replays). Only the rerun tier verifies the run
+  count (Claude's, reviewed by chud). The rerun interface is the next task.
+- The game build is pinned (1.0.1o-FULL); 1.1 gets its own board. No game files in either repository; code MIT; no usernames, host names or local paths.
+
+**What this task builds** (branch `cplus3-verify`):
+- `train/cplus3log.py`: the plain moves (each harness move named as a player names it, and back), the log's lines, and the game build hash (SHA-256 over the
+  game's files as unzipped from `Balatro.exe`, each file's SHA-256 and path, sorted). `docs/cplus3-log.md`: the format and the table from every harness move
+  to its plain move.
+- `tools/cplus3_log.py`: a run list (`tools/play_save.py`) to a log. fresh-003's must convert.
+- `tools/cplus3_verify.py --src --log`: the replay from a fresh profile on the untouched game, each move found among the moves the game offers there (v1
+  replays in the "ordered" action set without the drag cap, a superset of what add7 plays in), then the game's own bar. Prints JSON: valid, the first
+  mismatch (run, move), the boxes each run ticked, the bar, the build hash, runs to 525.
+- A sim step counter including search copies (`train/sim.py` SIM_STEPS; `rehearse.in_a_copy` adds a copy's moves back), written to each run's line by
+  `tools/play_save.py` as `sim_steps` from now on. fresh-003's runs don't have it: "not recorded".
+- Checks: `tests/cplus3_verify_check.py` (launch check `cplus3-verify`) on fresh-003's real runs: the first 20 verify with the boxes of the run list; four tampers
+  fail at the right first mismatch (one action changed, a seed swapped, a log from a non-fresh profile, another game build hash); a run removed from the middle
+  passes, documented as the SPEC's limit; the round trip over the earliest run of every kind of move. `tests/fairness_check.py` (launch check `fairness`).
+
+**The fairness audit (the task's step 1, Claude's reading):** whether any part of play (add7's inputs, `priced`, `--gold-steer`, `Rehearser`, `UnlockRehearser`,
+`BossSells`, the lock programs, the challenge weights) reads the run's seed, the game's random state or the deck's hidden order; whether every copy deals
+fresh randomness for everything hidden. Backed by one test: the choosers' own randomness fixed, only the real deck order and seed changed, the bot's moves up
+to the next draw must not change. A verdict per component goes in a results section; fresh-003 becomes entry #1 only if all are clean and its untouched
+proof passes. The bot isn't changed in this task.
+
+## Results 2026-12-24: the fairness audit (cplus3-bench): nothing in play reads the seed's future or the deck's hidden order; add7's play rows read face-down cards, and priced reads one key of the random state
+
+Claude's reading of the code at this branch, backed by `tests/fairness_check.py` (ALL PASS, 57 s, one worker). The test plays three real games (Blue Deck, two at
+Gold, one at White) with add7 and fresh-003's chooser (Priced, steered) beside Rehearser, BossSells, ShopSearch and FeatCheck. At 157 decisions it forks the game
+twice and, in one fork only, replaces the real seed and every random stream and reorders the draw pile; the choosers' own randomness is the same in both. Same
+observation, offer and play values at 157 of 157 (F1); the same moves up to the next reveal at 183 of 183 (F2); the same worths, and the same moves inside
+every copy, for Rehearser.value, ShopSearch.worth and BossSells.worth (F3, 5 of 5, 83 copy moves); priced's random-state read agrees with what the player
+saw at 348 of 348 states (F4). With `H.redeal`'s deck shuffle taken out (the 12-21 peek put back), F3 fails, at BossSells (mid-round, before the game's own
+shuffle at the next blind), so the test sees that bug.
+
+| Component | In fresh-003 | Reads the seed? | The random state? | The deck's order? | Other hidden information | Verdict |
+|---|---|---|---|---|---|---|
+| add7's inputs (`harness/encode.lua`, `action_values.lua`, `build_phi.lua`); v7xs-jokerless has the same | yes | no | no: chance at its midpoint (`what_if.lua`), phi_build's deals from its own generator over the sorted deck | no: the deck as sets | **face-down hand cards.** A play's action row (hand type, scoring cards, HUD chips x mult, card chips; `encode.lua` 299-318) and its play value (`action_values.lua` 81-110) are worked out from the real cards; the game shows "????" (`cardarea.lua` 173-181). A player knows face-down cards as a set (the full deck less the draw pile less the face-up hand), not which slot holds which. The House, The Wheel, The Mark, The Fish. The test's D1 shows it. | **A1: not clean** |
+| priced (`train/priced.py`) | yes | no | **yes, one key:** `G.GAME.pseudorandom["Joker4"] == nil` (line 50, read at 295), whether a Legendary has been drawn this run. Public history (F4), but a read of the random state | no | **face-down jokers:** when add7 sells a joker, the keys of the jokers held (line 179; `boot.lua` 673 ignores facing), face down under Amber Acorn | **A2, A3: not clean** |
+| `--gold-steer` (`tools/play_save.py` 191-215) | yes | the dealer does, not the agent: the game's own `generate_starting_seed` test (`misc_functions.lua` 219) on each candidate; only the seed and the count `steered` leave it | no | no | none | clean (the game's dealer; in Cplus3 the game deals) |
+| Rehearser and its last-shop rule (`train/rehearse.py`) | no | the seed string, as the name of its made-up futures (`rollout.py` 202, `rehearse.py` 207) | no: each copy redeals (180) | no: the redeal shuffles the draw pile (F3) | Keeping reads the held jokers' keys (120), face down in an Amber Acorn boss | A3, A4 |
+| UnlockRehearser | no | | | | | removed at 455123a (2026-12-23); not in the code |
+| BossSells (`train/unlock_search.py`) | no | as a name (150) | no: redeal (111) | no (F3) | the held jokers' keys (118, 136), Amber Acorn | A3, A4 |
+| ShopSearch (`train/shop_search.py`) | no | as a name (99) | no: redeal (57) | no (F3) | none | A4 |
+| FeatCheck (`harness/unlock_search.lua`) | no | no | no | no | the game's unlock check on a play's real cards, face-down ones too (48) | A1 |
+| lock programs (`goals.Runner`, `goals.Collect`) | yes | no | no | no: the deck view as a set (`goals.py` 24); a deal is given up from the deck view before anything is drawn (236) | face-down cards masked (24); unlock moves only with face-up cards (322); `avoid` reads a play's hand type from the action row (341) | A1, inherited |
+| challenge weights | yes (Jokerless) | no: weights by challenge id (`play_save.py` 380) | no | no | the inputs, as add7's | A1, inherited |
+| sampling at temperature above 0 (`rollout.py` 172) | no (temperature 0) | its generator is seeded from the seed string | no | no | none | A4 |
+
+**Copies.** Every path that plays in a copy (Rehearser.future, BossSells.worth, ShopSearch.worth) calls `H.redeal` first: every stream dealt again from a
+made-up seed and the draw pile shuffled, so the 12-21 fix covers every path. What a copy doesn't deal again is what is already on the table: face-down hand
+cards and face-down jokers stay the real ones (A1, A3).
+
+**Findings.** A1: plays with a face-down card are encoded and valued from its real face. A2: priced reads whether the `Joker4` stream exists. A3: choosers
+read face-down jokers' keys. A4: choosers' made-up futures, and sampling at temperature above 0, are named by the run's seed string (not its randomness; a name
+like the run's number does the same). In fresh-003: A1 (add7, Jokerless, the lock programs' `avoid`), A2 and A3 (priced). A4 not.
+
+**Verdict:** not all clean. By the task's terms fresh-003 doesn't become Cplus3's entry #1 on its untouched proof alone; it stays drafted, marked pending. The
+fixes (none made here; the bot is unchanged in this task): A1, a play with a face-down card encoded as the game shows it (no hand type, no score); A2, "a
+Legendary has been made this run" from `G.GAME.used_jokers` (F4 shows the two agree); A3, face-down jokers' keys hidden from the choosers; A4, futures named by
+run number. A1 changes add7's inputs, so a save played after it is a new attempt. chud's call.
+
+**Also for the SPEC:** the game's pause menu shows the run's seed in every run (`UI_definitions.lua` 2236). Rule B ("what a player sees") would let an agent
+read it, and with the game's code the seed gives the run's whole future. Claude's recommendation: the SPEC says plainly that the agent never reads the seed.

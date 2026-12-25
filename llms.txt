@@ -39,5 +39,6 @@ Important for anyone reading or using this repository:
 - `train/`: trainer (`train.py`), imitation (`imitate.py`), launcher (`launch.py`), publishing and replay checks (`publish_wins.py`, `verify_games.py`).
 - `tools/eval_ladder.py`: evaluate any checkpoint on any deck and stake; `tools/ladder_to_routes.py`: turn its wins into verified routes.
 - `gold/`: the 15-deck Gold checks.
+- `tools/cplus3_verify.py`: replay a C+++ attempt log (format: [docs/cplus3-log.md](docs/cplus3-log.md)) on the game's own code and read its profile bar; the judge of the Cplus3 benchmark.
 
 Contact: chud (GitHub bapbapbapbap), jacobhadji05@gmail.com. Code written by Claude (Anthropic) with chud, who is the author.

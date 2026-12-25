@@ -82,7 +82,11 @@ def lines(text):
 
 
 def in_a_copy(fn):
-    """fn()'s result (plain data), from a copy of this process that is then thrown away."""
+    """fn()'s result (plain data), from a copy of this process that is then thrown away. The copy's sim moves are added to this process's
+    count (sim.SIM_STEPS), so a run's count holds its search."""
+    import sim as sim_module
+    count = sim_module.SIM_STEPS
+    start = count[0]
     r, w = os.pipe()
     pid = os.fork()
     if pid == 0:
@@ -90,7 +94,7 @@ def in_a_copy(fn):
         try:
             os.close(r)
             with os.fdopen(w, "w") as f:
-                f.write(json.dumps(fn()))
+                f.write(json.dumps({"result": fn(), "sim_steps": count[0] - start}))
             code = 0
         finally:
             os._exit(code)
@@ -100,7 +104,9 @@ def in_a_copy(fn):
     _, status = os.waitpid(pid, 0)
     if status or not msg:
         raise RuntimeError("a rehearsal died")
-    return json.loads(msg)
+    msg = json.loads(msg)
+    count[0] += msg["sim_steps"]
+    return msg["result"]
 
 
 class Keeping:
