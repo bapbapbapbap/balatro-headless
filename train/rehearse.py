@@ -21,6 +21,7 @@ import json
 import os
 
 LAST_ANTE, GOLD, MOVES = 8, 8, 400
+FEW = 10            # jokers open: two thirds of the copies' sticker hours had this many or fewer (the last-shop rule's)
 SCREEN, CONFIRM, KEEP, REROLL_N, REROLLS = 4, 20, 4, 8, 8
 
 

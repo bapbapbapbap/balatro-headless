@@ -15,6 +15,9 @@ Checks:
 5. Every relative link in AGENTS.md, ARCHIVE.md, README.md, llms.txt and docs/ (the hypothesis record aside) points
    at a file that exists, and so does every backticked repo path in AGENTS.md, README.md and llms.txt (skipped:
    <placeholders>, globs, and lines that say the file is at a tag or in ARCHIVE.md).
+7. Play reads only the player view: no play code (every repo module tools/play_save.py and tools/play_saves.py import, and harness/*.lua)
+   reads the game (Lua G), a random stream, the seed or the deck cards, outside VIEW_ALLOWED, one reason a file
+   (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task).
 Runs in every launch's pre-flight (check "repo"), so a map can't drift from the tree unnoticed.
 """
 import argparse
@@ -183,6 +186,80 @@ def check_private_paths(problems):
                     break
 
 
+# ---------------- 7. play reads only the player view (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task) ----------------
+# Play code: every repo module tools/play_save.py and tools/play_saves.py import (found by modulefinder, without running them) and every Lua
+# file in harness/. In it, nothing reads the game's state (Lua's G, from Lua or through lupa), a random stream or the seed, or the deck's
+# cards, except in these files. Each has one reason; a reader that needs more is fixed, not added here.
+VIEW_ALLOWED = {
+    "harness/view.lua": "the player view and the dealer from it: the one module play reads",
+    "harness/boot.lua": "the harness: starts the game headless, runs and saves runs, the profile",
+    "harness/love_stub.lua": "the harness: LOVE stubbed out",
+    "harness/modded_boot.lua": "the harness: the modded game's start",
+    "harness/env.lua": "the harness: legal moves from the game's own button checks, and applying them",
+    "harness/env.py": "the harness's Python side (BalatroEnv)",
+    "harness/run.py": "the harness: starts LuaJIT and the game's code",
+    "harness/encode.lua": "add7's encoder: reads only a world dealt from the view (train/sim.py observe refuses anything else in fair play)",
+    "harness/action_values.lua": "add7's offer and play values: as encode.lua, only in a dealt world",
+    "harness/build_phi.lua": "add7's build value: as encode.lua, only in a dealt world",
+    "harness/score.lua": "the game's scoring, called by the values above in a dealt world",
+    "harness/what_if.lua": "snapshots for the values above (puts back what they touch), in a dealt world",
+    "train/sim.py": "the runtime's wrapper: the game's own outcome marks and training's reward terms; play's observations go through "
+                    "observe(), which refuses the real game in fair play",
+    "train/saves.py": "replay and verify: plays logged moves, and the save's record between runs",
+    "train/savelist.py": "the C+++ list: the profile's boxes as the collection and stake screens show them, between runs",
+    "tools/play_save.py": "the dealer (each run's seed, the game's own generate_starting_seed test for --gold-steer) and the save's records",
+}
+VIEW_READS = re.compile(r"(?<![\w.])G\s*[.\[]|globals\(\)\.G\b|pseudorandom|pseudoseed|hashed_seed|deck\.cards|\.jokers_held\(")
+# In Python a name G may be anything (a dict, an array): there the game is reached through lupa (globals().G) or Lua held in a string, so code
+# lines are read for those and every other read, and string literals for all of them
+PY_CODE_READS = re.compile(r"globals\(\)\.G\b|pseudorandom|pseudoseed|hashed_seed|\.jokers_held\(")
+
+
+def play_code():
+    """Repo-relative paths of the play code (see above): every import in the entry files, those inside functions too, followed to the repo's
+    own modules (train/, harness/, tools/, the directories play puts on its path), and harness/*.lua."""
+    import ast
+    dirs = ("train", "harness", "tools")
+    todo, found = ["tools/play_save.py", "tools/play_saves.py"], set()
+    while todo:
+        r = todo.pop()
+        if r in found:
+            continue
+        found.add(r)
+        for node in ast.walk(ast.parse(open(os.path.join(REPO, r), encoding="utf-8").read())):
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module and not node.level else []
+            for name in names:
+                for d in dirs:
+                    p = os.path.join(d, name.split(".")[0] + ".py")
+                    if os.path.exists(os.path.join(REPO, p)):
+                        todo.append(p)
+                        break
+    return sorted(found | {rel(p) for p in glob.glob(os.path.join(REPO, "harness", "*.lua"))})
+
+
+def check_view(problems):
+    for r in sorted(VIEW_ALLOWED):
+        if not os.path.exists(os.path.join(REPO, r)):
+            problems.append(f"check_repo.py VIEW_ALLOWED: {r} doesn't exist")
+    import ast
+    for r in play_code():
+        if r in VIEW_ALLOWED:
+            continue
+        text = open(os.path.join(REPO, r), encoding="utf-8").read()
+        hits = []
+        if r.endswith(".lua"):
+            hits = [(i, VIEW_READS.search(line.split("--", 1)[0])) for i, line in enumerate(text.splitlines(), 1)]
+        else:
+            hits = [(i, PY_CODE_READS.search(line.split("#", 1)[0])) for i, line in enumerate(text.splitlines(), 1)]
+            for node in ast.walk(ast.parse(text)):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    for k, line in enumerate(node.value.splitlines()):
+                        hits.append((node.lineno + k, VIEW_READS.search(line.split("--", 1)[0])))
+        for i, m in sorted(((i, m) for i, m in hits if m), key=lambda x: x[0]):
+            problems.append(f"{r}:{i}: play code reads the game ({m.group(0).strip()}); read the player view (harness/view.lua) instead")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fix", action="store_true", help="add missing rows to docs/hypotheses.md")
@@ -194,6 +271,7 @@ def main():
     check_experiments(problems)
     check_paths(problems)
     check_private_paths(problems)
+    check_view(problems)
     print("\n".join(problems) if problems else "ALL PASS")
     sys.exit(1 if problems else 0)
 

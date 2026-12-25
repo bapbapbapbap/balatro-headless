@@ -240,8 +240,7 @@ def sticker_pay(a, sim, back):
 
 def last_boss(a, need):
     """What chooses the final jokers of a run at Gold: --rehearse, --last-shop with few jokers open, or nothing."""
-    from eval_ladder import FEW
-    from rehearse import Rehearser
+    from rehearse import FEW, Rehearser
     few = FEW if a.last_shop else 0
     return Rehearser(need, few=few) if a.rehearse or 0 < len(need()) <= few else None
 
@@ -283,7 +282,7 @@ def main():
                     "stickers) with these weights, one network for both; --weights before them")
     ap.add_argument("--rehearse", action="store_true", help="choose the final jokers of the runs at Gold by "
                     "rehearsing the last boss (algorithm 2, train/rehearse.py)")
-    ap.add_argument("--last-shop", action="store_true", help="in a run at Gold with FEW (tools/eval_ladder.py) jokers open or fewer, spend "
+    ap.add_argument("--last-shop", action="store_true", help="in a run at Gold with FEW (train/rehearse.py) jokers open or fewer, spend "
                     "the last shop on finding one (train/rehearse.py; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")
     ap.add_argument("--win-counts", action="store_true", help="in a deck run at Gold whose win would tick no box, get hold of a missing joker and "
                     "keep it (train/counts.py, around goals.Stake; docs/hypotheses-cplusplus.md 2026-12-23). Off until its test is scored")

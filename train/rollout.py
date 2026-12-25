@@ -492,7 +492,7 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                 # observing, the model on every world)
                 ep["view"] = dict(view, seconds=round(view["seconds"], 3), odd=int(sim.H.view_mem.odd))
             if ep["progress"]["won"] or ep["progress"].get("near_win"):
-                ep["jokers_held"] = sim.env.jokers_held()      # before the replay check resets the sim
+                ep["jokers_held"] = str(sim.H.view_jokers()).split()      # before the replay check resets the sim
                 if getattr(args, "verify_wins", True):     # off when playing a save: a replay would count twice
                     ep["verified"] = verify_route(sim, args, ep)
             episodes.append(ep)

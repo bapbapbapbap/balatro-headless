@@ -275,7 +275,7 @@ def mean(xs):
     return round(sum(xs) / len(xs), 4) if xs else None
 
 
-FEW = 10            # jokers open: two thirds of the copies' sticker hours had this many or fewer
+from rehearse import FEW  # noqa: E402  (jokers open: the last-shop rule's limit, train/rehearse.py)
 STICKER_HOURS = 16.8        # a save's mean sticker hours from cpp3-006's 39 (docs/hypotheses-cplusplus.md 2026-12-23)
 
 
