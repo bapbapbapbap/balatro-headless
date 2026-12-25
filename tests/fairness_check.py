@@ -10,7 +10,7 @@ named by the run) is the same in both. Then:
 F1. what add7 is given (its observation, offer and play values) is the same in both forks;
 F2. the moves the bot makes are the same in both forks, move for move, up to the first move after which the forks show different things
     (a draw, a reroll, a pack: the hidden future coming into view);
-F3. every copy path's worth is the same in both forks: Rehearser.value at the last shop, BossSells.worth in the last boss, ShopSearch.worth
+F3. every copy path's worth, and every move its copies played, is the same in both forks: Rehearser.value at the last shop, BossSells.worth in the last boss, ShopSearch.worth
     at a shop (each copy deals its own future with H.redeal, so the real one can't come through);
 F4. the steer: Priced's only read of the random state (priced.py H.legendary_ahead, whether the Joker4 stream exists) is false exactly when a
     Legendary has been made this run, which the player saw;
@@ -103,6 +103,18 @@ def main():
     model.eval()
     sim.env.lua.execute(TEST_LUA, sim.H)
     sim.env.lua.execute(REHEARSE_LUA, sim.H)
+    # every copy a chooser makes also hands back the moves it played, so F3 compares what the copies did, not only their (coarse) worths
+    import rehearse
+    traces = []
+
+    def traced(fn):
+        def g():
+            n0 = len(sim.desc)
+            return {"r": fn(), "t": list(sim.desc[n0:])}
+        got = in_a_copy(g)
+        traces.append(got["t"])
+        return got["r"]
+    rehearse.in_a_copy = traced
     load_lua(sim)
     policy = rollout.Policy(sim, model, args)
     few = dict(screen=1, confirm=2, keep=1, rerolls=1)
@@ -130,22 +142,27 @@ def main():
         return f
 
     def worths(o, state):
-        """In a fork, for each copy path that can be asked here and hasn't been twice: its worth (the hidden future changed or not is the
-        caller's)."""
+        """In a fork, for each copy path that can be asked here and hasn't been twice: [its worth, a digest of the moves its copies played]
+        (the hidden future changed or not is the caller's)."""
         out, want = {}, {k for k in ("Rehearser.value", "ShopSearch.worth", "BossSells.worth") if seen["worths"].get(k, 0) < 2}
+
+        def ask(name, f):
+            del traces[:]
+            v = f()
+            out[name] = [v, digest({"t": json.dumps(traces)}), sum(map(len, traces))]
         if "Rehearser.value" in want and sim.H.final_shop(8):
-            out["Rehearser.value"] = parts[2].value(sim, policy, ["end_shop"], NEEDS, "fair", 2)
+            ask("Rehearser.value", lambda: parts[2].value(sim, policy, ["end_shop"], NEEDS, "fair", 2))
         if "ShopSearch.worth" in want and state == "SHOP":
             ss = ShopSearch(futures=2, horizon="boss")
             ss.start("fairness")
-            out["ShopSearch.worth"] = ss.worth(sim, policy, "end_shop", "fair-0")
+            ask("ShopSearch.worth", lambda: ss.worth(sim, policy, "end_shop", "fair-0"))
         if "BossSells.worth" in want and state == "SELECTING_HAND" and sim.H.in_last_boss():
             held = sim.env.jokers_held()
             sells = [i for i in range(len(o["act"])) if str(sim.H.action_desc(i + 1)).startswith("sell_joker")]
             if sells:
                 bs = parts[3]
                 bs.start("fairness")
-                out["BossSells.worth"] = bs.worth(sim, policy, sells[0], set(), set(held), "fair-0")
+                ask("BossSells.worth", lambda: bs.worth(sim, policy, sells[0], set(), set(held), "fair-0"))
         return out
 
     def compare_worths(o, state):
@@ -159,6 +176,7 @@ def main():
         for k in a:
             seen["worths"][k] = seen["worths"].get(k, 0) + 1
             seen["worths_same"][k] = seen["worths_same"].get(k, 0) + (a[k] == b.get(k))
+            seen["copy_moves"] = seen.get("copy_moves", 0) + a[k][2]
 
     class Probe:
         name = "probe"
@@ -201,7 +219,9 @@ def main():
           seen["moves"] >= 100 and seen["moves_same"] == seen["moves"], json.dumps({k: seen[k] for k in ("moves", "moves_same")}))
     for k in ("Rehearser.value", "ShopSearch.worth", "BossSells.worth"):
         n, same = seen["worths"].get(k, 0), seen["worths_same"].get(k, 0)
-        check(f"F3: {k} the same in both forks ({same} of {n})", n >= 1 and same == n, json.dumps(seen["worths"]))
+        check(f"F3: {k}, its worth and every move its copies played, the same in both forks ({same} of {n})", n >= 1 and same == n,
+              json.dumps(seen["worths"]))
+    print(f"     ({seen.get('copy_moves', 0)} moves played in those copies)", flush=True)
 
     # F4: the steer's read of the random state against the history a player saw, over every Spectral/Arcana pick of a few games
     agree, n = 0, 0
