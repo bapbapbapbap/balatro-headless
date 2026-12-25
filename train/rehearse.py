@@ -2,9 +2,10 @@
 
 A joker gets its Gold sticker for being held when a Gold run is won. So in the shop before the ante 8 boss, when the policy
 chooses to leave, this tries what else could be held: each joker on display that still needs a sticker, for a free slot or
-for one joker sold. Every choice is played to the end of the boss by the same policy, in copies of this process whose
-random streams and deck are dealt again from made-up seeds: a copy knows what a player knows, not what this seed holds (the deck
-since 2026-12-21: docs/hypotheses-cplusplus.md, Correction 2026-12-21). The choice with
+for one joker sold. Every choice is played to the end of the boss by the same policy, in copies of this process dealt from the
+player view (harness/view.lua H.deal: the unseen cards, face-down jokers' order and the random streams, from a made-up name): a copy
+knows what a player knows, not what this seed holds (docs/hypotheses-cplusplus.md, Correction 2026-12-21, and 2026-12-24, the
+player-view task). The choice with
 the most new stickers expected (0 if the run is lost) is played in the real run, as ordinary moves.
 
     r = Rehearser(needs)                  needs() -> the joker keys that still have no Gold sticker
@@ -14,7 +15,7 @@ Rehearser(needs, few=10) plays the last-shop rule in a run with that many needed
 2026-12-23, the last-shop task): with none held, leaving is worth 0, so it takes any swap that won in a rehearsal, or else rerolls
 unrehearsed while the money can still pay for a needed joker; from then on no needed joker is sold, in the rehearsals too.
 
-The real game is only read here; everything tried happens in a copy that is thrown away.
+Every read here is of the player view (harness/view.lua); everything tried happens in a copy that is thrown away.
 """
 import json
 import os
@@ -22,59 +23,6 @@ import os
 LAST_ANTE, GOLD, MOVES = 8, 8, 400
 SCREEN, CONFIRM, KEEP, REROLL_N, REROLLS = 4, 20, 4, 8, 8
 
-LUA = r"""
-local H = ...
--- Every random stream of the run, dealt again from a made-up seed, the way Game:start_run sets them up; and the deck shuffled from
--- it. Without the shuffle a copy drew the real hidden cards until the game next shuffled (docs/hypotheses-cplusplus.md, Correction
--- 2026-12-21). pseudoshuffle sorts by sort_id first, so the order dealt depends on the seed and the deck's cards, not their real order.
-function H.redeal(seed)
-  local pr = G.GAME.pseudorandom
-  for k in pairs(pr) do if k ~= "seed" and k ~= "hashed_seed" then pr[k] = pseudohash(k .. seed) end end
-  pr.seed, pr.hashed_seed = seed, pseudohash(seed)
-  if G.deck and G.deck.cards and #G.deck.cards > 1 then G.deck:shuffle("redeal") end
-end
--- The shop before the ante 8 boss
-function H.final_shop(ante)
-  local r = G.GAME.round_resets
-  local big = r.blind_states.Big
-  return G.STATE == G.STATES.SHOP and r.ante == ante and (big == "Defeated" or big == "Skipped") and not G.GAME.won
-end
--- Jokers for sale: key, place, money covers it, room without a sale
-function H.shop_jokers_now()
-  local out, free = {}, #G.jokers.cards < G.jokers.config.card_limit
-  for i, c in ipairs(G.shop_jokers and G.shop_jokers.cards or {}) do
-    if c.ability.set == "Joker" and c.facing ~= "back" then
-      out[#out + 1] = table.concat({ c.config.center.key, i, c.cost, (free or (c.edition and c.edition.negative)) and 1 or 0 }, " ")
-    end
-  end
-  return table.concat(out, "\n")
-end
-function H.joker_room() return #G.jokers.cards < G.jokers.config.card_limit end
--- What each joker would sell for, and whether its sale makes room (a Negative one's doesn't)
-function H.sales_now()
-  local out = {}
-  for i, c in ipairs(G.jokers.cards) do
-    if c:can_sell_card() then out[#out + 1] = table.concat({ i, c.sell_cost, (c.edition and c.edition.negative) and 0 or 1 }, " ") end
-  end
-  return table.concat(out, "\n")
-end
-function H.money_now() return G.GAME.dollars - G.GAME.bankrupt_at end
-function H.reroll_cost() return G.GAME.current_round.reroll_cost end
--- Every joker the shop can deal now, by the game's own pool of each rarity (a given rarity draws nothing at random), and its price as
--- Card:set_cost has it, without an edition or a Rental sticker
-function H.shop_prices()
-  local out = {}
-  for _, rarity in ipairs({ 0, 0.8, 1 }) do
-    for _, k in ipairs((get_current_pool("Joker", rarity, nil, "sho"))) do
-      if k ~= "UNAVAILABLE" then
-        local cost = math.floor((G.P_CENTERS[k].cost + G.GAME.inflation + 0.5) * (100 - G.GAME.discount_percent) / 100)
-        out[#out + 1] = k .. " " .. math.max(1, cost)
-      end
-    end
-  end
-  return table.concat(out, "\n")
-end
-"""
 
 
 def lines(text):
@@ -117,7 +65,7 @@ class Keeping:
 
     def keep(self, o, a):
         """a, or if that sells a needed joker, the policy's best move that doesn't."""
-        held = self.sim.env.jokers_held()
+        held = str(self.sim.H.view_jokers()).split()
 
         def sells(i):
             d = str(self.sim.H.action_desc(i + 1)).split()
@@ -166,7 +114,7 @@ class Rehearser:
                     continue
             for k, price, makes_room in sales:
                 if (room == "1" or makes_room == "1") and float(cost) <= money + float(price):
-                    out.append(([f"sell_joker {k}", f"buy {i}"], {"take": key, "sell": sim.env.jokers_held()[int(k) - 1]}))
+                    out.append(([f"sell_joker {k}", f"buy {i}"], {"take": key, "sell": str(sim.H.view_jokers()).split()[int(k) - 1]}))
         return out
 
     # ---------------- rehearsing ----------------
@@ -177,7 +125,7 @@ class Rehearser:
         def play():
             # Garbage is collected as usual: with it stopped, a long rehearsal hit LuaJIT 2.0's memory ceiling (4 of 596 rehearsal-test
             # games, 2026-12-17).
-            sim.H.redeal(seed)
+            sim.H.deal(seed)
             sim.build_phi = False
             o = sim.observe()
             for text in moves:
@@ -198,7 +146,7 @@ class Rehearser:
                     break
                 if not done:
                     o = sim.observe()
-            return len(set(sim.env.jokers_held()) & needs) if sim.H.game_won else 0
+            return len(set(str(sim.H.view_jokers()).split()) & needs) if sim.H.game_won else 0
         return in_a_copy(play)
 
     def value(self, sim, policy, moves, needs, stage, n):
@@ -250,7 +198,7 @@ class Rehearser:
     def decide(self, sim, policy):
         """The moves to play now: [] = leave."""
         needs = set(self.needs())
-        if self.ruled(needs) and not needs & set(sim.env.jokers_held()):
+        if self.ruled(needs) and not needs & set(str(sim.H.view_jokers()).split()):
             return self.search(sim, policy, needs)
         options, leave = self.choices(sim, needs), ["end_shop"]
         note = {"shop": self.shops, "choices": len(options), "pick": None}
@@ -292,6 +240,4 @@ class Rehearser:
         return i
 
     def final(self, sim):
-        if sim.H.final_shop is None:
-            sim.env.lua.execute(LUA, sim.H)
         return bool(sim.H.final_shop(LAST_ANTE))

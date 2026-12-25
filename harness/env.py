@@ -53,6 +53,8 @@ class BalatroEnv:
         self.H.save_mode = bool(save_mode or count_progress)
         self.H.mode = mode   # "controls" (the game's own controls) or "subsets" (see env.lua)
         self.lua.execute(open(os.path.join(HERE, "env.lua")).read(), self.H)
+        # the player view: the observation, the deck screen, the run's memory, the dealer from the view, the choosers' reads
+        self.lua.execute(open(os.path.join(HERE, "view.lua")).read(), self.H)
         self._acts = None
         self.frames = 0
         self.steps = 0
@@ -88,6 +90,7 @@ class BalatroEnv:
         n = self.H.start_run(back, stake, seed, challenge)
         if n < 0:
             raise RuntimeError("run never settled at start")
+        self.H.view_reset()         # a new run: the player view's memory starts empty (harness/view.lua)
         self._acts = None
         self.frames, self.steps = n, 0
         return self.observe()

@@ -1,22 +1,17 @@
 """The unlock search (roadmap step 5; docs/hypotheses-v7.md, 2026-12-18 10:15 sections). Search at play time, no training: each
 part is a chooser that rollout.play_games asks at every decision of an eval game (`args.chooser`), and that returns the policy's
-move or a better one. A chooser only reads the real game; whatever it tries happens in copies of this process (rehearse.in_a_copy).
+move or a better one. A chooser only reads the player view (harness/view.lua); whatever it tries happens in copies of this process
+(rehearse.in_a_copy), dealt from the view.
 Part 3 (100 unlock runs with rehearsed choices) went on 2026-12-23: the locks' own programs (train/goals.py) replaced it.
 
     FeatCheck()              part 2: at a hand, a play or discard that the game's own check says unlocks a joker
     BossSells(needs)         part 4: a sale in the last boss, rehearsed against keeping the joker
     Chain([c1, c2, ...])     several choosers on one game, each asked in turn
 """
-import os
-
-HARNESS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "harness")
 
 
 def load_lua(sim):
-    """harness/unlock_search.lua on this sim (once)."""
-    if sim.H.feat_moves is None:
-        with open(os.path.join(HARNESS, "unlock_search.lua")) as f:
-            sim.env.lua.execute(f.read(), sim.H)
+    """Nothing to load any more: the reads are harness/view.lua's, in every runtime (kept for the scripts that call it)."""
 
 
 def lines(text):
@@ -25,7 +20,7 @@ def lines(text):
 
 class FeatCheck:
     """Part 2. At every hand decision: if an offered play or discard fires an unlock (the game's own check_for_unlock against a copy
-    of its lock list, unlock_search.lua H.feat_moves), take it: the policy's own move if it is one, else the one it ranks
+    of its lock list, harness/view.lua H.feat_moves), take it: the policy's own move if it is one, else the one it ranks
     highest. Otherwise the policy's move stands."""
     name = "feats"
 
@@ -82,7 +77,7 @@ BOSS_FUTURES, BOSS_MOVES, GOLD = 20, 400, 8
 class BossSells:
     """Part 4 (docs/hypotheses-v7.md, 2026-12-18 10:15, part 4). In the ante 8 Boss Blind of a Gold run, when the policy sells a joker
     that still needs its sticker: the sale against keeping it (the policy's best move that doesn't sell it, and no sale of it for the
-    rest of the boss), each played out by the policy to the end of the run in 20 copies with re-dealt streams. Worth: new stickers held
+    rest of the boss), each played out by the policy to the end of the run in 20 copies dealt from the player view. Worth: new stickers held
     at the win, 0 on a loss. A tie goes to the sale."""
     name = "boss_sells"
 
@@ -108,14 +103,14 @@ class BossSells:
         from rehearse import in_a_copy
 
         def play():
-            sim.H.redeal(seed)
+            sim.H.deal(seed)
             o, done, n = sim.observe(), False, 0
             a = first
             while not done and n < BOSS_MOVES and len(o["act"]):
                 if n:
                     a = policy(o)
                     if keep and sim.H.in_last_boss():
-                        held = sim.env.jokers_held()
+                        held = str(sim.H.view_jokers()).split()
                         if self.sold(sim, a, held) in keep:
                             a = self.instead(sim, policy, o, keep, held)
                 _, _, done = sim.step(a)
@@ -124,7 +119,7 @@ class BossSells:
                     break
                 if not done:
                     o = sim.observe()
-            return len(set(sim.env.jokers_held()) & needs) if sim.H.game_won else 0
+            return len(set(str(sim.H.view_jokers()).split()) & needs) if sim.H.game_won else 0
         return in_a_copy(play)
 
     def choose(self, sim, policy, o, a):
@@ -133,7 +128,7 @@ class BossSells:
         load_lua(sim)
         if not sim.H.in_last_boss():
             return a
-        held = sim.env.jokers_held()
+        held = str(sim.H.view_jokers()).split()
         key = self.sold(sim, a, held)
         if key is None:
             return a
@@ -142,9 +137,6 @@ class BossSells:
         needs = set(self.needs())
         if key not in needs:
             return a
-        from rehearse import LUA
-        if sim.H.redeal is None:
-            sim.env.lua.execute(LUA, sim.H)
         self.n += 1
         alt = self.instead(sim, policy, o, {key}, held)
         seeds = [f"{self.tag}-{self.run}-{self.n}-{k}" for k in range(self.futures)]

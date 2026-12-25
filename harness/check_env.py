@@ -330,6 +330,7 @@ def main():
     R = Replayer(log, args.src, args.profile, args.mods, args.fast)
     R.H.mode = args.mode
     R.lua.execute(open(os.path.join(HERE, "env.lua")).read(), R.H)
+    R.lua.execute(open(os.path.join(HERE, "view.lua")).read(), R.H)
     nodes = sorted(log["nodes"], key=lambda n: n["index"])
     R.map_initial_deck(nodes[0])
     print(f"run {log['run_id']}  seed {log['seed']}  {log['deck_back']}  stake {log['stake']}  {len(nodes)} nodes")

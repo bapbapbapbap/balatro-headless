@@ -3,8 +3,8 @@ the others (`args.chooser`, asked by rollout.play_games at every decision of an 
 tools/play_save.py --challenge-search).
 
 In the shop and in an open pack (never during a hand), the policy's own move and up to 2 others it gives at least 3% are each played,
-then the policy plays on, in copies of this process (rehearse.in_a_copy) whose random streams and deck are dealt again from made-up
-seeds (rehearse.LUA H.redeal); the same 8 seeds for every choice of one decision. A future is worth the hardest blind it beat,
+then the policy plays on, in copies of this process (rehearse.in_a_copy) dealt from the player view with made-up names (harness/view.lua
+H.deal); the same 8 names for every choice of one decision. A future is worth the hardest blind it beat,
 3 x (ante - 1) + 1, 2 or 3 for Small, Big and Boss (sim progress "hardest"), or 30 for a win. Another move is taken only when its
 mean gain over the policy's move is above 0 and more than one standard error of the paired differences.
 
@@ -12,7 +12,7 @@ mean gain over the policy's move is above 0 and more than one standard error of 
                                        # plus phi_build / 10
     a = s.choose(sim, policy, o, a)    # policy: rollout.Policy (policy(o), policy.probs(o))
 
-The real game is only read here; everything tried happens in a copy that is thrown away.
+Every read here is of the player view (harness/view.lua); everything tried happens in a copy that is thrown away.
 """
 import math
 
@@ -41,11 +41,6 @@ class ShopSearch:
         """A new run: run names it, so its made-up futures are its own and the same every time."""
         self.run, self.n, self.seen, self.log = run, 0, 0, []
 
-    def _lua(self, sim):
-        if sim.H.redeal is None:
-            from rehearse import LUA
-            sim.env.lua.execute(LUA, sim.H)
-
     # ---------------- one choice, played out in a copy ----------------
 
     def worth(self, sim, policy, text, seed):
@@ -54,7 +49,7 @@ class ShopSearch:
         horizon, cap = self.horizon, self.cap
 
         def play():
-            sim.H.redeal(seed)
+            sim.H.deal(seed)
             sim.build_phi = False           # phi_build is read once at the end, if at all
             o = sim.observe()
             i = Rehearser.find(sim, o, text)
@@ -93,7 +88,6 @@ class ShopSearch:
         others = [i for i in sorted(range(len(p)), key=lambda i: (-p[i], i)) if i != a and p[i] >= self.floor][:self.choices - 1]
         if not others:
             return a
-        self._lua(sim)
         self.n += 1
         texts = [str(sim.H.action_desc(i + 1)) for i in [a] + others]
         seeds = [f"{self.tag}-{self.run}-{self.n}-{k}" for k in range(self.futures)]

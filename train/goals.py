@@ -1,7 +1,7 @@
 """C+++ goals compiled into algorithms (docs/hypotheses-cplusplus.md, 2026-12-22, the cplus3-machine task). Search at play time, no training. The idea
 that every goal never reached is a condition that becomes an algorithm is chud's; the code is Claude's. Not connected to tools/play_save.py yet.
 
-compile_goals(sim, locked) reads each locked joker's unlock_condition from the game (G.P_CENTERS) and returns a Program for every one. A Program says
+compile_goals(sim, locked) reads each locked joker's unlock_condition from the game's card definitions and returns a Program for every one. A Program says
 which deck, stake and mode to play and what to add to the policy's own play. Seven moves cover them all:
   FIRE   an offered play or discard that the game's own check says unlocks it: take it
   DIG    a set of cards is wanted in hand at once: throw away everything else until they're there
@@ -11,56 +11,12 @@ which deck, stake and mode to play and what to add to the policy's own play. Sev
   CAP    never hold more than n jokers
   GO     play on in Endless Mode after the win (a feat that isn't a win), or skip blinds (a win within n rounds)
 A run whose deck was dealt too little of the target is given up before its first move.
-Everything else is the policy's. Runner(program) is a chooser for rollout.play_games (args.chooser)."""
+Everything else is the policy's. Runner(program) is a chooser for rollout.play_games (args.chooser). Every read is of the player view
+(harness/view.lua: the card definitions and the profile as the collection shows them, and the run as the screen shows it)."""
 from dataclasses import dataclass, field
 
 import savelist
 
-LUA = r"""
-local H = ...
-local function id(c) return c:get_id() end
-function H.g_cards()   -- "<where> <rank> <suit> <enhancement>" for every card: h = in hand (in order), d = elsewhere
-  local out, inhand = {}, {}     -- a hand card lying face down is "h 0 ? ?", and counts among the others: a player knows the deck, not its place
-  for _, c in ipairs(G.hand and G.hand.cards or {}) do if c.facing == "back" then out[#out+1] = "h 0 ? ?" else inhand[c] = true; out[#out+1] = "h "..id(c).." "..c.base.suit.." "..c.config.center.key end end
-  for _, c in ipairs(G.playing_cards or {}) do if not inhand[c] then out[#out+1] = "d "..id(c).." "..c.base.suit.." "..c.config.center.key end end
-  return table.concat(out, "\n") end
-function H.g_find(kind, cards)   -- index of the offered action of this kind with exactly these hand positions
-  for i, a in ipairs(H._encoded_actions or {}) do if a.type == kind and table.concat(a.cards or {}, ",") == cards then return i end end
-  return 0 end
-function H.g_uses()   -- "<index> <key> <cards>" for each offered use of a held consumable
-  local out = {}
-  for i, a in ipairs(H._encoded_actions or {}) do if a.type == "use_consumable" then
-    out[#out+1] = i.." "..G.consumeables.cards[a.i].config.center.key.." "..((a.cards and #a.cards > 0) and table.concat(a.cards, ",") or "-") end end
-  return table.concat(out, "\n") end
-function H.g_face_up(i)   -- the offered action i touches no hand card that lies face down
-  for _, k in ipairs(H._encoded_actions[i].cards or {}) do if G.hand.cards[k].facing == "back" then return false end end
-  return true end
-function H.g_sell_up_to(n)   -- the offered sale worth most, if dollars and every offered sale together reach n; else 0
-  local total, top, at = G.GAME.dollars, -1, 0
-  for i, a in ipairs(H._encoded_actions or {}) do
-    local c = a.type == "sell_joker" and G.jokers.cards[a.i] or a.type == "sell_consumable" and G.consumeables.cards[a.i]
-    if c then total = total + c.sell_cost; if c.sell_cost > top then top, at = c.sell_cost, i end end end
-  return total >= n and at or 0 end
-function H.g_offers()   -- "<buy|pick|open_pack|redeem> <i> <key>"; a playing card for sale is "playing_card"
-  local out = {}
-  local function add(k, area) for i, c in ipairs(area and area.cards or {}) do
-    local card = k == "buy" and (c.ability.set == "Default" or c.ability.set == "Enhanced")
-    out[#out+1] = k.." "..i.." "..(card and "playing_card" or c.config.center.key) end end
-  if G.STATE == G.STATES.SHOP then add("buy", G.shop_jokers); add("open_pack", G.shop_booster); add("redeem", G.shop_vouchers) elseif G.pack_cards then add("pick", G.pack_cards) end
-  return table.concat(out, "\n") end
-function H.g_turns() local r = G.GAME.current_round; return r.hands_left.." "..r.discards_left end
-function H.g_played(h) return G.GAME.hands[h] and G.GAME.hands[h].played or 0 end
-function H.g_seen(k) return G.P_CENTERS[k].discovered and 1 or 0 end
-function H.g_makers()   -- what each consumable makes, from the game: "<key> suit|mod|planet <what>"
-  local out = {}
-  for k, v in pairs(G.P_CENTERS) do local c = v.config or {}
-    if v.consumeable then
-      if c.suit_conv then out[#out+1] = k.."|suit|"..c.suit_conv end
-      if c.mod_conv and c.mod_conv:sub(1,2) == "m_" then out[#out+1] = k.."|mod|"..c.mod_conv end
-      if v.set == "Planet" and c.hand_type then out[#out+1] = k.."|planet|"..c.hand_type..(c.softlock and "|secret" or "") end
-    end end
-  table.sort(out); return table.concat(out, "\n") end
-"""
 
 
 @dataclass
@@ -90,9 +46,6 @@ def compile_goals(sim, locked):
     """locked: the joker keys a new profile starts without (env.locked_keys()["Joker"] on a new save). Two jokers that start unlocked
     (Dusk, Ride the Bus) still carry an old condition in the game's table, so the condition alone isn't enough."""
     from env import to_py
-    G = sim.env.lua.globals().G
-    if sim.H.g_makers is None:
-        sim.env.lua.execute(LUA, sim.H)
     make, secret, planets = {}, {}, set()
     for line in str(sim.H.g_makers()).split("\n"):
         k, kind, what, *s = line.split("|")
@@ -103,7 +56,7 @@ def compile_goals(sim, locked):
                 secret[what] = k
     out = {}
     for k in sorted(locked):
-        c = G.P_CENTERS[k]
+        c = sim.H.view_center(k)
         u = to_py(c.unlock_condition) if c.unlock_condition else None
         if not u:
             continue
@@ -301,12 +254,9 @@ class Runner:
 
     # ---------------- the chooser ----------------
     def choose(self, sim, policy, o, a):
-        from unlock_search import lines, load_lua
-        load_lua(sim)
-        if sim.H.g_makers is None:
-            sim.env.lua.execute(LUA, sim.H)
+        from unlock_search import lines
         p, st = self.p, sim.H.state_name()
-        if sim.env.lua.globals().G.P_CENTERS[p.goal].unlocked:
+        if sim.H.view_center(p.goal).unlocked:
             return a
         if sim.steps == 0 and (p.dig or p.deal):
             self.dig(sim, policy, o, a)
@@ -341,7 +291,7 @@ class Runner:
         if p.avoid and st == "SELECTING_HAND" and self.hand(sim, o, a) == p.avoid:
             a = next((i for i in policy.ranked(o) if self.hand(sim, o, i) != p.avoid), a)
             self.log.append("avoid")
-        if p.cap and len(sim.env.jokers_held()) >= p.cap:
+        if p.cap and len(str(sim.H.view_jokers()).split()) >= p.cap:
             offers = {f"{k} {i}": c for k, i, c in (ln.split() for ln in str(sim.H.g_offers()).split("\n") if ln)}
             bad = lambda i: offers.get(" ".join(str(sim.H.action_desc(i + 1)).split()[:2]), "").startswith("j_")
             if bad(a):
@@ -360,20 +310,19 @@ class Runner:
 def compile_vouchers(sim, locked):
     """{voucher: Program} for every locked voucher. cplus2u, 891 runs in, still lacks three: they have moves. The others come with play."""
     from env import to_py
-    G, out = sim.env.lua.globals().G, {}
+    out = {}
     moves = {"blank_redeems": dict(get={"v_blank"}), "c_playing_cards_bought": dict(get={"v_magic_trick", "playing_card"}),
-             "run_redeem": dict(get={k for k, v in G.P_CENTERS.items() if v.set == "Voucher"}, deck="b_zodiac", endless=True),
+             "run_redeem": dict(get=set(str(sim.H.view_set_keys("Voucher")).split()), deck="b_zodiac", endless=True),
              "ante_up": dict(endless=True)}
     for k in sorted(locked):
-        u = to_py(G.P_CENTERS[k].unlock_condition)
+        u = to_py(sim.H.view_center(k).unlock_condition)
         out[k] = Program(k, f"{u['type']} {u['extra']}", play_on="" if u["type"] in moves else "comes with play", **moves.get(u["type"], {}))
     return out
 
 
 def compile_decks(sim, gold):
     """{deck: Program} for every deck without a Gold win: win on it, stake by stake as the game opens them, after its own lock."""
-    G = sim.env.lua.globals().G
-    return {d: Program("gold " + d, "win at Gold", deck=d, stake=8, after=None if G.P_CENTERS[d].unlocked else d)
+    return {d: Program("gold " + d, "win at Gold", deck=d, stake=8, after=None if sim.H.view_center(d).unlocked else d)
             for d in sim.env.deck_keys() if d not in gold}
 
 
@@ -390,9 +339,9 @@ def compile_stakes(sim, gold, locks):
     """{joker: Program} for every joker without a Gold sticker. The condition is the game's set_joker_win: held when a run is won, at that run's
     stake. So: GET it, HOLD it, win at Gold. A locked joker isn't dealt, so its unlock program (locks: compile_goals) comes first (`after`).
     Legendaries are only made by The Soul, from Arcana and Spectral packs."""
-    G, out = sim.env.lua.globals().G, {}
+    out = {}
     for k in sorted(set(sim.env.joker_keys()) - set(gold)):
-        c = G.P_CENTERS[k]
+        c = sim.H.view_center(k)
         soul = c.rarity == 4
         p = Program("stake " + k, f"win at Gold holding {c.name}", deck="b_blue", stake=8, get={"c_soul"} if soul else {k},
                     packs=("p_arcana", "p_spectral") if soul else ("p_buffoon",), play_on="the policy wins the run")
@@ -416,12 +365,11 @@ class Stake:
 
     def pays(self, sim, o):
         """({move: stickers it adds}, {offer: card key}) for the moves that add or lose one."""
-        if sim.stake != 8 or not self.reward or sim.H.state_name() == "SELECTING_HAND" and not sim.env.jokers_held():
+        held = str(sim.H.view_jokers()).split()
+        if sim.stake != 8 or not self.reward or sim.H.state_name() == "SELECTING_HAND" and not held:
             return {}, {}
-        if sim.H.g_makers is None:
-            sim.env.lua.execute(LUA, sim.H)
         ps = list(self.programs().values())
-        missing, held = {p.joker for p in ps}, sim.env.jokers_held()
+        missing = {p.joker for p in ps}
         soul = any("c_soul" in p.get for p in ps)
         packs = tuple({x for p in ps for x in p.packs})
         offer = {f"{k} {i}": c for k, i, c in (ln.split() for ln in str(sim.H.g_offers()).split("\n") if ln)}
@@ -457,34 +405,20 @@ class Stake:
 
 # ---------------- the collection: pick everything up once ----------------
 
-COLLECT = r"""
-local H = ...
--- What is on offer and what a skip would give: "<move> <i> <key>"
-function H.g_shelf()
-  local out = {}
-  local function add(k, area) for i, c in ipairs(area and area.cards or {}) do out[#out+1] = k.." "..i.." "..c.config.center.key end end
-  if G.STATE == G.STATES.SHOP then add("buy", G.shop_jokers); add("open_pack", G.shop_booster); add("redeem", G.shop_vouchers)
-  elseif G.pack_cards then add("pick", G.pack_cards) end
-  if G.STATE == G.STATES.BLIND_SELECT and G.GAME.blind_on_deck ~= "Boss" then
-    out[#out+1] = "skip_blind 0 "..tostring((G.GAME.round_resets.blind_tags or {})[G.GAME.blind_on_deck]) end
-  return table.concat(out, "\n") end
-"""
 
 
 def compile_collection(sim):
     """{key: Program} for everything not picked up yet. A tag is discovered by skipping the blind that offers it, a voucher by redeeming it (an
     upgrade needs its base voucher in the same run), a pack by opening it, a card by taking it, a blind by meeting it."""
     from env import to_py
-    if sim.H.g_shelf is None:
-        sim.env.lua.execute(COLLECT, sim.H)
-    G, out = sim.env.lua.globals().G, {}
+    out = {}
     how = {"Tag": "skip the blind that offers it", "Voucher": "redeem it", "Booster": "open it", "Blind": "meet it", "Edition": "take a card that has it",
            "Back": "unlock the deck"}
     for k in sorted(savelist.left(sim, "collect")):
-        st = "Blind" if G.P_BLINDS[k] else "Tag" if G.P_TAGS[k] else G.P_CENTERS[k].set
+        st = str(sim.H.view_kind(k))
         p = Program("collect " + k, how.get(st, "take it"), get={k})
         if st == "Voucher":
-            c = G.P_CENTERS[k]
+            c = sim.H.view_center(k)
             p.needs = list((to_py(c.requires) or {}).values()) if isinstance(to_py(c.requires), dict) else list(to_py(c.requires) or [])
             p.condition = to_py(c.unlock_condition) if c.unlocked is False else None
         out[k] = p

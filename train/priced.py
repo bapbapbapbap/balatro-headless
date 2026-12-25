@@ -13,7 +13,9 @@ raise the rare jokers', so the values are a one-step improvement on that play, n
 While every open box is a Legendary (V about 0), it also looks for The Soul (docs/hypotheses-cplusplus.md, 2026-12-24, before fresh-003): an Arcana or
 Spectral pack opened where add7 ends the shop, a Small or Big Blind skipped for a Charm or an Ethereal Tag, each worth P(Soul) x the pool's mean value.
 The harness gives every run its seed, so the Gold Stake's steer (generate_starting_seed) never runs and The Soul draws from the whole pool, unless
-the save deals its Gold seeds by the game's test (play_save.py --gold-steer, steered=True): then a run's first Soul makes an open Legendary.
+the save deals its Gold seeds by the game's test (play_save.py --gold-steer, steered=True): then a run's first Soul makes an open Legendary. Whether
+that first one is still to come is the player view's memory (a Legendary on screen this run, harness/view.lua), not the random state (finding A2).
+Every read is of the player view; with jokers face down (Amber Acorn) they are the ones dealt to their slots (finding A3).
 
     c = Priced(open_jokers, deck, deck_open)     open_jokers() -> the jokers without a Gold sticker; deck_open() -> the deck's Gold box is open
     a = c.choose(sim, policy, o, a)              a chooser for rollout.play_games (args.chooser); a: add7's own move
@@ -25,53 +27,11 @@ import os
 
 import numpy as np
 
-from counts import LUA as COUNTS_LUA, Counts
-from rehearse import LUA as SHOP_LUA, LAST_ANTE, lines
+from counts import Counts
+from rehearse import LAST_ANTE, lines
 
 GOLD, REST_ON = 8, 10           # REST_ON: Gold wins under each pooled p, as under the win-counts test's prices
 SOUL = "c_soul"
-SOUL_LUA = r"""
-local H = ...
--- The Soul in the open pack: its place, or nothing
-function H.pack_souls()
-  local out = {}
-  for i, c in ipairs(G.pack_cards and G.pack_cards.cards or {}) do
-    if c.config.center.key == "c_soul" then out[#out + 1] = tostring(i) end
-  end
-  return table.concat(out, "\n")
-end
--- The Legendaries The Soul can make now, by the game's own pool (a given rarity draws nothing at random)
-function H.legendary_pool()
-  local out = {}
-  for _, k in ipairs((get_current_pool("Joker", 1, true, "sou"))) do if k ~= "UNAVAILABLE" then out[#out + 1] = k end end
-  return table.concat(out, "\n")
-end
--- The run's first Legendary is still to be drawn: create_card hasn't used the Joker4 pool's stream yet
-function H.legendary_ahead() return G.GAME.pseudorandom["Joker4"] == nil end
--- create_card rolls a pack's Tarot or Spectral card for The Soul only while it isn't banned and no Soul card exists, unless Showman is held
-function H.soul_rolls()
-  return not G.GAME.banned_keys["c_soul"] and not (G.GAME.used_jokers["c_soul"] and next(find_joker("Showman")) == nil)
-end
--- The Arcana and Spectral packs in the shop: place, cards (Card:open deals ability.extra), price
-function H.soul_packs()
-  local out = {}
-  for i, c in ipairs(G.shop_booster and G.shop_booster.cards or {}) do
-    local kind = c.config.center.kind
-    if kind == "Arcana" or kind == "Spectral" then out[#out + 1] = table.concat({ i, c.ability.extra, c.cost }, " ") end
-  end
-  return table.concat(out, "\n")
-end
--- The cards of the pack the tag a skip gives opens (the Tag in the blind's box, the one G.FUNCS.skip_blind adds); tag.lua: the Charm Tag opens
--- p_arcana_mega_1 or _2, the Ethereal Tag p_spectral_normal_1. 0 for any other tag
-local TAG_PACK = { tag_charm = "p_arcana_mega_1", tag_ethereal = "p_spectral_normal_1" }
-function H.skip_pack()
-  local deck = G.GAME.blind_on_deck
-  local box = (deck == "Small" or deck == "Big") and G.blind_select_opts and G.blind_select_opts[deck:lower()]
-  local e = box and box:get_UIE_by_ID("tag_container")
-  local pack = e and e.config.ref_table and TAG_PACK[e.config.ref_table.key]
-  return pack and G.P_CENTERS[pack].config.extra or 0
-end
-"""
 LOOKS = ("open_pack", "skip_blind")       # moves made only to look for The Soul
 SOUL_ROLL = 0.997              # create_card: a card is The Soul when pseudorandom(...) > 0.997
 
@@ -171,12 +131,9 @@ class Priced:
         self.v = self.prices.values(self.open_jokers())
         if not self.v:
             return a
-        for name, code in (("final_shop", SHOP_LUA), ("sale_catches", COUNTS_LUA), ("soul_packs", SOUL_LUA)):
-            if sim.H[name] is None:
-                sim.env.lua.execute(code, sim.H)
         if state == "BLIND_SELECT" and own[0] != "sell_joker" and not self.hunting(sim):
             return a
-        cards, ante = sim.env.jokers_held(), int(sim.H.shop_ante())
+        cards, ante = str(sim.H.view_jokers()).split(), int(sim.H.shop_ante())
         found = self.deviation(sim, policy, o, own, state, cards, ante)
         if found is None:
             return a
