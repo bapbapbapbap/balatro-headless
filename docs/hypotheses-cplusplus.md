@@ -1234,3 +1234,51 @@ run number. A1 changes add7's inputs, so a save played after it is a new attempt
 
 **Also for the SPEC:** the game's pause menu shows the run's seed in every run (`UI_definitions.lua` 2236). Rule B ("what a player sees") would let an agent
 read it, and with the game's code the seed gives the run's whole future. Claude's recommendation: the SPEC says plainly that the agent never reads the seed.
+
+## Added 2026-12-24, the player-view task: play reads only the player view, and whatever it lacks is dealt from the view; registered before the code
+
+**The goal (chud's):** one fresh save taken to C+++ as fast as it goes, by a bot that sees only what a player sees, so it can stand as Cplus3's entry #1.
+fresh-003 can't (A1 to A3 of the audit above). The save played after this merge is the candidate. **The single-issue framing is chud's; the design below is
+Claude's, reviewed by chud.**
+
+**The issue.** Play code reads the live game state, so "only what a player sees" is enforced nowhere and only checked afterwards. The audit found four leaks
+(A1 to A4) and the copies' gap (a copy redeals the streams and the deck but keeps what lies face down). Fixing them one by one leaves the next one possible.
+
+**The rule.** Play reads only the player view. Whatever the view doesn't hold that a decision or a copy needs is dealt from the view, sampled from what the
+player knows is possible, never read from the game. Decisions and copies follow the same rule.
+
+**Design (Claude's):**
+- **One module, `harness/view.lua`,** loaded into every runtime after `env.lua`. It has two halves:
+  - *The view:* what the screen shows (the observation `H.observe`, moved here from `env.lua` unchanged), the deck screen's "remaining" list as
+    `G.UIDEF.view_deck(true)` lists it (`UI_definitions.lua` 3264, 3295: cards in the draw pile **and** every card drawn face down, `ability.wheel_flipped`,
+    which `cardarea.lua` 41 sets for The House, The Wheel, The Mark and The Fish alike), and the view's memory of the run, kept from what each decision showed
+    (a Legendary has been on screen; the jokers last seen face up, which are the ones Amber Acorn turns over and shuffles, `blind.lua` 190). Every read a
+    chooser makes of the game (priced's, the last-shop rule's, the lock programs', the win-counts rule's, FeatCheck's) is a function of this module.
+  - *The dealer from the view, `H.deal(name)` / `H.undeal()`:* the unseen pool (the deck screen's remaining list) is dealt again at random to its slots:
+    face-down hand cards, the draw pile, face-down discards; face-down jokers are put in a random order among their slots; the random streams are replaced by
+    a fresh table holding only a made-up seed (so not even which streams exist is left, the A2 read). `H.undeal` puts everything back exactly.
+- **A decision is made in a dealt world.** At each decision of a save's play, `H.deal` runs first; add7's encoder and action values, Jokerless's, and every
+  chooser read that world, never the real one; then `H.undeal`, and the chosen move (a position, as now) is played in the real game. A runtime check
+  (`Sim.observe` with `fair` set) refuses an observation outside a dealt world. With nothing face down, the dealt world differs from the real one only in the
+  deck's order and the streams, which the audit showed no reader uses, so add7's moves don't change there.
+- **Face-down cards are sampled, not shown as unknown.** add7 never trained on an unknown face (its play rows always carried the real faces), so where
+  something lies face down, the decision is dealt K times, each sample encoded as an ordinary state (face-down tokens masked as in training), and add7's move
+  probabilities averaged over the K samples (perfect-information sampling; its known bias is optimism). Choosers read sample 1, and add7's averaged
+  probabilities where they ask the policy about this decision. K is chosen by measurement on fresh-003's face-down states: the K past which the chosen move
+  stops changing, against K = 64.
+- **A copy is a sample from the view.** `H.redeal` is replaced by `H.deal` in every copy (Rehearser, BossSells, ShopSearch): face-down hand cards and
+  face-down jokers' order are dealt too.
+- **The agent's own randomness** (samples, copies, temperature) is named by the attempt, the run's number and the decision count, never the seed string (A4).
+- **Enforced:** a check in `tools/check_repo.py`: no play code reads `G`, `pseudorandom`, the seed or the deck's cards, outside one allowed list, each file
+  with a one-line reason. `tests/fairness_check.py`: in the changed fork, face-down cards' identities are also swapped within the unseen pool and face-down
+  jokers reordered. D1 must pass; with the view's face-down handling taken out of the deal, it must fail.
+- **One bot per save:** each run line carries `view` (this design's version); `tools/play_save.py` refuses to continue a save with any run without it.
+
+**Predictions (Claude's, made before the code):**
+- V1. Old saves still verify: V2 (fresh-003's first 20 runs) passes on the untouched game and the fast sim on this branch.
+- V2. The share of fresh-003's decisions with something face down is under 5%, and fewer than 1 run in 3 meets a boss that turns cards over.
+- V3. K = 8 or fewer: past it, the move chosen agrees with K = 64's at 95% or more of face-down decisions.
+- V4. The view costs under 10% of a run's time on 1 worker, and the view with the samples under 25% in all (same 20 seeds, before and after).
+- V5. Every move fresh-003 used is still reachable; the unlock moves stay on face-up cards only, as before, so none of them needs a sample.
+
+**No paired test:** the next save is the result. The bound on how far the fixed bot can differ from priced is the share of decisions sampled (V2).
