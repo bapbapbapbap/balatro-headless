@@ -4,7 +4,7 @@
 3. the collection is the game's own count: what is missing plus what is discovered is 340;
 4. Stake at reward 0 plays the policy's own game, move for move;
 5. the moves on built states: DIG fires with five Jacks in hand and not with four in the deck, and keeps its last discard; a face-down card is
-   never read or fired; a deal short of the target is given up; FIRE sells at $400 and not below; AVOID never plays a Pair, in whole games;
+   never read or fired; no deal is given up, and Strength, Death and The Moon are used where they make the target cards; FIRE sells at $400 and not below; AVOID never plays a Pair, in whole games;
 6. 16 voucher, 15 deck and 20 challenge programs; the profile bar is the game's own;
 7. Brainstorm's program unlocks Brainstorm, and that run replays from its moves with the sim's fast paths off: locked before, unlocked after.
 
@@ -120,9 +120,26 @@ def main():
         except goals.GiveUp:
             return True
         return False
-    from dataclasses import replace
-    check("a deal of 13 Diamonds is given up when 22 are asked for, and played when 13 are; 4 Jacks can't make five, so they are given up",
-          gives_up(locks["j_rough_gem"]) and not gives_up(replace(locks["j_rough_gem"], deal=13)) and gives_up(replace(locks["j_hit_the_road"], deal=4)))
+    erratic = [k for k, p in locks.items() if p.deck == "b_erratic"]
+    check(f"no deal is given up (no Erratic reroll): the {len(erratic)} Erratic programs ({', '.join(sorted(erratic))}) play a deal of 13 Diamonds "
+          "and no Jacks, and ask for no cards dealt", len(erratic) >= 5 and not any(gives_up(locks[k]) for k in erratic)
+          and not any(locks[k].deal for k in locks))
+
+    def hold(key, ranks):
+        """deal(0)'s hand made Twos of Spades but for these positions (game card keys), with `key` held."""
+        o = deal(0)
+        sim.env.lua.execute("""local key, at = ...
+          for i, c in ipairs(G.hand.cards) do c:set_base(G.P_CARDS[at[i] or 'S_2']) end
+          local c = create_card('Tarot', G.consumeables, nil, nil, nil, nil, key); c:add_to_deck(); G.consumeables:emplace(c)""",
+                            key, sim.env.lua.table_from(ranks))
+        return sim.observe()
+    m = move("j_hit_the_road", hold("c_strength", {4: "H_T", 5: "S_T"}))
+    check(f"Hit the Road makes Jacks: Strength on two Tens ({m})", m == "use_consumable 1 4,5")
+    m = move("j_hit_the_road", hold("c_death", {3: "C_J"}))
+    check(f"and Death copies a Jack ({m})", m.startswith("use_consumable 1 ") and m.endswith(" src 3") and "3" in m.split()[2].split(","))
+    m = move("j_seeing_double", hold("c_moon", {2: "H_7", 6: "D_7"}))
+    check(f"Seeing Double makes 7s of Clubs: The Moon on the other 7s ({m})", m.startswith("use_consumable 1 ")
+          and {"2", "6"} <= set(m.split()[2].split(",")))
     o = deal(0)
     sim.env.lua.execute("local c = create_card('Joker', G.jokers, nil, nil, nil, nil, 'j_egg'); c:add_to_deck(); G.jokers:emplace(c); G.GAME.dollars = 399")
     o = sim.observe()
