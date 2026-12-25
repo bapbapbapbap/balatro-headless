@@ -1355,3 +1355,68 @@ the game does it and other unseen cards dealt into their slots: the same decisio
 under that name wherever they are reported. fresh-001 to fresh-003 likewise. The candidate for Cplus3's entry #1 is the first of fresh-004 onward to reach
 C+++ (`fresh-saves/run.sh` in the work folder: 9 side by side, refuses to start while overnight/run.sh runs, writes the log header's hardware, workers and
 attempts on the machine; each run line carries `sim_steps`).
+
+## Added 2026-12-25, the cplus3-judge task: the judge owns the game and the agent is another process that gets only the player view; registered before the code
+
+**The goal (chud's):** C+++, the benchmark for 100%ing Balatro (the 525 boxes, fewest runs in one attempt from a fresh profile). The 525 and the score are
+chud's and settled. This task is the fairness part only: the run count, the seeds and "only what a player sees" verified for any entrant, by construction,
+not audited after the fact for one. **The redesign is Claude's, from the prior-art search chud asked for (NetHack Challenge 2021, ACPC, Kaggle environments,
+MineRL, the Hearthstone AI competition); chud merges it or not.**
+
+**The issue.** A C+++ log is written by the entrant, so replaying it shows only that the moves were legal. A log with a run deleted still replays, chosen
+seeds still replay, and an open-loop plan found with the seed still replays (Machado et al., JAIR 2018, sec. 5). player-view fixed the last one inside
+chud's bot, by a rule checked in the repo. Every benchmark in the prior art fixes all three the same way: **the judge owns the game process; the agent is
+another process that gets only the player's view and sends only moves.**
+
+**Design (Claude's, reviewed by chud):**
+- **The judge, `tools/cplus3_judge.py`,** starts a fresh profile, draws every seed, counts every run and every sim step (copies included), times the wall
+  hours and writes the attempt's C+++ log (`docs/cplus3-log.md`, header filled by the judge, `judged: true` with its commit). It plays on the fast sim as
+  saves do; the log is proven afterwards on the untouched game by `verify`.
+- **The agent is a separate process in a sandbox.** Its only channel is JSON lines on stdin/stdout. No network, no read access to the judge's files, the
+  profile, the log or the judge's process. Docker, bubblewrap and sudo are not on chud's WSL; unprivileged user namespaces are (measured 2026-12-25:
+  `unshare -Urnmpf` gives a new user, network, mount and PID namespace). So the sandbox is built from them: an empty network namespace, its own PID
+  namespace and /proc, and a new root holding only the system's programs and libraries, the venv and the agent's own folder, all read-only, with a private
+  /tmp. What it leaves open is written in `docs/cplus3-judge.md`.
+- **The protocol (`docs/cplus3-judge.md`).** To the agent: the player view (player-view's module, serialized), the legal moves as plain moves
+  (`train/cplus3log.py`'s vocabulary), the run's outcome marks as the screen shows them, and between runs the menu (deck and stake, or challenge, among those
+  the profile can start; reopen; save-and-continue; Endless Mode) with the profile as the collection and stake screens show it. From the agent: one plain
+  move, `abandon` (quit the run to the main menu, as a player can), or search copies: `copy` (a world dealt from the view by player-view's copy rule,
+  `H.deal`), `read` (a fixed list of harness readers in a copy: add7's encoder and values, the chooser reads), `step`, `drop`. Every step in a copy is a
+  sim step, counted by the judge. A copy is served by the judge (dealt in place, forked into its own process the first time it is stepped), so the agent
+  never holds the game.
+- **Seeds come from the judge's entropy** (`os.urandom`), drawn as the game's `random_string(8, ...)` draws each character (`functions/misc_functions.lua`
+  270: 1-9 with odds 0.3, A-N 0.385, P-Z 0.315; no 0, no O), never from the cursor, which a bot driving the real game could steer. At Gold the judge redraws
+  exactly as `generate_starting_seed` does (219: until the seed's first Legendary has no Gold sticker, when some do and some don't), with the game's own test.
+  The seed is never sent to the agent; each run's log line is written only after the run ends, at a path the agent isn't given. Test-injected seeds exist
+  for the checks only and the production judge refuses them. This replaces play_save's dealer (`--gold-steer`, seeds from save names) for new attempts;
+  saves started before this merge stay launchable as they were.
+- **The seed in the pause menu is not part of the view** (closes Cplus3 SPEC's open question as Claude recommended).
+- **chud's bot as an agent, `train/agent_main.py`:** the same code as `tools/play_save.py` (add7, v7xs-jokerless, priced, the lock programs, FeatCheck, the
+  C+++ order) on a stand-in for the Sim whose every read goes through the protocol: the real game only through the decision message, everything else in a
+  copy, the profile through menu reads. A read with no protocol form raises; no side channel is added.
+- **Three tables on Cplus3:** ranked = rerun attempts (someone other than the agent's author runs the pinned judge), listed = self-judged attempts (with the
+  attempts the entrant played) and logged attempts (the entrant's own log; legal moves and a full bar only).
+
+**Checks (`tests/cplus3_judge_check.py`, launch check `cplus3-judge`; 1 worker, under 5 minutes each):** J1 a hostile agent that searches files,
+environment, /proc and the network for the current run's seed or the log finds neither in the sandbox, and finds them outside it (sensitivity). J2 two games
+equal in the view and different in everything hidden send byte-identical messages to the agent; with `H.view_hides` off it fails (sensitivity). J3 on 20 runs
+with test-injected seeds the agent through the judge makes the same moves as the bot in-process. J4 the judge's log of those runs passes `verify` on the
+untouched game with matching boxes. J5 10,000 judge seeds use the game's alphabet and length, every Gold seed passes the game's own test, injection is refused
+outside tests. J6 time per run through the judge against in-process on the same 20 seeds.
+
+**Measured before the code** (`balatro-work/cplus3-judge/measure/rpc_cost.py`, 1 worker, 2026-12-25): a round trip of an observation-sized message (4.7 KB)
+through a child's pipes 0.07 ms, a small one 0.03 to 0.05 ms; the view as one JSON message 0.36 ms (11.3 KB); a fork of the game process with an answer
+back 1.3 ms; a deal and undeal in place 0.03 ms. player-view's speed report: 20 runs of fresh-003's seeds at K = 12 took 139.5 s of play over 4,031
+decisions, 34.6 ms a decision.
+
+**Predictions (Claude's, each from the measurement named):**
+- **J1 hits: 90%.** The namespaces were tried by hand above; the risk is a path the root leaves readable that holds a seed (none should).
+- **J2 hits on the first try: 70%.** player-view's fairness check F1 found the observation equal at 177 of 177 probes; the messages add serialized view
+  fields the observation didn't carry (the deck screen's remaining list, the view's memory), each a new place for a difference.
+- **J3 hits: 70%.** The copies are the same Lua state forked at the same point as the in-process deal; the risk is a read play makes of the real game that
+  no test has seen (player-view's check 7 is a text check).
+- **J4 hits: 90%**, as player-view's own 20-run save did (204 boxes).
+- **J5 hits: 97%.**
+- **J6: the judge takes 1.04 times the in-process time per run (70% between 1.00 and 1.10).** Per decision about 1.3 ms more: the view message 0.36 ms,
+  about eight round trips at 0.05 to 0.08 ms, an observation's JSON both ways about 0.3 ms; against 34.6 ms a decision that is 3.8%. Forks in searches
+  add 1.3 ms per stepped copy on top of the agent's own fork; priced steps none.
