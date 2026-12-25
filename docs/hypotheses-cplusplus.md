@@ -1524,3 +1524,13 @@ working the game, not playing it. judged-003 is stopped at run 1,371 by chud for
   The least sure: Rough Gem and Onyx Agate (17 or so suit changes in one run, in Endless).
 - E2. The checks that touch the programs (`tests/goals_check.py`, `tools/check_repo.py`) pass.
 - E3. A new save from run 1 (judged-004, chud's) has 0 runs given up at the deal.
+
+## Results 2026-12-25, the erratic-no-reroll task: no deal given up; all five Erratic locks open on a practice profile in 1 to 18 runs; E1, E2 hit
+`tools/goal_programs.py play` on 2 copies of `saves/cplus2u_profile.json` a goal (Rough Gem, Onyx Agate, Seeing Double, Hit the Road, Astronomer),
+3.5 minutes a copy, 10 workers, 82 s wall: **10 of 10 copies unlocked, 0 runs given up at the deal.** Runs to the unlock, the two copies: Hit the Road
+1 and 2 (the first a deal with five Jacks in the first hand: dealt, not rerolled for), Seeing Double 3 and 3 (each with one USE before FIRE), Rough Gem
+4 and 15, Onyx Agate 6 and 8, Astronomer 3 and 18; 63 runs, 0.08 h in all. `goal_programs.py measure` replays every unlock with the fast paths off: 0
+mismatches. For comparison, the reroll gave up 552 runs for Rough Gem and 360 for Seeing Double in judged-003. That is two copies a goal, a short try
+and not a rate; the profile is a later one than a fresh save's at those goals. E1 hit (Rough Gem and Onyx Agate, the least sure, both opened in each
+copy). E2 hit: `tests/goals_check.py` ALL PASS (26 s; its give-up check now asks that no Erratic program gives a deal up, and three new checks: Strength
+on two Tens and Death from a Jack for Hit the Road, The Moon on 7s for Seeing Double), `tools/check_repo.py` ALL PASS. E3 waits on judged-004.
