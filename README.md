@@ -105,4 +105,4 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 
 Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code. chud is the
 author and answers for errors. Who decided, asked, designed, predicted and reviewed each test: [`docs/ledger.md`](docs/ledger.md)
-(through 2026-12-18; each later section of the record names its own). Contact: jacobhadji05@gmail.com
+(to 2026-12-24). Contact: jacobhadji05@gmail.com
