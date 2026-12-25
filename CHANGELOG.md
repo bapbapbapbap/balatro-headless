@@ -3,6 +3,13 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-25: acorn-deal
+### Fixed
+- `harness/view.lua` `H.deal`: a face-down joker is dealt only among face-down slots that show the same sell button and price (eternal, sell cost), as
+  the game still shows them face down. judged-001 stopped on it (run 127, Amber Acorn: a dealt world offered the eternal Blueprint's sell).
+  `tests/fairness_check.py`'s other world follows the same rule, and its D2 gives the turned jokers one sell price so they can still be moved. New check `tests/acorn_deal_check.py` (launch check `acorn-deal`), with
+  judged-001's stopped state as a fixture.
+
 ## 2026-12-24: front page for C+++
 ### Changed
 - `README.md` leads with C+++ (100% of the game on one save): fresh-003's 7,365 runs and 2.88 h by step, the first

@@ -117,6 +117,9 @@ CHECKS = {
     "fairness": ("play reads only the player view: with everything a player can't see changed (seed, streams, draw order, face-down cards "
                  "and jokers), the same inputs, moves and copies' worths and moves; D1 passes, and fails with the face-down mask taken out",
                  ["tests/fairness_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
+    "acorn-deal": ("a face-down joker shows its sell button and price: on judged-001's stopped state (Amber Acorn) every dealt world offers the real "
+                   "sells, and with jokers turned face down every dealt world offers the real moves",
+                   ["tests/acorn_deal_check.py", "{src}"], "", "ALL PASS"),
     "cplus3-judge": ("the judge owns the game: a hostile agent finds neither the seed nor the log in the sandbox (and both without it), the same view "
                      "sends byte-identical messages (and not with the face-down mask out), the agent through the judge makes the in-process bot's "
                      "moves on 20 runs, its log verifies on the untouched game, the seeds are the game's, the time per run reported",

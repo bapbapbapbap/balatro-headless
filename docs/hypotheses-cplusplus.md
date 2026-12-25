@@ -1453,3 +1453,15 @@ without its variant and maps the agent's choice by Decision.close's rule. J3 sho
 **Seen while working:** the c07 replay (`replay_full.py c07 full`) running in WSL is gone. WSL's journal shows the VM powered off at 09:11:41 and again at
 09:18:17 (CST, 2026-12-25; "The system will power off now!", after a p9io AcceptAsync cancel). Nothing in this task shuts WSL down, and the cause
 isn't in the journal. The replay was not restarted (over 5 minutes, chud's).
+
+## Fixed 2026-12-25, the acorn-deal task: dealt worlds show what a face-down joker shows; judged-001 stopped by this
+judged-001 stopped at run 127, move 283 (Amber Acorn, 3 jokers face down): the agent sent `sell joker 2`, the eternal Blueprint's slot, and the judge refused
+it. `H.deal` shuffled face-down jokers over all their slots, but a face-down joker still shows its sell button and price (card.lua 1640, ~4587), so 2 of 3
+dealt worlds offered a sell the player can see isn't there. Fixed in acorn-deal: each face-down joker is dealt only among the face-down slots showing the
+same (eternal, sell price). Found in the project chat and reproduced in the cloud (the cause, and the draft, are the chat's); built and checked by Claude
+Code. `tests/acorn_deal_check.py` (launch check `acorn-deal`): on judged-001's stopped state 300 of 300 dealt worlds offer the real sells (main: 110 of
+300); with the jokers turned face down at 259 decisions of that run, 5,180 of 5,180 dealt worlds offer the real moves (main: 3,643).
+`tests/fairness_check.py` (ALL PASS, 46 s): its other world moves face-down jokers by the same rule, and D2 now gives the jokers it turns over one
+sell price, else it moves none (it did, in 0 of 4, at first). Sell prices often
+differ, so under Amber Acorn a player, and now the bot, can usually tell every joker apart: that is what the game shows. judged-001's files stay as
+the stopped attempt; judged-002 starts again from a fresh profile.
