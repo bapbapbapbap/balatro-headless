@@ -114,8 +114,8 @@ CHECKS = {
     "cplus3-verify": ("the C+++ log and verifier on fresh-003's runs: 20 verify with their boxes, four tampers fail where they should, a removed run passes "
                       "(the stated limit), the round trip over every kind of move, the step count holds search copies",
                       ["tests/cplus3_verify_check.py", "{src}", "{work}/saves/fresh/fresh-003.jsonl", "{work}/cplus3-bench/fixtures"], "", "ALL PASS"),
-    "fairness": ("no part of play reads the seed, the random state or the deck's hidden order: with only those changed, the same inputs, moves and "
-                 "rehearsal worths; Priced's one read of the random state is public history",
+    "fairness": ("play reads only the player view: with everything a player can't see changed (seed, streams, draw order, face-down cards "
+                 "and jokers), the same inputs, moves and copies' worths and moves; D1 passes, and fails with the face-down mask taken out",
                  ["tests/fairness_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
 }
 # checks that went with what they tested, still named by finished experiments' forms, which run at their own commits only

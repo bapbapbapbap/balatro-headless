@@ -155,6 +155,10 @@ class Sim:
         self.sticker_input, self.lists, self.win_boxes = bool(sticker_input), lists, win_boxes
         self.has_list = bool(sticker_input or lists)
         assert not (lists and save_mode), "a drawn list would overwrite a save's record"
+        # Fair play (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task): every observation is of a world dealt from the player view
+        # (harness/view.lua H.deal), never of the real game; reset then observes nothing, and observe() refuses outside a dealt world.
+        # Set by tools/play_save.py for a save's play; training, evals and replays leave it off.
+        self.fair = False
 
     def _mark(self):
         """The input's value for every vocabulary entry: 1 where taking or holding that card can tick an open box in this game."""
@@ -163,6 +167,8 @@ class Sim:
         self._needs = np.array([v in now for v in self.vocab], dtype=np.float16)
 
     def reset(self, seed, back, stake, challenge=None):
+        while self.H.dealt:         # a decision left by an error (GiveUp, a lock opened): the real game back before the run ends
+            self.H.undeal()
         if self.lists:
             savelist.put(self, savelist.draw(self.lists, seed, self.env.joker_keys(), challenge))
         self.env.reset(seed, back, stake, challenge)
@@ -189,7 +195,7 @@ class Sim:
             if self.win_boxes:
                 self._prog["pay"] = (1.0 if challenge else self.win_boxes) / 24
             self._mark()
-        return self.observe()
+        return None if self.fair else self.observe()
 
     def _unlock_terms(self, done):
         """Stage 2 (docs/hypotheses-v7.md 2026-12-14 16:53): which of the profile's locked jokers are unlocked now,
@@ -232,6 +238,8 @@ class Sim:
         return self.observe()
 
     def observe(self):
+        if self.fair and not self.H.dealt:
+            raise RuntimeError("fair play: an observation of the real game; play reads only a world dealt from the player view (harness/view.lua)")
         o = parse(self.H.encode(), self.act_width)
         if self.sticker_input:
             # a face-down joker has vocabulary id 0 (<none>), so it shows 0 here too
@@ -332,7 +340,15 @@ class Sim:
     def replay(self, seed, back, stake, acts, desc=None, challenge=None, watch=None):
         """Plays a saved game again, exactly as play_games does (observe before every action).
         Returns (progress, steps, final_hash, problems); problems is empty when every step was the
-        same move as saved. watch: called after the deal and after every move, to read the game."""
+        same move as saved. watch: called after the deal and after every move, to read the game. A replay plays logged moves, not the bot, so
+        it reads the real game even on a fair sim (fair is set aside for it and put back)."""
+        fair, self.fair = self.fair, False
+        try:
+            return self._replay(seed, back, stake, acts, desc, challenge, watch)
+        finally:
+            self.fair = fair
+
+    def _replay(self, seed, back, stake, acts, desc, challenge, watch):
         o = self.reset(seed, back, stake, challenge)
         if watch:
             watch()

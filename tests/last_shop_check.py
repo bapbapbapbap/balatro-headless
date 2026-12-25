@@ -110,8 +110,9 @@ def units(check):
     from rehearse import Rehearser
 
     class H:
-        def __init__(self, money, shop, sales, reroll=5, prices="j_a 8", room=False):
+        def __init__(self, money, shop, sales, reroll=5, prices="j_a 8", room=False, held=("j_x",)):
             self.t = money, shop, sales, reroll, prices, room
+            self.view_jokers = lambda: " ".join(held)        # the player view's jokers (harness/view.lua)
         money_now = lambda s: s.t[0]
         shop_jokers_now = lambda s: s.t[1]
         sales_now = lambda s: s.t[2]
@@ -121,7 +122,7 @@ def units(check):
 
     class Sim:
         def __init__(self, held=("j_x",), **k):
-            self.H, self.env = H(**k), self
+            self.H, self.env = H(held=held, **k), self
             self.jokers_held = lambda: list(held)
 
     class Told(Rehearser):

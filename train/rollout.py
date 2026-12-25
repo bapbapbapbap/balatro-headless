@@ -141,6 +141,116 @@ class Policy:
             return [int(i) for i in torch.argsort(self.model(*collate([o]))[0][0], descending=True)]
 
 
+def base(text):
+    """A move's text without its lead card ("play 1,3,5 lead 3" -> "play 1,3,5")."""
+    return text.split(" lead ", 1)[0]
+
+
+class Decision(Policy):
+    """Fair play's decision (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task): made in a world dealt from the player view
+    (harness/view.lua H.deal), never in the real game. With nothing hidden one world is dealt (it differs from the real one only in the
+    deck's order and the streams). With a card drawn face down and still unseen, or two or more jokers face down, `samples` worlds are dealt,
+    each encoded as an ordinary state, and the policy's probabilities averaged over them (perfect-information sampling: add7 never saw an
+    unknown face). open() leaves the game in sample 1 (dealt last), where the choosers read it; as a policy, this object answers for the
+    decision's own observation with the averaged probabilities, and for any other (in a copy) with the model's own. close() puts the real game
+    back. Each world is named by `name` (the attempt, the run's number, the decision count) and the sample's number, never the seed."""
+
+    def __init__(self, sim, model, args, name, samples):
+        super().__init__(sim, model, args)
+        self.name, self.samples, self.o, self.k, self.hidden = name, max(1, int(samples)), None, 1, False
+
+    def _member(self, o):
+        if getattr(self.args, "phase_split", False):
+            o["member"] = phase_member(self.sim.H.state_name())
+        return o
+
+    def open(self):
+        """(observation of sample 1, log of the averaged probabilities, mean value), the game left dealt as sample 1."""
+        H = self.sim.H
+        cards, jokers = map(int, str(H.view_hidden()).split())
+        self.hidden = bool(cards or jokers > 1)
+        self.k = self.samples if self.hidden else 1
+        ps, vs, texts = [], [], []
+        for i in list(range(1, self.k)) + [0]:          # sample 1 (i = 0) last: the decision's choosers read it
+            H.deal(f"{self.name}-{i}")
+            o = self._member(self.sim.observe())
+            if len(o["act"]):
+                with torch.no_grad():
+                    logits, v = self.model(*collate([o]))
+                ps.append(torch.softmax(logits[0], -1) if self.k > 1 else logits[0])
+                vs.append(float(v[0]))
+                if self.k > 1:
+                    texts.append(str(H.view_action_texts()).split("\n"))
+            if i:
+                H.undeal()
+        self.o = o
+        if not len(o["act"]):
+            return o, None, None
+        if self.k == 1:
+            # one world: the model's own logits, so every order (ranked) is exactly the one it gives
+            self.score = ps[0]
+        else:
+            # each of sample 1's moves: its mean probability over the worlds. The ordered moves offer a play once per lead card only where the
+            # order changes the score, which depends on the cards dealt; where another world offers this move under another form, it counts
+            # with the probability of playing those cards at all there
+            mine = texts[-1]
+            q = torch.zeros(len(mine), dtype=torch.float64)
+            for p, ts in zip(ps, texts):
+                exact, cards = {}, {}
+                for t, x in zip(ts, p.tolist()):
+                    exact[t] = x
+                    cards[base(t)] = cards.get(base(t), 0.0) + x
+                q += torch.tensor([exact[t] if t in exact else cards.get(base(t), 0.0) for t in mine], dtype=torch.float64)
+            self.score = torch.log((q / len(ps)).clamp_min(1e-30)).float()
+        self.p = torch.softmax(self.score, -1)
+        return o, self.score.unsqueeze(0), torch.tensor([sum(vs) / len(vs)])
+
+    def close(self, a):
+        """Back to the real game, and the index there of the same move as a (an index in sample 1's list), or None for no move. The same
+        text if the real game offers it; else the same play in the form it offers: a lead that doesn't change the score there is the plain
+        play, and a plain play (cards in hand order) is the one led by its first scoring card, which scores in the same order."""
+        H = self.sim.H
+        text = str(H.action_desc(a + 1)) if a is not None else None
+        H.undeal()
+        H.view_actions()
+        if text is None:
+            return None
+        if not self.hidden:
+            if str(H.action_desc(a + 1)) != text:
+                raise RuntimeError(f"fair play: move {text} of the dealt world isn't the same move in the real game")
+            return a
+        real = str(H.view_action_texts()).split("\n")
+        if text in real:
+            return real.index(text)
+        b = base(text)
+        if b in real:
+            return real.index(b)
+        led = [(int(t.rsplit(" ", 1)[1]), i) for i, t in enumerate(real) if " lead " in t and base(t) == b]
+        if not led:
+            raise RuntimeError(f"fair play: move {text} has no form in the real game")
+        return min(led)[1]
+
+    def abandon(self):
+        """Back to the real game after an error in the decision."""
+        while self.sim.H.dealt:
+            self.sim.H.undeal()
+
+    def __call__(self, o):
+        if o is self.o:
+            return int(self.score.argmax())
+        return super().__call__(o)
+
+    def probs(self, o):
+        if o is self.o:
+            return [float(x) for x in self.p]
+        return super().probs(o)
+
+    def ranked(self, o):
+        if o is self.o:
+            return [int(i) for i in torch.argsort(self.score, descending=True)]
+        return super().ranked(o)
+
+
 def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
         # mode: "train" (sampled, steps kept for PPO), "eval" (sampled with a fixed RNG per seed, so
         # scores are comparable between rounds), "greedy" (most likely action; can loop forever
@@ -169,7 +279,11 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
         for seed in seeds:
             start = seed if isinstance(seed, dict) else None      # v4 curriculum start (see curriculum_entry)
             seed = start["seed"] if start else (seed or rand_seed(rng))
-            srng = random.Random(f"eval-{seed}") if mode == "eval" else trng
+            # A save's play names the agent's own randomness by the attempt and the run's number (args.agent_run, tools/play_save.py), never
+            # the seed (finding A4 of the fairness audit); other evals keep the seed's name, as their results were measured with it.
+            agent = getattr(args, "agent_run", None)
+            fair = bool(getattr(args, "fair", False)) and mode == "eval"
+            srng = random.Random(f"eval-{agent or seed}") if mode == "eval" else trng
             # The pin's own coin, apart from the sampling RNG, so pinning doesn't shift eval sampling.
             prng = random.Random(f"pin-eval-{seed}" if mode == "eval" else f"pin-{args.seed}-{wid}-{it}-{seed}")
             pin_id, pin_rate = pin_id0, args.pin_rate
@@ -199,10 +313,25 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
             stuck = None
             chooser = getattr(args, "chooser", None) if mode == "eval" else None     # rehearse.py: the final jokers
             if chooser is not None:
-                chooser.start(f"{seed}-{back}-{stake}")
+                chooser.start(agent or f"{seed}-{back}-{stake}")
             t_model = t_sim = 0.0
+            if fair:
+                assert not args.moe and sim.fair, "fair play: the sim must be fair (sim.fair) and the model not a mixture"
+                view = {"decisions": 0, "sampled": 0, "samples": 0, "seconds": 0.0}
             while not done and sim.steps < args.max_steps:
                 tm = time.time()
+                if fair:
+                    # the decision is made in worlds dealt from the player view (Decision); the real game is back before the move is played
+                    dec = Decision(sim, model, args, f"view-{agent}-{sim.steps}", getattr(args, "view_samples", 1))
+                    try:
+                        o, logits_f, v_f = dec.open()
+                    except BaseException:
+                        dec.abandon()
+                        raise
+                    view["decisions"] += 1
+                    view["sampled"] += dec.k > 1
+                    view["samples"] += dec.k
+                    view["seconds"] += time.time() - tm
                 if args.moe:
                     o["member"] = member
                 elif getattr(args, "phase_split", False):
@@ -216,14 +345,19 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                     # the harness's open fault: env.lua offers no move (docs/hypotheses-v7.md 2026-12-04). With
                     # stuck_ends (training, tools/play_save.py) the run ends here, kept with its moves so far and
                     # the game's state; otherwise the same record goes up with the error.
+                    if fair:
+                        dec.close(None)
                     stuck = {"seed": seed, "back": back, "stake": stake, "challenge": challenge, "mode": mode,
                              "iteration": it, "state": sim.env.stuck_report(), "acts": list(sim.route),
                              "desc": list(sim.desc)}
                     if not getattr(args, "stuck_ends", False):
                         raise NoLegalMove(stuck)
                     break
-                with torch.no_grad():
-                    logits, v = model(*collate([o]))
+                if fair:
+                    logits, v = logits_f, v_f
+                else:
+                    with torch.no_grad():
+                        logits, v = model(*collate([o]))
                 t_model += time.time() - tm
                 if mode == "eval" and getattr(args, "survive", 0) and sim.H.state_name() == "SELECTING_HAND":
                     # test G: the game's rule (a blind not beaten ends the run) as a filter on plays
@@ -272,13 +406,19 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                     a = min(a, len(p) - 1)
                     logp = float(math.log(max(p[a], 1e-30)))
                 if chooser is not None:
-                    a = chooser.choose(sim, Policy(sim, model, args), o, a)
+                    try:
+                        a = chooser.choose(sim, dec if fair else Policy(sim, model, args), o, a)
+                    except BaseException:
+                        if fair:
+                            dec.abandon()
+                        raise
                     logp = float(math.log(max(p[a], 1e-30)))
+                played = dec.close(a) if fair else a        # fair play: the same move in the real game's list
                 if mode != "train" and sim.steps >= args.max_steps - 30:
                     tail.append((sim.H.state_name(), int(o["act"][a][0]), int(o["act"][a][1]),
                                  int(o["act"][a][2]), round(float(p[a]), 4), len(p)))
                 ts = time.time()
-                prev, cur, done = sim.step(a)
+                prev, cur, done = sim.step(played)
                 if args.stop_ante and not done and cur["ante"] >= args.stop_ante \
                         and cur["bosses_beaten"] >= args.stop_ante - 1:
                     done, reached = True, True        # early-game model: its run ends here (see --stop-ante)
@@ -329,7 +469,7 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                         and not sim.H.endless_entered and chooser.after_win(sim, Policy(sim, model, args)):
                     sim.go_endless()        # the win screen's Endless Mode, chosen at the win (unlock_search.py)
                     done = False
-                if not done:
+                if not done and not fair:           # fair play observes at the next decision, in a dealt world
                     o = sim.observe()
                     if pst is not None:
                         apply_pin(o, pin_id, pin_rate, prng, pst)
@@ -348,8 +488,12 @@ def play_games(sim, model, reward_fn, rng, args, wid, msg, crash_at):
                            "late_counts": late.tolist(), "late_plays": late_plays,
                            "early_counts": counts.tolist(), "handoff_step": handoff_at,
                   "early_pin": early_pst} if args.moe else None)}
+            if fair:
+                # decisions made, those with something hidden (several worlds dealt), worlds dealt, and the seconds the view took (dealing,
+                # observing, the model on every world)
+                ep["view"] = dict(view, seconds=round(view["seconds"], 3), odd=int(sim.H.view_mem.odd))
             if ep["progress"]["won"] or ep["progress"].get("near_win"):
-                ep["jokers_held"] = sim.env.jokers_held()      # before the replay check resets the sim
+                ep["jokers_held"] = str(sim.H.view_jokers()).split()      # before the replay check resets the sim
                 if getattr(args, "verify_wins", True):     # off when playing a save: a replay would count twice
                     ep["verified"] = verify_route(sim, args, ep)
             episodes.append(ep)

@@ -8,35 +8,9 @@ missing joker. Everything else is Stake's own move.
     c = Counts(stake, deck_done)          stake: a goals.Stake; deck_done() -> the deck's Gold box is ticked
     a = c.choose(sim, policy, o, a)       a chooser for rollout.play_games (args.chooser)
 """
-from rehearse import LUA as SHOP_LUA, LAST_ANTE, Keeping, lines
+from rehearse import LAST_ANTE, Keeping, lines
 
 GOLD = 8
-LUA = r"""
-local H = ...
--- Sales that give less than H.sales_now says: "<slot> <money lost> <1: the slot is filled again>". Credit Card's credit goes with it
--- (Card:remove_from_deck); an Invisible Joker that is ready leaves a copy of another joker (Card:calculate_joker, selling_self).
-function H.sale_catches()
-  local out, n = {}, #G.jokers.cards
-  for i, c in ipairs(G.jokers.cards) do
-    local a = c.ability
-    if a.name == "Credit Card" and c.added_to_deck then out[#out + 1] = i .. " " .. a.extra .. " 0" end
-    if a.name == "Invisible Joker" and not c.debuff and a.invis_rounds >= a.extra and n > 1 and n <= G.jokers.config.card_limit then
-      out[#out + 1] = i .. " 0 1"
-    end
-  end
-  return table.concat(out, "\n")
-end
--- The jokers in the open pack: key, place
-function H.pack_jokers()
-  local out = {}
-  for i, c in ipairs(G.pack_cards and G.pack_cards.cards or {}) do
-    if c.ability.set == "Joker" then out[#out + 1] = c.config.center.key .. " " .. i end
-  end
-  return table.concat(out, "\n")
-end
-function H.shop_ante() return G.GAME.round_resets.ante end
-function H.legendary(k) return G.P_CENTERS[k].rarity == 4 end
-"""
 
 
 class Ranked:
@@ -72,15 +46,11 @@ class Counts:
         a = self.stake.choose(sim, policy, o, a)
         if sim.stake != GOLD or sim.challenge or sim.H.game_won or not self.deck_done():
             return a
-        if sim.H.final_shop is None:
-            sim.env.lua.execute(SHOP_LUA, sim.H)
-        if sim.H.sale_catches is None:
-            sim.env.lua.execute(LUA, sim.H)
         missing = set(self.stake.programs())
         if all(sim.H.legendary(k) for k in missing):        # none, or only Legendaries: never fires
             return a
         stake = Ranked(self.stake, sim, policy, a)
-        if missing & set(sim.env.jokers_held()):
+        if missing & set(str(sim.H.view_jokers()).split()):
             b = Keeping(sim, stake, missing).keep(o, a)
             if b != a:
                 self.note(sim, a, b, "keep")

@@ -1,28 +1,30 @@
-"""No part of play reads the run's seed, the game's random state or the deck's hidden order (the cplus3-bench task's fairness audit, 2026-12-24;
-the PR that adds this file has the reading, component by component, with file and line).
+"""Play reads only the player view (docs/hypotheses-cplusplus.md: the cplus3-bench task's fairness audit, 2026-12-24, and the player-view task's
+rule the same day: whatever the view doesn't hold is dealt from the view).
 
-One real game (add7, Blue Deck at Gold) is played by add7 and fresh-003's own chooser, Priced (steered, as --gold-steer plays it), with the
-copy-making choosers beside it: Rehearser (and its last-shop rule), BossSells, ShopSearch, and FeatCheck and a lock program's Runner. At
-decisions along the way the game is forked twice. One fork is left as it is; in the other the real seed and every random stream are replaced and
-the draw pile is put in another order (the hidden future changed, nothing a player sees). The choosers' own randomness (their made-up futures,
-named by the run) is the same in both. Then:
+Three real games (Blue Deck: two at Gold, one at White) are played as a save plays them, in fair play: every decision is made in worlds dealt
+from the player view (train/rollout.py Decision, harness/view.lua), by add7 and fresh-003's own chooser, Priced (steered, as --gold-steer plays
+it), with the copy-making choosers beside it: Rehearser (and its last-shop rule), BossSells, FeatCheck. At decisions along the way the game is
+forked twice. One fork is left as it is; in the other, everything a player doesn't see is changed: the real seed and every random stream, the
+draw pile's order, which of the unseen cards lie face down in hand (the deck screen's pool dealt to its slots again) and the order of face-down
+jokers. The agent's own randomness (its dealt worlds and its copies' futures, named by the attempt, the run and the decision) is the same in both.
 
-F1. what add7 is given (its observation, offer and play values) is the same in both forks;
-F2. the moves the bot makes are the same in both forks, move for move, up to the first move after which the forks show different things
-    (a draw, a reroll, a pack: the hidden future coming into view);
-F3. every copy path's worth, and every move its copies played, is the same in both forks: Rehearser.value at the last shop, BossSells.worth in the last boss, ShopSearch.worth
-    at a shop (each copy deals its own future with H.redeal, so the real one can't come through);
-F4. the steer: Priced's only read of the random state (priced.py H.legendary_ahead, whether the Joker4 stream exists) is false exactly when a
-    Legendary has been made this run, which the player saw;
-D1. documented, not fixed in this task (finding A1 of the audit): a play's action row and play value are worked out from the real cards when a
-    selected card lies face down, where the game shows "????" (cardarea.lua parse_highlighted). Reported, not failed.
+F1. the decision's observation (sample 1) and its averaged move scores are the same in both forks;
+F2. the moves are the same in both forks, move for move, up to the first move after which the forks show different things (a draw, a reroll,
+    a pack: the hidden future coming into view);
+F3. every copy path's worth, and every move its copies played, is the same in both forks: Rehearser.value at the last shop, BossSells.worth in
+    the last boss, ShopSearch.worth at a shop;
+F4. Priced's "the run's first Legendary is still to come" (harness/view.lua H.legendary_ahead, from the view's memory) is false exactly when a
+    Legendary has been made this run (the game's own used_jokers);
+D1. finding A1, now fixed: hand cards turned face down as the game does it (facing and the wheel_flipped mark, cardarea.lua 41), then other cards
+    of the unseen pool dealt into those slots: the decision is the same. Its sensitivity: with the view's face-down handling taken out of the
+    deal (H.view_hides = false), the same change changes the decision at least once;
+D2. finding A3: the jokers turned face down (as Amber Acorn does) and put in another order: the decision is the same.
 
   python3 tests/fairness_check.py <game source> <add7 weights>
 """
 import hashlib
 import json
 import os
-import random
 import sys
 import time
 from argparse import Namespace
@@ -35,31 +37,67 @@ LOCKED = "j_astronomer j_brainstorm j_hit_the_road j_merry_andy j_onyx_agate j_r
          " j_ticket j_wee v_antimatter v_illusion v_liquidation".split()
 NEEDS = {"j_zany", "j_ice_cream", "j_four_fingers", "j_wrathful_joker", "j_joker", "j_greedy_joker", "j_jolly", "j_droll"}
 QUIET = {"buy", "sell_joker", "sell_consumable", "move_joker"}     # moves that draw nothing and show nothing new
-EVERY, AHEAD = 4, 40         # probe every 4th decision (and the last shop and last boss until their copies are compared); up to 40 moves
+EVERY, AHEAD, SAMPLES, D1_TRIALS, D2_TRIALS, MAX_STEPS = 4, 40, 4, 8, 4, 1500
 
 TEST_LUA = r"""
 local H = ...
--- another hidden future: the real seed and every random stream replaced, the draw pile put in another order (test only)
-function H.other_future(seed)
+-- the test's own generator (the game's shuffles reseed math.random)
+local function gen(name)
+  local s = math.floor(pseudohash("fairness " .. name) * 2147483645) + 1
+  return function(n) s = (s * 16807) % 2147483647; return 1 + (s % n) end
+end
+-- another hidden world, the same screen: the real seed and every random stream replaced, the deck screen's unseen pool dealt to its slots in
+-- another order (the draw pile, face-down hand cards, face-down discards; each slot keeps its facing), face-down jokers in another order
+function H.other_world(name)
+  local rnd = gen(name)
   local pr = G.GAME.pseudorandom
-  for k in pairs(pr) do if k ~= "seed" and k ~= "hashed_seed" then pr[k] = pseudohash(k .. seed) end end
-  pr.seed, pr.hashed_seed = seed, pseudohash(seed)
-  if G.deck and G.deck.cards and #G.deck.cards > 1 then G.deck:shuffle("other " .. seed) end
+  for k in pairs(pr) do if k ~= "seed" and k ~= "hashed_seed" then pr[k] = pseudohash(k .. name) end end
+  pr.seed, pr.hashed_seed = name, pseudohash(name)
+  local slots, pool = {}, {}
+  for _, area in ipairs({ G.deck, G.hand, G.discard }) do
+    for i, c in ipairs(area and area.cards or {}) do
+      if area == G.deck or c.ability.wheel_flipped then
+        slots[#slots + 1] = { area = area, i = i, facing = c.facing, sprite_facing = c.sprite_facing, wf = c.ability.wheel_flipped }
+        pool[#pool + 1] = c
+      end
+    end
+  end
+  for i = #pool, 2, -1 do local j = rnd(i); pool[i], pool[j] = pool[j], pool[i] end
+  for k, s in ipairs(slots) do
+    local c = pool[k]
+    s.area.cards[s.i] = c
+    c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped = s.area, s.facing, s.sprite_facing, s.wf
+  end
+  for _, area in ipairs({ G.deck, G.hand, G.discard }) do if area then area:set_ranks() end end
+  local at, down = {}, {}
+  for i, c in ipairs(G.jokers.cards) do if c.facing == "back" then at[#at + 1] = i; down[#down + 1] = c end end
+  for i = #down, 2, -1 do local j = rnd(i); down[i], down[j] = down[j], down[i] end
+  for k, i in ipairs(at) do G.jokers.cards[i] = down[k] end
+  G.jokers:set_ranks()
+end
+-- what lies face down, by identity: changes when other_world moved anything a player can't see there
+function H.hidden_ids()
+  local out = {}
+  for _, c in ipairs(G.hand.cards) do if c.facing == "back" then out[#out + 1] = c.sort_id end end
+  out[#out + 1] = "|"
+  for _, c in ipairs(G.jokers.cards) do if c.facing == "back" then out[#out + 1] = c.sort_id end end
+  return table.concat(out, " ")
 end
 function H.legendary_made()
   for k, v in pairs(G.GAME.used_jokers or {}) do if v and G.P_CENTERS[k] and G.P_CENTERS[k].rarity == 4 then return true end end
   return false
 end
--- D1: two hand cards of different rank put face down; then their faces swapped. A player knows face-down cards only as a set (the full deck
--- less the draw pile less the cards face up), so nothing shown changes; only which slot holds which
-function H.other_rank(i)
-  for j, c in ipairs(G.hand.cards) do if j ~= i and c.base.id ~= G.hand.cards[i].base.id then return j end end
-  return 0
+-- D1: hand cards turned face down as a flipping boss draws them (cardarea.lua 41: facing and the wheel_flipped mark)
+function H.turn_down(positions)
+  for _, i in ipairs(positions) do
+    local c = G.hand.cards[i]
+    if c then c.facing, c.sprite_facing, c.ability.wheel_flipped = "back", "back", true end
+  end
 end
-function H.face_down(i) G.hand.cards[i].facing = "back" end
-function H.swap_identity(i, j)
-  local a, b = G.hand.cards[i], G.hand.cards[j]
-  a.base, b.base = b.base, a.base
+-- D2: every joker turned face down, as Amber Acorn does (blind.lua 190)
+function H.jokers_down()
+  for _, c in ipairs(G.jokers.cards) do c.facing, c.sprite_facing = "back", "back" end
+  return #G.jokers.cards
 end
 """
 
@@ -79,13 +117,13 @@ def main():
     import rollout
     from model import make_model
     from priced import Priced
-    from rehearse import LUA as REHEARSE_LUA, Rehearser, in_a_copy
-    from rewards import REWARDS
+    from rehearse import Rehearser, in_a_copy
     from shop_search import ShopSearch
     from sim import Sim, sim_kwargs
-    from unlock_search import BossSells, Chain, FeatCheck, load_lua
+    from unlock_search import BossSells, Chain, FeatCheck
     src, weights = sys.argv[1:3]
     fails = []
+    t0 = time.time()
 
     def check(name, ok, note=""):
         print(f"{'ok  ' if ok else 'FAIL'} {name}" + (f"  ({note})" if note and not ok else ""), flush=True)
@@ -94,15 +132,16 @@ def main():
     ck = torch.load(weights, map_location="cpu", weights_only=False)
     cfg = dict(ck["provenance"]["config"])
     cfg.update(src=src, verify_wins=False, save_games="none", eval_temp=0.0, survive=0, shun_stickers=0, no_skip=0, back="b_blue",
-               stake=8, backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None, lists=None, win_boxes=None)
+               stake=8, backs=[], stakes=[], challenges=[], stuck_ends=True, unlock_profile=None, lists=None, win_boxes=None,
+               fair=True, view_samples=SAMPLES)
     args = Namespace(**cfg)
     sim = Sim(src, args.mods, mode=args.actions, enc=args.enc, **sim_kwargs(args))
+    sim.fair = True
     sim.env.set_locked(LOCKED)
     model = make_model(args, len(sim.vocab))
     model.load_state_dict(ck["model"])
     model.eval()
     sim.env.lua.execute(TEST_LUA, sim.H)
-    sim.env.lua.execute(REHEARSE_LUA, sim.H)
     # every copy a chooser makes also hands back the moves it played, so F3 compares what the copies did, not only their (coarse) worths
     import rehearse
     traces = []
@@ -115,49 +154,66 @@ def main():
         traces.append(got["t"])
         return got["r"]
     rehearse.in_a_copy = traced
-    load_lua(sim)
     policy = rollout.Policy(sim, model, args)
     few = dict(screen=1, confirm=2, keep=1, rerolls=1)
     parts = [FeatCheck(), Priced(lambda: frozenset(NEEDS), "b_blue", lambda: True, steered=True),
              Rehearser(lambda: NEEDS, few=10, **few), BossSells(lambda: NEEDS, futures=2)]
     chain = Chain(parts)
-    seen = {"probes": 0, "obs_same": 0, "moves": 0, "moves_same": 0, "worths": {}, "worths_same": {}, "diverged_at": []}
+    seen = {"probes": 0, "obs_same": 0, "moves": 0, "moves_same": 0, "worths": {}, "worths_same": {}, "hidden_probes": 0,
+            "d1": 0, "d1_same": 0, "d1_moved": 0, "d1_open_changed": 0, "d2": 0, "d2_same": 0, "d2_moved": 0}
+
+    def decide():
+        """One fair decision, as train/rollout.py makes it at temperature 0: (digest of sample 1's observation and the averaged scores, the move
+        played in the real game as text, its index there), or None with no move."""
+        dec = rollout.Decision(sim, model, args, f"view-{args.agent_run}-{sim.steps}", SAMPLES)
+        o, _, _ = dec.open()
+        if not len(o["act"]):
+            dec.close(None)
+            return None
+        a = chain.choose(sim, dec, o, int(dec.score.argmax()))
+        d = digest(dict(o, score=dec.score.numpy()))
+        real = dec.close(a)
+        return d, str(sim.H.action_desc(real + 1)), real
 
     def ahead(other):
-        """In a fork: (the observation digests and moves of the bot for up to AHEAD moves), with the hidden future changed if other."""
+        """In a fork: the bot's (decision digest, move) for up to AHEAD moves, in another hidden world if other."""
         def f():
             if other:
-                sim.H.other_future("another real seed")
-            out, done = [], False
+                sim.H.other_world("another real world")
+            out = []
             for _ in range(AHEAD):
-                if done or sim.H.game_won:
+                if sim.H.game_won:
                     break
-                o = sim.observe()
-                a = chain.choose(sim, policy, o, policy(o))
-                out.append([digest(o), str(sim.H.action_desc(a + 1))])
-                _, _, done = sim.step(a)
-                if out[-1][1].split()[0] not in QUIET:
+                r = decide()
+                if r is None:
+                    break
+                out.append([r[0], r[1]])
+                _, _, done = sim.step(r[2])
+                if done or r[1].split()[0] not in QUIET:
                     break           # a move that can bring hidden things into view: the forks may differ from here, by design
             return out
         return f
 
-    def worths(o, state):
-        """In a fork, for each copy path that can be asked here and hasn't been twice: [its worth, a digest of the moves its copies played]
-        (the hidden future changed or not is the caller's)."""
+    def worths(state):
+        """In a fork, in a world dealt from the view (as a decision reads it), for each copy path that can be asked here and hasn't been twice:
+        [its worth, a digest of the moves its copies played]."""
         out, want = {}, {k for k in ("Rehearser.value", "ShopSearch.worth", "BossSells.worth") if seen["worths"].get(k, 0) < 2}
+        sim.H.deal(f"worths-{sim.steps}")
+        o = sim.observe()
 
         def ask(name, f):
             del traces[:]
             v = f()
             out[name] = [v, digest({"t": json.dumps(traces)}), sum(map(len, traces))]
         if "Rehearser.value" in want and sim.H.final_shop(8):
+            parts[2].start("fairness")
             ask("Rehearser.value", lambda: parts[2].value(sim, policy, ["end_shop"], NEEDS, "fair", 2))
         if "ShopSearch.worth" in want and state == "SHOP":
             ss = ShopSearch(futures=2, horizon="boss")
             ss.start("fairness")
             ask("ShopSearch.worth", lambda: ss.worth(sim, policy, "end_shop", "fair-0"))
         if "BossSells.worth" in want and state == "SELECTING_HAND" and sim.H.in_last_boss():
-            held = sim.env.jokers_held()
+            held = str(sim.H.view_jokers()).split()
             sells = [i for i in range(len(o["act"])) if str(sim.H.action_desc(i + 1)).startswith("sell_joker")]
             if sells:
                 bs = parts[3]
@@ -165,12 +221,12 @@ def main():
                 ask("BossSells.worth", lambda: bs.worth(sim, policy, sells[0], set(), set(held), "fair-0"))
         return out
 
-    def compare_worths(o, state):
+    def compare_worths(state):
         def f(other):
             def g():
                 if other:
-                    sim.H.other_future("another real seed")
-                return worths(o, state)
+                    sim.H.other_world("another real world")
+                return worths(state)
             return g
         a, b = in_a_copy(f(False)), in_a_copy(f(True))
         for k in a:
@@ -178,43 +234,72 @@ def main():
             seen["worths_same"][k] = seen["worths_same"].get(k, 0) + (a[k] == b.get(k))
             seen["copy_moves"] = seen.get("copy_moves", 0) + a[k][2]
 
-    class Probe:
-        name = "probe"
-        log = []
+    def turned(fn_down, hides=True):
+        """Things turned face down (fn_down), then in two forks: (the decision, whether a hidden identity moved), as it is and in another
+        hidden world."""
+        def side(other):
+            def g():
+                sim.H.view_hides = hides
+                fn_down()
+                before = str(sim.H.hidden_ids())
+                if other:
+                    sim.H.other_world(f"turned {sim.steps}")
+                r = decide()
+                return [r and list(r[:2]), before != str(sim.H.hidden_ids())]
+            return g
+        return in_a_copy(side(False)), in_a_copy(side(True))
 
-        def __init__(self):
-            self.n = 0
+    def d1():
+        down = lambda: sim.H.turn_down(sim.env.lua.table_from([1, 3, 5]))
+        (a, _), (b, moved) = turned(down)
+        seen["d1"] += 1
+        seen["d1_same"] += a == b
+        seen["d1_moved"] += moved
+        (a, _), (b, moved) = turned(down, hides=False)
+        seen["d1_open_changed"] += bool(moved and a != b)
 
-        def start(self, run):
-            chain.start(run)
-            self.n = 0
+    def d2():
+        (a, _), (b, moved) = turned(lambda: sim.H.jokers_down())
+        seen["d2"] += 1
+        seen["d2_same"] += a == b
+        seen["d2_moved"] += moved
 
-        def choose(self, s, pol, o, a):
-            self.n += 1
+    for seed, stake in GAMES:
+        sim.reset(seed, "b_blue", stake)
+        args.agent_run = f"fairness-{seed}-{stake}"
+        chain.start(args.agent_run)
+        n, done = 0, False
+        while not done and sim.steps < MAX_STEPS and not sim.H.game_won:
+            n += 1
             state = str(sim.H.state_name())
+            hidden = str(sim.H.view_hidden()) != "0 0"
             key = sim.H.final_shop(8) or (state == "SELECTING_HAND" and sim.H.in_last_boss())
             key = key and any(seen["worths"].get(k, 0) < 2 for k in ("Rehearser.value", "BossSells.worth"))
-            if key or self.n % EVERY == 0:
+            if key or hidden or n % EVERY == 0:
                 seen["probes"] += 1
+                seen["hidden_probes"] += hidden
                 same, other = in_a_copy(ahead(False)), in_a_copy(ahead(True))
                 seen["obs_same"] += bool(same and other and same[0][0] == other[0][0])
-                for (d1, m1), (d2, m2) in zip(same, other):
-                    if d1 != d2:
-                        seen["diverged_at"].append(m1)
+                for (d1_, m1), (d2_, m2) in zip(same, other):
+                    if d1_ != d2_:
                         break
                     seen["moves"] += 1
                     seen["moves_same"] += m1 == m2
                 if any(seen["worths"].get(k, 0) < 2 for k in ("Rehearser.value", "ShopSearch.worth", "BossSells.worth")):
-                    compare_worths(o, state)
-            return chain.choose(sim, policy, o, a)
-
-    for seed, stake in GAMES:
-        args.chooser, args.stake = Probe(), stake
-        ep = rollout.play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (model.state_dict(), [seed], "eval", 0, 0), set())[0]
-        print(f"a game: {seed} {ep['back']} stake {ep['stake']}, ante {ep['progress']['ante']}, {'won' if ep['progress']['won'] else 'lost'}, "
-              f"{len(ep['acts'])} moves; {seen['probes']} probes so far ({time.strftime('%T')})", flush=True)
-    check(f"F1: add7's observation, offer and play values the same in both forks ({seen['obs_same']} of {seen['probes']} probes)",
-          seen["probes"] >= 100 and seen["obs_same"] == seen["probes"], str(seen["probes"]))
+                    compare_worths(state)
+            if state == "SELECTING_HAND" and not hidden and seen["d1"] < D1_TRIALS and n % 5 == 0:
+                d1()
+            if state in ("SELECTING_HAND", "SHOP") and not hidden and seen["d2"] < D2_TRIALS and n % 7 == 0 \
+                    and len(str(sim.H.view_jokers()).split()) >= 2:
+                d2()
+            r = decide()
+            if r is None:
+                break
+            _, _, done = sim.step(r[2])
+        print(f"a game: {seed} b_blue stake {stake}, ante {sim.progress['ante']}, {'won' if sim.progress['won'] else 'lost'}, "
+              f"{sim.steps} moves; {seen['probes']} probes so far ({time.strftime('%T')})", flush=True)
+    check(f"F1: the decision's observation and averaged scores the same in both forks ({seen['obs_same']} of {seen['probes']} probes, "
+          f"{seen['hidden_probes']} with something face down)", seen["probes"] >= 100 and seen["obs_same"] == seen["probes"], str(seen["probes"]))
     check(f"F2: the bot's moves the same up to the next reveal ({seen['moves_same']} of {seen['moves']} moves compared)",
           seen["moves"] >= 100 and seen["moves_same"] == seen["moves"], json.dumps({k: seen[k] for k in ("moves", "moves_same")}))
     for k in ("Rehearser.value", "ShopSearch.worth", "BossSells.worth"):
@@ -223,38 +308,30 @@ def main():
               json.dumps(seen["worths"]))
     print(f"     ({seen.get('copy_moves', 0)} moves played in those copies)", flush=True)
 
-    # F4: the steer's read of the random state against the history a player saw, over every Spectral/Arcana pick of a few games
+    # F4: the view's memory against the game's own record, over a few games of decisions (Ghost Deck: Spectral cards, so The Soul comes up)
     agree, n = 0, 0
     for seed in ("SOULFAIR", "P15GGBHW", "1GGBXA2I"):
-        o, done = sim.reset(seed, "b_ghost", 8), False
+        sim.reset(seed, "b_ghost", 8)
+        args.agent_run = f"fairness-soul-{seed}"
+        chain.start(args.agent_run)
+        done = False
         while not done and sim.steps < 200:
-            if sim.H.legendary_ahead is None:
-                sim.env.lua.execute(__import__("priced").SOUL_LUA, sim.H)
+            r = decide()
+            if r is None:
+                break
             n += 1
             agree += bool(sim.H.legendary_ahead()) == (not sim.H.legendary_made())
-            _, _, done = sim.step(policy(o))
-            if not done:
-                o = sim.observe()
-    check(f"F4: legendary_ahead() is 'no Legendary made yet this run' ({agree} of {n} states)", n > 0 and agree == n)
+            _, _, done = sim.step(r[2])
+    check(f"F4: legendary_ahead() (the view's memory) is 'no Legendary made yet this run' ({agree} of {n} decisions)", n > 0 and agree == n)
 
-    # D1: documented finding A1 (face-down hand cards): reported, not failed
-    o, done = sim.reset(SEED, "b_blue", 1), False
-    while not done and sim.H.state_name() != "SELECTING_HAND":
-        _, _, done = sim.step(policy(o))
-        o = sim.observe()
-    def d1():
-        j = int(sim.H.other_rank(1))
-        sim.H.face_down(1)
-        sim.H.face_down(j)
-        before = sim.observe()
-        sim.H.swap_identity(1, j)
-        after = sim.observe()
-        tokens = all((before[k] == after[k]).all() for k in ("kind", "vocab", "feat"))
-        return [bool(tokens), bool((before["act"] == after["act"]).all())]
-    tokens_same, acts_same = in_a_copy(d1)
-    print(f"D1 (finding A1, not fixed here): two face-down hand cards with their faces swapped: what a player sees "
-          f"{'unchanged' if tokens_same else 'CHANGED'}, add7's play rows {'unchanged' if acts_same else 'changed: the play rows read the hidden card'}",
-          flush=True)
+    check(f"D1: hand cards turned face down, other unseen cards dealt into their slots: the same decision ({seen['d1_same']} of {seen['d1']}; "
+          f"a face-down card's identity moved in {seen['d1_moved']})",
+          seen["d1"] >= 4 and seen["d1_same"] == seen["d1"] and seen["d1_moved"] == seen["d1"])
+    check(f"D1's sensitivity: with the view's face-down handling taken out (H.view_hides = false), the decision changes "
+          f"({seen['d1_open_changed']} of {seen['d1']})", seen["d1_open_changed"] >= 1)
+    check(f"D2: jokers turned face down and put in another order: the same decision ({seen['d2_same']} of {seen['d2']}; moved in {seen['d2_moved']})",
+          seen["d2"] >= 1 and seen["d2_same"] == seen["d2"] and seen["d2_moved"] >= 1)
+    print(f"({time.time() - t0:.0f} s)")
     print("ALL PASS" if not fails else f"FAILED: {', '.join(fails)}")
     raise SystemExit(1 if fails else 0)
 

@@ -37,7 +37,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | The first full C+++ (replay pending): record, fingerprints, scripts, what is next | `docs/cplus3-first.md`, `analysis/cplus3_first/` |
 | C+++ as a benchmark: the attempt log, its plain moves, the verifier, a run list to a log; the fairness audit's test | `docs/cplus3-log.md`, `train/cplus3log.py`, `tools/cplus3_verify.py`, `tools/cplus3_log.py`, `tests/cplus3_verify_check.py`, `tests/fairness_check.py` |
 | The trainer | `train/train.py` = main loop; its docstring maps the parts (`options.py` = every setting, `rollout.py`, `ppo.py`, `credit.py`, `rewards.py`, `model.py`, `sim.py`, `imitate.py`, ...) |
-| The game runtime | `harness/`: `boot.lua`, `env.lua` (legal actions, observations), `encode.lua`, `replay.py`, `diff_check.py` |
+| The game runtime | `harness/`: `boot.lua`, `env.lua` (legal actions), `view.lua` (the player view: observations, the dealer from it, every read play makes; `tools/check_repo.py` check 7), `encode.lua`, `replay.py`, `diff_check.py` |
 | Eval any deck and stake | `tools/eval_ladder.py` (resumes; larger `--games` extends the eval seed list); wins to routes: `tools/ladder_to_routes.py` |
 | Gold results | `gold/README.md` (`verify_gold.py`, `gold_table.py`, `seed_pool.py`, `results/`) |
 | The teacher | `reproduce/balatro_lab/README.md`; registrations `docs/hypotheses-reproduce.md` |
