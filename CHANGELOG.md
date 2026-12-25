@@ -3,6 +3,14 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-25: erratic-no-reroll
+### Changed
+- `train/goals.py`: the lock programs never give a run up at the deal, so Erratic Deck is no longer rerolled for a lucky deck (chud). `deal` is 0
+  everywhere and the first-move check is gone. Seeing Double and Hit the Road buy, pick and use Strength, Death, Cryptid and The Moon
+  (`CARD_MAKERS`, a `("card", (rank, suit))` target): a held card is used, or picked from a pack, where it adds the target or cards one Tarot from it.
+  On a practice profile all five Erratic locks opened in 1 to 18 runs (2 copies each, 0 given up). judged-003 was stopped by chud for the reroll;
+  judged-004 starts from a fresh profile.
+
 ## 2026-12-25: deal-sweep
 ### Fixed
 - `harness/view.lua` `H.deal`: a slot keeps what is shown on it. A hand slot keeps its forced selection (Cerulean Bell) and highlight, and a

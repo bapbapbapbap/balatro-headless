@@ -10,13 +10,17 @@ which deck, stake and mode to play and what to add to the policy's own play. Sev
   AVOID  never play a hand type
   CAP    never hold more than n jokers
   GO     play on in Endless Mode after the win (a feat that isn't a win), or skip blinds (a win within n rounds)
-A run whose deck was dealt too little of the target is given up before its first move.
+Every run dealt is played: none is given up at the deal, so Erratic Deck is never rerolled for a lucky deck (chud, 2026-12-25; the cards a goal
+needs are made with GET and USE instead).
 Everything else is the policy's. Runner(program) is a chooser for rollout.play_games (args.chooser). Every read is of the player view
 (harness/view.lua: the card definitions and the profile as the collection shows them, and the run as the screen shows it)."""
 from dataclasses import dataclass, field
 
 import savelist
 
+# the consumables that make a given playing card out of others (game.lua P_CENTERS): Strength ranks two cards up one, Death turns the other card into
+# a copy of its source, Cryptid adds two copies of one card; The Moon and the other suit Tarots come from the game's suit_conv (H.g_makers)
+CARD_MAKERS = frozenset({"c_strength", "c_death", "c_cryptid"})
 
 
 @dataclass
@@ -33,7 +37,7 @@ class Program:
     avoid: str = None
     cap: int = None
     skip: bool = False
-    deal: int = 0                              # give the run up unless this many cards of the (first) target were dealt
+    deal: int = 0                              # no longer used: a run is never given up at the deal (the erratic-no-reroll task, 2026-12-25)
     sell_at: int = None                        # sell everything once dollars and sale prices reach this
     hold: int = 99                             # from this ante on, spend nothing in the shop
     save_continue: bool = False                # one save-and-continue in the run (env.continue_next, set by the player)
@@ -69,7 +73,7 @@ def compile_goals(sim, locked):
         elif t == "modify_deck" and "suit" in x:
             s = x["suit"]
             p = Program(k, f"{x['count']} {s} in the deck", endless=True,
-                        **(dict(deck="b_checkered") if s in ("Spades", "Hearts") else dict(deck="b_erratic", deal=22)), get=make[("suit", s)], packs=("p_arcana",), counts=("suit", s))
+                        deck="b_checkered" if s in ("Spades", "Hearts") else "b_erratic", get=make[("suit", s)], packs=("p_arcana",), counts=("suit", s))
         elif t == "modify_deck":
             mods = {w for (kd, w) in make if kd == "mod"} if "tally" in x else {x["e_key"]}
             p = Program(k, f"{x['count']} {x.get('enhancement', 'enhanced')} in the deck", deck="b_magic", endless=True,
@@ -78,9 +82,12 @@ def compile_goals(sim, locked):
             p = Program(k, "play 5 Gold Cards", deck="b_magic", endless=True, get=make[("mod", "m_gold")] | {"j_midas_mask"}, packs=("p_arcana",),
                         counts=("mod", ("m_gold",)), dig=[("mod", "m_gold", "play", None)])
         elif t == "hand_contents":
-            p = Program(k, "play four 7 of Clubs", deck="b_erratic", deal=4, dig=[("sevens", "Clubs", "play", None)])
+            # the cards are made, not dealt for (no reroll; the erratic-no-reroll task): The Moon, Strength, Death and Cryptid, used where they add 7s of Clubs
+            p = Program(k, "play four 7 of Clubs", deck="b_erratic", dig=[("sevens", "Clubs", "play", None)],
+                        get=CARD_MAKERS | make[("suit", "Clubs")], packs=("p_arcana", "p_spectral"), counts=("card", (7, "Clubs")))
         elif t == "discard_custom" and name == "Hit the Road":
-            p = Program(k, "discard 5 Jacks at once", deck="b_erratic", deal=7, dig=[("rank", 11, "discard", None)])
+            p = Program(k, "discard 5 Jacks at once", deck="b_erratic", dig=[("rank", 11, "discard", None)],
+                        get=set(CARD_MAKERS), packs=("p_arcana", "p_spectral"), counts=("card", (11, None)))
         elif t == "discard_custom":
             p = Program(k, "discard a Royal Flush", deck="b_checkered", dig=[("royal", None, "discard", None)])
         elif t == "win_no_hand":
@@ -180,14 +187,7 @@ class Runner:
         hand = [(int(r), s, m) for w, r, s, m in cards if w == "h"]
         deck = [(int(r), s, m) for w, r, s, m in cards if w == "d"]
         hands, discards = map(int, str(sim.H.g_turns()).split())
-        open_ = [d for d in self.p.dig if not d[3] or not (int(sim.H.g_played(d[3])) or int(sim.H.g_seen(self.p.secret[d[3]])))]
-        if sim.steps == 0:       # nothing drawn yet: the deck view decides whether this deal is worth playing
-            kind, arg = self.p.dig[0][:2] if self.p.dig else self.p.counts
-            wanted = {"rank": lambda c: c[0] == arg, "sevens": lambda c: c[:2] == (7, arg), "suit": lambda c: c[1] == arg}
-            short = self.p.deal and sum(map(wanted[kind], deck)) < self.p.deal
-            if short or self.p.deck == "b_erratic" and open_ and not any(self.target(d[0], d[1], hand, deck) for d in open_):
-                raise GiveUp
-            return a
+        # every deal is played: no give-up at the first move, so no deck is rerolled (the erratic-no-reroll task, 2026-12-25)
         for kind, arg, fire, done in self.p.dig:
             if done and (int(sim.H.g_played(done)) or int(sim.H.g_seen(self.p.secret[done]))):
                 continue
@@ -213,15 +213,52 @@ class Runner:
     # ---------------- GET and USE ----------------
     def counts(self, c):
         kind, what = self.p.counts
+        if kind == "card":
+            return self.score(c) == 1
         return c[1] == what if kind == "suit" else c[2] in what
+
+    def score(self, c):
+        """A card's worth to a ("card", (rank, suit)) target: 1 if it is one, 0.25 one Tarot away (the rank in another suit, for The Moon; the
+        rank below in the suit, for Strength), else 0. A card lying face down (rank 0) isn't known."""
+        rank, suit = self.p.counts[1]
+        if not c[0]:
+            return 0.0
+        if c[0] == rank and (suit is None or c[1] == suit):
+            return 1.0
+        if c[0] == rank or c[0] == rank - 1 and (suit is None or c[1] == suit):
+            return 0.25
+        return 0.0
+
+    def made(self, key, picked, src):
+        """What a ("card", ...) target gains from `key` used on the picked hand cards (src: the one Death copies, a position among them)."""
+        rank, suit = self.p.counts[1]
+        if any(not c[0] for c in picked):
+            return 0.0                        # a face-down card: what it is, or becomes, isn't known
+        before = sum(map(self.score, picked))
+        if key == "c_strength":
+            after = [(c[0] + 1 if c[0] < 14 else 2, c[1], c[2]) for c in picked]       # an Ace goes round to a Two
+        elif key == "c_death":
+            if src is None:
+                return 0.0
+            after = [src] * len(picked)
+        elif key == "c_cryptid":
+            return 2 * self.score(picked[0])
+        else:                                  # a suit Tarot: to the target's suit
+            after = [(c[0], suit or c[1], c[2]) for c in picked]
+        return sum(map(self.score, after)) - before
 
     @staticmethod
     def in_hand(sim):
         return [(int(r), s, m) for w, r, s, m in (ln.split() for ln in str(sim.H.g_cards()).split("\n") if ln) if w == "h"]
 
-    def gain(self, hand, cs):
-        """How many of these hand cards ("1,3,5") don't count yet; a card lying face down isn't known to."""
+    def gain(self, hand, cs, key=None, desc=None):
+        """How many of these hand cards ("1,3,5") don't count yet; a card lying face down isn't known to. For a ("card", ...) target, what the
+        consumable `key` adds there (desc: the move's text, which names Death's source after "src")."""
         picked = [hand[int(x) - 1] for x in cs.split(",")]
+        if self.p.counts[0] == "card":
+            d = (desc or "").split()
+            src = hand[int(d[d.index("src") + 1]) - 1] if "src" in d else None
+            return self.made(key, picked, src)
         return sum(bool(c[0]) and not self.counts(c) for c in picked)
 
     def use(self, sim, a):
@@ -230,13 +267,14 @@ class Runner:
         for ln in filter(None, str(sim.H.g_uses()).split("\n")):
             i, key, cs = ln.split()
             if key in self.p.get and cs != "-":
-                best = max(best, (self.gain(hand, cs), int(i) - 1))
+                best = max(best, (self.gain(hand, cs, key, str(sim.H.action_desc(int(i)))), int(i) - 1))
         return best[1]
 
     def get(self, sim, o, a):
-        want = {}
+        want, keys = {}, {}
         for ln in filter(None, str(sim.H.g_offers()).split("\n")):
             kind, i, key = ln.split()
+            keys[f"{kind} {i}"] = key
             done = self.p.goal == "j_astronomer" and int(sim.H.g_seen(key))       # a Planet already discovered
             if key in self.p.get and not done:
                 want[f"{kind} {i}"] = 2
@@ -247,8 +285,8 @@ class Runner:
             d = str(sim.H.action_desc(i + 1)).replace("buy_and_use", "buy").split()
             v = want.get(" ".join(d[:2]), 0)
             if v and hand and d[0] == "pick" and len(d) > 2:
-                v = v if self.gain(hand, d[2]) else 0
-                v += self.gain(hand, d[2]) / 10
+                g = self.gain(hand, d[2], keys.get(" ".join(d[:2])), " ".join(d))
+                v = v + g / 10 if g > 0 else 0
             best = max(best, (v, i if v else a), key=lambda x: x[0])
         return best[1]
 
@@ -258,8 +296,6 @@ class Runner:
         p, st = self.p, sim.H.state_name()
         if sim.H.view_center(p.goal).unlocked:
             return a
-        if sim.steps == 0 and (p.dig or p.deal):
-            self.dig(sim, policy, o, a)
         if p.sell_at:
             i = int(sim.H.g_sell_up_to(p.sell_at))
             if i:

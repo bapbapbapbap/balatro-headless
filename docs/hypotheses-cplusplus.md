@@ -1501,3 +1501,36 @@ judged-001's 127 runs and judged-002's 1,630 (the cut run included) all replay. 
 two Cerulean Bell decisions with a card face down (the other, `1 0`, matched on main); that is why it took 1,630 runs to show up. Every other
 blind and challenge in them matched on both, Amber Acorn's 1,339 decisions included. `tests/cplus3_judge_check.py --only J3` on the fix: PASS (20 and 20
 runs, 4,580 moves, the same through the judge as in process). #208 was merged before the sweep ended; this is its result, as the PR said it would be.
+
+## Added 2026-12-25, the erratic-no-reroll task: the lock programs play every Erratic deal they get, and make the cards they need; registered before the code
+**What and why (chud's, reviewed by Claude).** The lock programs on Erratic Deck gave a run up before its first move unless the deal held enough of
+their target (train/goals.py: `deal` 22 Diamonds or Clubs for Rough Gem and Onyx Agate, four 7 of Clubs for Seeing Double, 7 Jacks for Hit the Road;
+and for every Erratic program with DIG targets, none reachable). That rerolls the Erratic deck until it comes up lucky: 1,303 of fresh-003's 7,365 runs,
+276 of judged-002's 1,629 and 995 of judged-003's 1,371 were such give-ups. chud doesn't want the bot to reroll Erratic (2026-12-25): it is a way of
+working the game, not playing it. judged-003 is stopped at run 1,371 by chud for this; its files stay as they are.
+
+**The change (the design is Claude's, reviewed by chud).** Stake stays 1 and the decks stay as they are.
+- `deal` = 0 for every program, and no give-up at the deal: the check at the first move (goals.py `Runner.dig`, `sim.steps == 0`) is gone, so
+  `GiveUp` is never raised by a lock program.
+- Seeing Double (play four 7 of Clubs) and Hit the Road (discard 5 Jacks at once) get GET and USE for the cards that make their target, so they don't
+  depend on the deal: The Moon (to Clubs), Strength (rank up one), Death (the other card becomes a copy of the source), Cryptid (two copies), bought
+  and picked from Arcana and Spectral packs. USE plays a held one when its result has more of the target (or cards one step from it) than before;
+  a pick from a pack counts the same way. Without them those two locks would play run after run and never open.
+- Rough Gem and Onyx Agate already GET and USE the suit Tarots; they now start from whatever the deck holds (about 13 of the suit).
+
+**Predictions (Claude's, made before the code).**
+- E1. A short try on a practice profile (`saves/cplus2u_profile.json`, a copy, with the goal locked; `tools/goal_programs.py`, 2 copies a goal,
+  4 minutes): each of Rough Gem, Onyx Agate, Seeing Double, Hit the Road and Astronomer opens in at least one copy, with 0 runs given up at the deal.
+  The least sure: Rough Gem and Onyx Agate (17 or so suit changes in one run, in Endless).
+- E2. The checks that touch the programs (`tests/goals_check.py`, `tools/check_repo.py`) pass.
+- E3. A new save from run 1 (judged-004, chud's) has 0 runs given up at the deal.
+
+## Results 2026-12-25, the erratic-no-reroll task: no deal given up; all five Erratic locks open on a practice profile in 1 to 18 runs; E1, E2 hit
+`tools/goal_programs.py play` on 2 copies of `saves/cplus2u_profile.json` a goal (Rough Gem, Onyx Agate, Seeing Double, Hit the Road, Astronomer),
+3.5 minutes a copy, 10 workers, 82 s wall: **10 of 10 copies unlocked, 0 runs given up at the deal.** Runs to the unlock, the two copies: Hit the Road
+1 and 2 (the first a deal with five Jacks in the first hand: dealt, not rerolled for), Seeing Double 3 and 3 (each with one USE before FIRE), Rough Gem
+4 and 15, Onyx Agate 6 and 8, Astronomer 3 and 18; 63 runs, 0.08 h in all. `goal_programs.py measure` replays every unlock with the fast paths off: 0
+mismatches. For comparison, the reroll gave up 552 runs for Rough Gem and 360 for Seeing Double in judged-003. That is two copies a goal, a short try
+and not a rate; the profile is a later one than a fresh save's at those goals. E1 hit (Rough Gem and Onyx Agate, the least sure, both opened in each
+copy). E2 hit: `tests/goals_check.py` ALL PASS (26 s; its give-up check now asks that no Erratic program gives a deal up, and three new checks: Strength
+on two Tens and Death from a Jack for Hit the Road, The Moon on 7s for Seeing Double), `tools/check_repo.py` ALL PASS. E3 waits on judged-004.
