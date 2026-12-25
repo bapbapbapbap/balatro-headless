@@ -1465,3 +1465,30 @@ Code. `tests/acorn_deal_check.py` (launch check `acorn-deal`): on judged-001's s
 sell price, else it moves none (it did, in 0 of 4, at first). Sell prices often
 differ, so under Amber Acorn a player, and now the bot, can usually tell every joker apart: that is what the game shows. judged-001's files stay as
 the stopped attempt; judged-002 starts again from a fresh profile.
+
+## Fixed 2026-12-25, the deal-sweep task: a dealt slot keeps what is shown on it, and the agent never names a move it isn't offered; judged-002 stopped by this
+judged-002 stopped at run 1630 (c_xray_1, seed U5G4XS93) after 258 moves: ante 8, Cerulean Bell, 2 cards drawn face down (view_hidden `2 0`), the
+face-down card in slot 3 forced and highlighted. The agent sent `play 2,8`; the judge refused it (the game offers only moves holding card 3). `H.deal`
+dealt an unseen card into each slot and the slot kept its facing, but `ability.forced_selection` and `highlighted` stayed on the card object, which went
+wherever the deal sent it, often the deck. Same issue as acorn-deal (a deal that doesn't keep what the player sees at a slot), second instance:
+acorn-deal's test compared move lists only with jokers face down, so it was too narrow to catch this. Found in the project chat and reproduced in the
+cloud (the cause and the drafts are the chat's); built and checked by Claude Code.
+
+Fixed in deal-sweep, one change per side:
+- The deal (`harness/view.lua`): a hand slot keeps its forced selection and highlight, the hand's highlighted list is rebuilt from the dealt hand, and
+  undeal restores both. Checked for other things the game stores on a card but shows on its slot: Cerulean Bell's `forced_selection` (blind.lua 584)
+  and `highlighted` are the ones; `ability.discarded` (state_events.lua 419, the discard pile's mark of a discard; read only by
+  `CardArea:remove_card(_, true)`, which nothing in 1.0.1o calls) is carried the same way. `debuff`, `played_this_ante` (The Pillar) and
+  `perma_debuff` belong to the card and aren't drawn on a face-down one (card.lua 4539: a back shows only a joker's sticker), so they go with the
+  card, as before. `wheel_flipped` and the facing were already the slot's.
+- The agent (`train/rollout.py`, `train/agent_main.py`): with something hidden, `Decision.open` masks every move whose base form isn't on the player's
+  list before the argmax and the ranking, in process (env.lua's list of the real game, read before dealing) and remote (the judge's moves). No move
+  left raises with the state. Not a guard for this bug: the rule the decision always should have had.
+
+`tests/deal_sweep_check.py` (launch check `deal-sweep`, 5 s, no weights): on judged-002's stopped state, 300 of 300 dealt worlds offer the real move list
+with slot 3 forced, and undeal puts the game back exactly (main: 9 of 300; in process main's decision raises "move play 1 has no form in the real
+game"). With main's deal put back on purpose and a model that wants plays without card 3, the decision still picks and ranks only offered moves; without
+the mask it picks `play 1`. `tests/acorn_deal_check.py`, `tests/fairness_check.py` (49 s), `tests/cplus3_judge_check.py --only J2,J5` and
+`tools/check_repo.py` pass. `tests/deal_sweep.py` (the sweep over judged-001's 127 and judged-002's 1,630 runs, 20 worlds at every decision with
+something hidden) runs on chud's machine; its counts, branch and main, go in a results section. judged-002's files stay as the stopped attempt;
+judged-003 starts again from a fresh profile.
