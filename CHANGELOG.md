@@ -3,6 +3,11 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-25: judged attempts
+### Added
+- `docs/cplus3-judge.md`, "Releases and judged attempts": the judge releases (`cplus3-judge-v1`, `cplus3-judge-v1.1` at 81252ee) and every
+  attempt played through the judge, judged-001 to judged-004, with how each ended and why. Cplus3 v1.0 lists the releases and links the count.
+
 ## 2026-12-25: erratic-no-reroll
 ### Changed
 - `train/goals.py`: the lock programs never give a run up at the deal, so Erratic Deck is no longer rerolled for a lucky deck (chud). `deal` is 0
