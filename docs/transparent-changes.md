@@ -1301,3 +1301,105 @@ made (`docs/ledger.md`).
 - **Effect:** On the credit only. The limit still changed after its data was seen, as TC-146 says, and the first limit, in runs, was Claude's too. The
   form isn't edited, because its run has started.
 - **Ledger rows:** none
+
+## TC-148 (2026-12-24). challenge-loop and challenge-baseline: scored on the laptop, never written into the record
+
+- **Kind:** A. Results that are not in the record
+- **Registered:** `docs/hypotheses-v7.md`, "Added 2026-12-20, after chud's message (the challenge-loop task): challenge-loop, registered before its data"
+  and "... challenge-baseline, registered before its data"; forms `experiments/challenge-loop.toml` and `experiments/challenge-baseline.toml`, both fixed
+  at 16adf0f.
+- **What happened:** Both ran on 2026-12-20 and `tools/experiment.py` scored them. challenge-loop: L1-L4 HIT, Brier 0.051 (669 runs, 0.715 h of play).
+  challenge-baseline: B1, B2, B4-B8 HIT and B3 MISS (the best challenge was won at 80%, above add7's 74% at White), Brier 0.142 (1,000 runs,
+  0.946 h). The results are in `~/balatro-work/experiments/<name>/` (report.md, result.json). The record has only a summary of each, as "Already seen"
+  lines in the cplus3-save registration (2026-12-21); neither names B3's miss.
+- **When:** found 2026-12-24, when the ledger was brought up to date.
+- **Effect:** None on the grades, which the tool computed from the fixed forms. The ledger cites the laptop files for these rows until a results
+  section exists.
+- **Owed:** a dated results section for each, quoting report.md.
+- **Ledger rows:** 12 (L1-L4 of challenge-loop, B1-B8 of challenge-baseline)
+
+## TC-149 (2026-12-24). cplus3-save: stopped by chud, P1-P8 not scored
+
+- **Kind:** B. Calls never graded
+- **Registered:** `docs/hypotheses-v7.md`, "Added 2026-12-21, after chud's message (the cplus3-save task): cplus3-save, registered before its data"
+  (P1-P7, form `experiments/cplus3-save.toml`) and the section of the smoke run the same day (P8, in the record only).
+- **What happened:** chud stopped the run on 2026-12-22 after 9.2 h of play, with its play step unfinished (the form's state.json: play 9.21 h,
+  not finished). The record: "Its P1 to P8 aren't scored from it: they were about the finished set." Its 12 saves went on under cplus3-finish.
+- **Effect:** Eight calls ungraded, each counted as a call.
+- **Ledger rows:** 8
+
+## TC-150 (2026-12-24). cplus3-resume: the form's play step did not finish, R1-R6 not scored
+
+- **Kind:** B. Calls never graded
+- **Registered:** `docs/hypotheses-v7.md`, "Added 2026-12-22, after chud's message (the cplus3-finish task): cplus3-resume, registered before its
+  data"; form `experiments/cplus3-resume.toml` (fixed 4d996a5cd0d6e806, commit 47252b0).
+- **What happened:** The form's state.json (laptop) records checks and backup done, then the play step at 1.23 h, not finished, and no measure.
+  The record has no result for R1-R6. The saves' later play (`saves/cplus3`, the copies behind the first C+++) is recorded in `docs/cplus3-first.md`,
+  not as cplus3-resume's measure.
+- **Effect:** Six calls ungraded. Their settings, recorded as chud's decision, were proposed by Claude and adopted by chud (TC-147).
+- **Ledger rows:** 6
+
+## TC-151 (2026-12-24). goal-programs: never run as a form, G1-G5 not scored
+
+- **Kind:** B. Calls never graded
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-22, after chud's messages (the cplus3-machine task, part 1): goal-programs,
+  registered before its data"; form `experiments/goal-programs.toml`.
+- **What happened:** The work folder has no `experiments/goal-programs/`, and the record has no result. The programs were tried on copies in the
+  cloud before the form (its "Already seen") and then went into the C+++ list, whose order and turns were registered on 2026-12-23.
+- **Effect:** Five calls ungraded.
+- **Ledger rows:** 5
+
+## TC-152 (2026-12-24). cplus3-list: the first L1-L3 replaced before any code; the second L1-L3 not run
+
+- **Kind:** C. Calls superseded, replaced, withdrawn or closed before scoring
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-23, after chud's messages (the cplus3-list task): C+++ as one list, ...",
+  L1-L3; and "Added 2026-12-23, after chud's 13:43 and later messages (the cplus3-list task, second PR) ...", a second L1-L3 with the test
+  `experiments/finisher-test.toml`.
+- **What happened:** The second section "replaces what the first section of the task says on the reward, the practice lists, the run and the test",
+  before any code: the first L1-L3 are withdrawn. v7xs-finisher, which the second L1-L3 were about, was stopped in its pre-flight checks and
+  replaced by v7xs-stickers (2026-12-23 14:43); "finisher-test is not run."
+- **Effect:** Three calls withdrawn, three ungraded.
+- **Ledger rows:** 6
+
+## TC-153 (2026-12-24). stickers-test: not run, S1-S2 not scored
+
+- **Kind:** B. Calls never graded
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-23, after chud's 14:43 message ...: v7xs-stickers, ..."; form
+  `experiments/stickers-test.toml`.
+- **What happened:** v7xs-stickers got worse and chud stopped it at round 77 of 200; the record: "stickers-test isn't run, so S1 and S2 are not
+  scored."
+- **Effect:** Two calls ungraded.
+- **Ledger rows:** 2
+
+## TC-154 (2026-12-24). last-shop: stopped at 6,345 pairs, P1-P3 not scored
+
+- **Kind:** B. Calls never graded
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-23, after chud's message (the last-shop task): ..."; form
+  `experiments/last-shop.toml` (fixed f1aea19a3240558f, commit 350467d).
+- **What happened:** The run stopped when chud restarted the laptop at 20:30 on 2026-12-23 (state.json: play 2.41 h, not finished). The record:
+  "Not scored; its rule was replaced by win-counts and then priced." P1 and P2 had been changed by Claude from chud's task file before any code or
+  data, when the test was narrowed to 10 or fewer open (recorded in the section).
+- **Effect:** Three calls ungraded.
+- **Ledger rows:** 3
+
+## TC-155 (2026-12-24). win-counts: stopped by chud and graded on the pairs played; W3 graded as the form's opposite
+
+- **Kind:** a test stopped before its own rule and graded on what was played; grades as the record gives them (none of kinds A to H fits)
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-23, after chud's 18:41 message (the win-counts task): ..."; form
+  `experiments/win-counts.toml` (commit 7f860ec).
+- **What happened:** chud stopped it at 2,284 of the 84,621 pairs its sizing rule asked for. `experiment.py score` was never run; the results
+  section computed the grades from `tools/counts_test.py` on the pairs played, and says its interval isn't corrected for stopping early. W3 was
+  registered as "at most half: 40%"; the form takes only 50% and up, so it held the opposite at 60%. At most half came true (0.33).
+- **Effect:** W1, W2 and W4 hit as recorded. The record's W3 is the form's, a miss; the ledger's row is the statement as registered, a hit at 0.4.
+  The Brier score is 0.36 either way.
+- **Ledger rows:** 4
+
+## TC-156 (2026-12-24). fresh-003's P5: its condition never arose
+
+- **Kind:** B. Calls never graded
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2026-12-24, after chud's message (the priced task, before fresh-003): with only
+  Legendaries open, look for The Soul, ...".
+- **What happened:** P5 is decided by the runs that start with only Legendaries open. In fresh-003 no run did: the Legendaries were ticked
+  before the rest ran out. The record: "not decided".
+- **Effect:** One call ungraded.
+- **Ledger rows:** 1
