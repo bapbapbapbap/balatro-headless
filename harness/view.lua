@@ -254,6 +254,9 @@ function H.deal(name)
   H.dealt = true
 end
 
+-- The older name of a copy's deal (scripts and tests from before the player view): a copy is dealt from the view and never undealt
+function H.redeal(name) H.deal(name) end
+
 function H.undeal()
   local saved = table.remove(stack)
   assert(saved, "H.undeal without H.deal")

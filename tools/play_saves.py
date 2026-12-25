@@ -5,7 +5,7 @@ on: finished saves are left alone, an unfinished one is rebuilt from its file an
 The number of saves is fixed before the start and every one of them is played to its end. Stopping after so many hours
 instead would keep the quick saves and cut off the slow ones, and make the bot look faster than it is.
 
-Save 7 of `--name base` is <dir>/base-007.jsonl. Its seeds come from that name (play_save.py), so no two saves share them
+Save 7 of `--name base` is <dir>/base-007.jsonl; with --first 4 the saves are base-004 on, and those before it are never opened. Its seeds come from that name (play_save.py), so no two saves share them
 and none is chosen. Its progress is in <dir>/base-007.log. A save whose process fails is started again, twice at most.
 
 With --start-from, save 7 starts as a copy of that set's save 7 up to its Completionist+ run and is played on from there, for --past-cplus
@@ -30,8 +30,8 @@ DECKS = 15      # the game's decks; what the record says in the end is checked b
 TRIES = 3
 
 
-def paths(folder, name, n):
-    return [os.path.join(folder, f"{name}-{i:03d}.jsonl") for i in range(1, n + 1)]
+def paths(folder, name, n, first=1):
+    return [os.path.join(folder, f"{name}-{i:03d}.jsonl") for i in range(first, first + n)]
 
 
 def finished(path, last_run=0, to_cplus=False, past=0):
@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--name", required=True, help="the saves' name; their seeds come from it")
     ap.add_argument("--saves", type=int, required=True, help="how many saves to play to the end")
     ap.add_argument("--workers", type=int, default=12, help="saves going side by side")
+    ap.add_argument("--first", type=int, default=1, help="the number of the first save (--first 4: <name>-004 on; the saves before it "
+                    "aren't opened)")
     ap.add_argument("--last-run", type=int, default=0, help="stop every save after this run (for a short test)")
     ap.add_argument("--start-from", nargs=2, metavar=("DIR", "NAME"), help="play on from the saves of this finished set")
     ap.add_argument("--past-cplus", type=int, default=0, help="with --start-from: stop after this many runs past Completionist+")
@@ -73,7 +75,9 @@ def main():
     if (a.past_cplus or a.seed_name) and not a.start_from or a.to_cplus and a.start_from:
         raise SystemExit("--past-cplus and --seed-name go with --start-from; --to-cplus doesn't")
     os.makedirs(a.dir, exist_ok=True)
-    every = paths(a.dir, a.name, a.saves)
+    if a.first < 1 or a.first > 1 and a.start_from:
+        raise SystemExit("--first: 1 or more, and not with --start-from")
+    every = paths(a.dir, a.name, a.saves, a.first)
     more = {p: list(a.play) + (["--to-cplus"] if a.to_cplus else []) + (["--last-run", str(a.last_run)] if a.last_run else []) for p in every}
     if a.start_from:
         if os.path.abspath(a.start_from[0]) == os.path.abspath(a.dir) and a.start_from[1] == a.name:

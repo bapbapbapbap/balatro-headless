@@ -115,7 +115,6 @@ def main():
 
     def gives_up(program):
         o = sim.reset("AAAAAAAA", "b_blue", 1)
-        sim.H.g_makers or sim.env.lua.execute(goals.LUA, sim.H)
         try:
             goals.Runner(program).choose(sim, policy, o, 0)
         except goals.GiveUp:

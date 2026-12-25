@@ -1282,3 +1282,76 @@ player knows is possible, never read from the game. Decisions and copies follow 
 - V5. Every move fresh-003 used is still reachable; the unlock moves stay on face-up cards only, as before, so none of them needs a sample.
 
 **No paired test:** the next save is the result. The bound on how far the fixed bot can differ from priced is the share of decisions sampled (V2).
+
+## Results 2026-12-24: the player view is built; every reader moved; K = 12; 1.9% of decisions sampled; V1, V5 hit, V2 half, V3 missed, V4 hit by direct timing
+
+**What was built** (design above; the single-issue framing is chud's, the view's design Claude's, reviewed by chud):
+- `harness/view.lua`, the one player view: the observation (moved from `env.lua` unchanged), the deck screen's unseen pool, the view's memory of the run
+  (Legendary seen; jokers last seen face up), the dealer (`H.deal` / `H.undeal`), and every read a chooser made of the game (moved from
+  `harness/unlock_search.lua`, now removed, and from Lua strings in `train/rehearse.py`, `train/shop_search.py`, `train/unlock_search.py`, `train/counts.py`,
+  `train/priced.py`, `train/goals.py`).
+- **Readers moved to it:** add7's encoder and action values and v7xs-jokerless's (they run only in a dealt world: `train/rollout.py` `Decision`; `Sim.observe`
+  refuses the real game in fair play); priced (A2: "the run's first Legendary is still to come" from the view's memory, not the streams; A3: jokers from
+  the view, so a face-down joker isn't read); the lock programs (`train/goals.py`, through `H.view_center`, `H.view_kind`, `H.view_set_keys`; they fire only on
+  face-up cards, `H.g_face_up`); FeatCheck, Rehearser and its last-shop rule, BossSells, ShopSearch (copies dealt from the view with `H.deal`); the
+  challenge weights (the same `Decision`); the agent's sampling (temperature draws from `Random("eval-<save>-<run>")`, worlds from
+  `view-<save>-<run>-<decision>-<sample>`, never the seed string: A4).
+- **The copy rule:** a copy is a world dealt from the view (`H.deal`): the unseen pool dealt to the draw pile, the face-down hand cards and discards, face-down
+  jokers reordered, the streams a new table seeded from the copy's name.
+- **Enforcement:** `tools/check_repo.py` check 7. Play code (every repo module `tools/play_save.py` and `tools/play_saves.py` import, followed through
+  imports inside functions, and `harness/*.lua`) may not read Lua `G`, `pseudorandom`, `pseudoseed`, `hashed_seed`, `deck.cards` or `jokers_held()`
+  outside `VIEW_ALLOWED`: view.lua (the view and the dealer); the harness (boot.lua, love_stub.lua, modded_boot.lua, env.lua, env.py, run.py); the
+  evaluators that run only in a dealt world (encode.lua, action_values.lua, build_phi.lua, score.lua, what_if.lua); train/sim.py (outcome marks and reward
+  terms; observe() guarded); train/saves.py (replay and verify); train/savelist.py (the profile's boxes between runs); tools/play_save.py (the dealer of
+  each run's seed and the save's records). Planting `"G.GAME.pseudorandom"` in train/priced.py fails it; two readers it found were fixed, not listed
+  (`rollout.py`'s `jokers_held()` now reads the view; play no longer imports `tools/eval_ladder.py`, whose ladder code reads `G`).
+- `tests/fairness_check.py` rewritten for fair play (below). `tools/play_saves.py --first` (a set that starts at save 4 never opens saves 1 to 3).
+
+**K, by measurement (V3 missed):** fresh-003's first 10 runs replayed; at each of the 61 decisions with something face down, 64 worlds dealt (the samples
+nest, so one pass gives every K) and add7's move from the probabilities averaged over the first K, against K = 64:
+
+| K | 1 | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 24 | 32 | 48 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| all 61 | 88.5% | 90.2% | 88.5% | 96.7% | 95.1% | 96.7% | 98.4% | 98.4% | 98.4% | 98.4% | 98.4% |
+| 26 with cards face down | 21 | 21 | | 24 | | 24 | 25 | 25 | | 25 | 25 |
+| 35 with jokers face down only | 33 | 34 | | 35 | | 35 | 35 | 35 | | 35 | 35 |
+
+The move stops changing at K = 12, so `VIEW_SAMPLES = 12`. The one state that never agrees (fresh-003 run 2, The Wheel, one card face down) flips between
+near-tied plays (`play 1,4,5,6,7` at K = 48, `play 1,5,6,7` at 64). V3 said K = 8 or fewer reaches 95%: K = 4 and K = 8 do (96.7%), but the move keeps
+changing past 8, so the plateau is 12 and V3's "past it, stable" is missed. On the 20 speed seeds K = 12 played the same moves as K = 8 at all 80 sampled
+decisions.
+
+**The share (V2: first half hit, second missed):** fresh-003's first 101 runs replayed whole (1.4% of its 7,365; a count over the whole list is 4+ h on
+1 worker, not run): 21,723 decisions, **409 with something face down (1.88%)**. Rounds with something face down, by boss (decisions / rounds): Amber Acorn
+133 / 7, The Fish 60 / 19, The House 99 / 23, The Mark 66 / 23, The Wheel 51 / 17; no other blind turned anything over. 89 such rounds, about 13% of the
+~707 boss blinds reached; **64 of the 102 runs met one** (V2 said under 1 in 3: missed). On the 20 seeds played by the fixed bot: 80 of 4,031 decisions
+sampled (1.98%). 24 hand cards lay face down without the game's mark, all after a Tarot used on a face-down card (the game turns it up, changes it and
+turns it back; `Card:flip` clears the mark): the player has seen them, so they stay as they are and are counted (`view_stats.odd`).
+
+**Old saves (V1 hit):** `tests/cplus3_verify_check.py` on this branch: V1 (all 796,243 moves of fresh-003's 7,365 runs convert and map back) and V2
+(fresh-003's first 20 runs verify on the fast sim, 206 boxes), T1 to T4, L1 and C1 pass; R1 fails as on main (its fixtures are chud's ~2 h job, never made).
+A save played by the fixed bot (the 20 speed runs) replays with no mismatch and verifies (20 runs, 204 boxes). main reproduces fresh-003's first 20 runs
+move for move; the fixed bot first differs at fresh-003 run 1 move 152, its first face-down decision (The Wheel), and from there the profiles part.
+
+**Every move still reachable (V5 hit):** the legal moves are the game's own (`env.lua` unchanged but for the observation moved out); a move chosen in a
+dealt world is played in the real game by its text, or where a lead variant is offered only in one of them, as the same cards in the form the real game
+offers. The unlock moves fire only on face-up cards.
+
+**Speed, 1 worker, fresh-003's first 20 seeds (V4 hit by direct timing; the wall clock mixes in different play):** on the same states (fresh-003's first 5
+runs replayed, 1,309 decisions) the plain observation takes 8.62 ms and the dealt one 9.19 ms: **the view costs 0.58 ms a decision, about 2% of a run**.
+A sample costs about 12 ms (a deal, an observation and add7's forward pass, 2.83 ms), 11 more at 2% of decisions: about 10% of a run. Played whole: main
+110.3 s of play (wall 1:52.6, 679 MB); the branch at K = 1 109.8 s (wall 1:52.2); at K = 12 139.5 s (+26.5%, wall 2:21.7, 678 MB). The runs differ from
+the first sampled decision on (different jokers, more copies made), so the whole-run difference isn't the view's cost alone.
+
+**`tests/fairness_check.py` (ALL PASS, 88 s):** three Blue Deck games (two at Gold, one at White) played in fair play with Priced, Rehearser, BossSells and
+FeatCheck; at each probe two forks, one with everything a player can't see changed (seed, every stream, the draw pile, which unseen cards lie face down,
+face-down jokers' order). F1: the decision's observation and averaged scores the same at 177 of 177 probes (17 with something face down); F2: 203 of 203
+moves the same up to the next reveal; F3: Rehearser.value (1), ShopSearch.worth (2) and BossSells.worth (2) the same, worth and every move their copies
+played (130 moves); F4: the view's memory agrees with the game's record of Legendaries at 355 of 355 decisions. **D1:** three hand cards turned face down as
+the game does it and other unseen cards dealt into their slots: the same decision 8 of 8; **with the view's face-down handling taken out
+(`H.view_hides = false`) the decision changes 8 of 8**. D2: jokers turned face down and reordered: the same decision 4 of 4.
+
+**The 18 night saves** (saves/night/night-001 to night-018, overnight/run.sh) were played before this fix: they are **pre-audit priced**, and are written up
+under that name wherever they are reported. fresh-001 to fresh-003 likewise. The candidate for Cplus3's entry #1 is the first of fresh-004 onward to reach
+C+++ (`fresh-saves/run.sh` in the work folder: 9 side by side, refuses to start while overnight/run.sh runs, writes the log header's hardware, workers and
+attempts on the machine; each run line carries `sim_steps`).

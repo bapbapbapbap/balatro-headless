@@ -157,7 +157,7 @@ class Decision(Policy):
 
     def __init__(self, sim, model, args, name, samples):
         super().__init__(sim, model, args)
-        self.name, self.samples, self.o, self.k = name, max(1, int(samples)), None, 1
+        self.name, self.samples, self.o, self.k, self.hidden = name, max(1, int(samples)), None, 1, False
 
     def _member(self, o):
         if getattr(self.args, "phase_split", False):
@@ -168,7 +168,8 @@ class Decision(Policy):
         """(observation of sample 1, log of the averaged probabilities, mean value), the game left dealt as sample 1."""
         H = self.sim.H
         cards, jokers = map(int, str(H.view_hidden()).split())
-        self.k = self.samples if cards or jokers > 1 else 1
+        self.hidden = bool(cards or jokers > 1)
+        self.k = self.samples if self.hidden else 1
         ps, vs, texts = [], [], []
         for i in list(range(1, self.k)) + [0]:          # sample 1 (i = 0) last: the decision's choosers read it
             H.deal(f"{self.name}-{i}")
@@ -214,7 +215,7 @@ class Decision(Policy):
         H.view_actions()
         if text is None:
             return None
-        if self.k == 1:
+        if not self.hidden:
             if str(H.action_desc(a + 1)) != text:
                 raise RuntimeError(f"fair play: move {text} of the dealt world isn't the same move in the real game")
             return a

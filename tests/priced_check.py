@@ -403,7 +403,7 @@ def steer():
     import random
     from common import rand_seed
     from play_save import deal
-    from priced import Priced, SOUL_LUA
+    from priced import Priced
     sim, lua = S["sim"], S["sim"].env.lua
     before = {n: rand_seed(random.Random(f"save-steer-check-{n}")) for n in range(1, 41)}
     check("stakes 1 to 7 under the flag, and every stake without it: the seed dealt now",
@@ -447,14 +447,12 @@ def steer():
     check("every Legendary Gold: the first candidate, as the game", deal(sim, "steer-check", 3, 8, True) == (before[3], 1))
 
     sim.reset(before[1], "b_blue", 8)
-    if sim.H["soul_packs"] is None:
-        lua.execute(SOUL_LUA, sim.H)
     worth = {}
     for steered in (True, False):
         c = Priced(lambda: frozenset({"j_perkeo"}), "b_blue", lambda: False, table(), steered=steered)
         c.v = c.prices.values({"j_perkeo"})
         worth[steered] = c.soul(sim)[0] / c.v["j_perkeo"]
-    lua.execute("G.GAME.pseudorandom.Joker4 = 0.5")      # the run's first Legendary drawn, not Perkeo
+    sim.H.view_mem.legendary = True      # a Legendary already on screen this run, not Perkeo: the view's memory (A2: never the streams)
     c.steered = True
     worth["after"] = c.soul(sim)[0] / c.v["j_perkeo"]
     from argparse import Namespace

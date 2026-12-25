@@ -63,7 +63,7 @@ import saves  # noqa: E402
 from saves import GOLD  # noqa: E402
 
 VIEW = 1                # the player view's design version, on every run line (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task)
-VIEW_SAMPLES = 8        # K: worlds dealt at a decision with something face down (set by measurement, ibid.)
+VIEW_SAMPLES = 12       # K: worlds dealt at a decision with something face down: the K beyond which the move stops changing on fresh-003 (ibid., Results)
 
 
 def checkpoint(path):

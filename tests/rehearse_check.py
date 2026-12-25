@@ -43,9 +43,6 @@ def deck_peek(sim, policy, in_a_copy, packs=5, discards=20):
     """C2d, the direct test of the peek: the real game plays on (the policy, Blue Deck at Gold); at each shop, every pack offered, and at
     each hand, the first discard offered, is played in two copies: one as it is (the real cards) and one with H.redeal. Counts, for packs
     that deal a hand and for discards, how often the copy holds the same cards as the real game. Before 2026-12-21: every time."""
-    from rehearse import LUA
-    if sim.H.redeal is None:
-        sim.env.lua.execute(LUA, sim.H)
     n = {"pack": [0, 0], "discard": [0, 0]}
 
     def after(i, redeal):

@@ -46,8 +46,6 @@ def init():
     args, sim, model, _ = load(Namespace(weights=weights, src=src, temp=0.0))
     with open(profile) as f:
         sim.env.set_profile(json.load(f))
-    sim.env.lua.execute(rehearse.LUA, sim.H)
-    sim.env.lua.execute(counts.LUA, sim.H)
     old = {}
     with open(runs) as f:
         for line in f:
