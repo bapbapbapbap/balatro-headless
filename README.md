@@ -103,6 +103,6 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 - [`reproduce/`](reproduce/balatro_lab/README.md): the teachers, Balatro Lab and AnteZero, reproduced on the game's own code.
 - [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
 
-Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic). chud ran and directed the project,
-chose what got tested and is the author, and answers for errors. Claude wrote the code and most of the designs and predictions;
-the record attributes each one ("chud's, reviewed by Claude" or "Claude's, reviewed by chud"). Contact: jacobhadji05@gmail.com
+Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code. chud is the
+author and answers for errors. Who decided, asked, designed, predicted and reviewed each test: [`docs/ledger.md`](docs/ledger.md)
+(through 2026-12-18; each later section of the record names its own). Contact: jacobhadji05@gmail.com
