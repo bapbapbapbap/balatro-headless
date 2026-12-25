@@ -13,13 +13,13 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 - **Current policy: v7xs-add7 best.pt ("add7").** A student of AnteZero v0.2.0 (MIT, credited as its teacher), trained
   from random weights on AnteZero's Gold games, then 12 more passes with 7 more decks. Gold on all 15 decks:
   1,016/15,000 = 6.77% (`docs/hypotheses-v7.md`, 2026-12-13). Weights not released yet.
-- **The work now is saves.** add7 plays a fresh save to Completionist+ (a Gold win on all 15 decks), then on toward
-  Completionist++ (a Gold win holding each of the 150 jokers). Every run replays on the untouched game. Proven on
-  `cplus2` (626 runs, 0 mismatches; `docs/hypotheses-v7.md`). Tests are experiment forms (`experiments/*.toml`); current
-  registrations: `docs/hypotheses-v7.md` and `docs/hypotheses-cplusplus.md`.
-- **Now: fresh-003** (registered 2026-12-24, the priced task, `docs/hypotheses-cplusplus.md`): one new save from run 1 to C+++, all 525
-  boxes, add7 with `--priced` (`train/priced.py`: one price for every missing joker). Its file is `saves/fresh/fresh-003.jsonl` in the work folder;
-  don't write to it, nor to `fresh-001.jsonl` (stopped at 522) and `fresh-002.jsonl` (stopped for this; the comparison).
+- **The work now is saves, and C+++ is reached.** add7 plays a fresh save through a fixed list (`train/savelist.py`) to C+++:
+  all 525 boxes (collection, Gold on every deck, a Gold sticker on every joker, every challenge). `fresh-003` did it from run 1
+  in 7,365 runs, 2.88 h of play (commit e5bcd9c, `--priced --gold-steer`; `docs/hypotheses-cplusplus.md`, 2026-12-24). Proven only
+  after the untouched replay passes; that replay, and c07/c08's (`docs/cplus3-first.md`), run overnight 2026-12-24/25 beside new saves.
+  Tests are experiment forms (`experiments/*.toml`); current registrations: `docs/hypotheses-cplusplus.md` (and `docs/hypotheses-v7.md`).
+- **Saves not to write to** (work folder `saves/`): `fresh/fresh-001` to `fresh-003` (fresh-001 stopped at 522, fresh-002 at 524), the
+  cplus3 saves and copies behind the first C+++, and whatever tonight's overnight run writes.
 - **v6g** (round 660): the earlier lineage. Its Gold routes stand (`gold/README.md`) and its weights are released
   (`v6g-r660`); it isn't built on (it learned on inputs the 11-27 fixes changed).
 - Prior art to cite wherever results are stated: Balatro Lab, AnteZero, Atol8/balatro-ai. See README "Related work".

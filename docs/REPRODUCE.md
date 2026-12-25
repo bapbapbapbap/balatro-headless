@@ -186,6 +186,8 @@ bash train/launch.sh <run> --work ~/balatro-work           # the run
 | Registrations, results, closures | `docs/hypotheses*.md`, `docs/closed_hypotheses.md`, index `docs/hypotheses.md` | yes |
 | add7's weights (the policy every save is played by) | chud's work folder, `runs/v7xs-add7/best.pt` | **not yet** |
 | The saves: `cplus1`, `cplus2`, `cplus2u` and the 36 `base-*` saves | chud's work folder, `saves/` | **not yet** |
+| The C+++ saves: `fresh/fresh-003` (from run 1), and `cplus3/cpp3-006` with its copies c07 and c08 (fingerprints in `docs/cplus3-first.md` and `docs/hypotheses-cplusplus.md`) | chud's work folder, `saves/` | **not yet** |
+| `v7xs-jokerless` best.pt (plays the Jokerless challenge in every save) | chud's work folder, `runs/v7xs-jokerless/best.pt` | **not yet** |
 | Gold eval files behind the rate tables | chud's work folder, `gold/` and `runs/v6g/` | **not yet** |
 | Experiment outputs (reports, `result.json`) | chud's work folder, `experiments/<name>/` | **not yet** |
 | Teacher games (Balatro Lab, AnteZero) | chud's work folder; regenerable by the commands in `reproduce/` | no (regenerable) |
@@ -205,6 +207,8 @@ Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro
 | v6g wins Gold on all 15 decks (114 routes; rates in `gold/results/gold_rates.md`) | `python3 gold/verify_gold.py --workers 12` | the game, release `v6g-r660`, the Gold eval files |
 | add7: Gold on all 15 decks, 1,016/15,000 = 6.77% | `python3 tools/eval_ladder.py --src $SRC --weights ~/balatro-work/runs/v7xs-add7/best.pt --back b_<deck> --stake 8 --temp 0 --games 1000 --seed-set v7-add7 --workers 12 --out <file>`, once per deck; then `python3 analysis/v7_add7_report.py <folder>` (as `train/v7_add7.sh` ran it) | the game, add7's weights |
 | Completionist+ from a fresh save (`cplus2`, 626 runs, 0 mismatches) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/cplus2.jsonl` | the game, the save |
+| C+++ from a fresh save (`fresh-003`, 7,365 runs, all 525 boxes): proof pending, the untouched replay runs 2026-12-24/25 | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/fresh/fresh-003.jsonl --full` | the game, the save |
+| The first C+++ (cpp3-006 then copy c08, 10,487 runs; c07, 11,563): fast replay PASS, untouched pending | `bash analysis/cplus3_first/replay_full.sh full` (`fast` for the stripped replay) | the game, the saves |
 | Each finished experiment's predictions, scored (save-baseline, cplusplus-baseline, rehearsal-test, unlock-run) | `python3 tools/experiment.py score <name> --work ~/balatro-work` (or `run`, to play it again from the start) | the game, the experiment's outputs |
 | Balatro Lab reproduced on the game's own code (70.8% on its own seeds; scoring 4,143/4,143) | [`reproduce/balatro_lab/README.md`](../reproduce/balatro_lab/README.md) | Balatro Lab's code, pinned |
 | AnteZero's sim matches the game (600/600 bot games move for move) | [`reproduce/antezero/README.md`](../reproduce/antezero/README.md), Z3 | AnteZero's code and weights, pinned |

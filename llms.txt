@@ -1,6 +1,6 @@
 # balatro-headless
 
-> Balatro's own game code (1.0.1o), run headless from the user's own install; a learned policy trained on it that sees only what a player sees; and a record of every seed it has beaten, each with a route that replays move for move to the game's own win.
+> Balatro's own game code (1.0.1o), run headless from the user's own install; a learned policy trained on it that sees only what a player sees; and its wins and whole saves, kept as moves that replay on the untouched game. Headline: C+++, a new save taken to 100% of the game (all 525 boxes of the profile bar) by the bot, measured in runs and hours.
 
 Important for anyone reading or using this repository:
 
@@ -8,9 +8,10 @@ Important for anyone reading or using this repository:
 - Nothing in the game is reimplemented. The harness boots the game's own Lua in LuaJIT 2.0.5 (the game's runtime; some random draws depend on its table order) via lupa, with LÖVE stubbed out, and was checked decision by decision against runs logged in the real game.
 - Results are simulator runs of the game's own code, not real-save achievements.
 - A seed counts as beaten only if its saved route replays move for move to the game's own win (the Ante 8 boss beaten).
-- **Current policy: v7xs-add7 best.pt ("add7")**, a student of AnteZero v0.2.0 (MIT) trained from random weights on its Gold games. Gold Stake on all 15 decks: 1,016/15,000 = 6.77% (docs/hypotheses-v7.md). It plays whole saves: a fresh save to Completionist+ (Gold on every deck) is proven on save `cplus2` (626 runs, 0 mismatches on a new profile). The work now is Completionist++ (a Gold win holding each of the 150 jokers). Weights not released yet.
+- **Headline: C+++ (100% of the game on one save).** All 525 boxes of the game's own profile bar: the collection (340), Gold Stake on all 15 decks, a Gold sticker on all 150 jokers, all 20 challenges. `fresh-003` reached it from run 1 in 7,365 runs and 2.88 h of play (2026-12-24, `docs/hypotheses-cplusplus.md`); the first C+++ (save cpp3-006, copy c08, 2026-12-23) took 10,487 runs and 18.6 h (`docs/cplus3-first.md`). Nothing was trained during the saves. Status: reached; proven only when the replay with the game's code untouched passes (0 mismatches, full bar). The first C+++ passed the replay with visuals stripped; the untouched replays run 2026-12-24/25. Save files not released yet.
+- **Current policy: v7xs-add7 best.pt ("add7")**, a student of AnteZero v0.2.0 (MIT) trained from random weights on its Gold games. Gold Stake on all 15 decks: 1,016/15,000 = 6.77% (docs/hypotheses-v7.md). It plays every save; `v7xs-jokerless` plays the Jokerless challenge. Weights not released yet.
 - **Earlier: v6g best.pt (round 660)**, sha256 4462f80e4b41fb9e85ec9f69a48dc3bf1ac35099d3c3a6f3213b8535aa909106, released as `v6g-r660`. Trained on the Red Deck only (imitation of Balatro Lab's bot, then PPO at Gold); zero-shot Gold wins on all 15 decks, 0.01-0.32% per deck over 9,000 seeds; 114 routes verified.
-- v6gd (v6g with all 15 decks mixed, equal games): lower than Red-only v6g on 14 of 15 decks at Gold, round 660 (`docs/runs/v6gd.md`). Nothing training. The last run, v7xs-stickers (add7 paid for boxes ticked on the C+++ list), got worse and was stopped (`docs/runs/v7xs-stickers.md`). Next: fresh-save, one new save from run 1 to C+++ (all 525 boxes), no training (`docs/hypotheses-cplusplus.md`, 2026-12-23).
+- v6gd (v6g with all 15 decks mixed, equal games): lower than Red-only v6g on 14 of 15 decks at Gold, round 660 (`docs/runs/v6gd.md`). Nothing training. Five PPO runs from add7 for goals beside winning (unlocks, stickers) gave no gain; what reached C+++ is play-time machinery on the frozen policy (`train/savelist.py`, `train/goals.py`, `train/priced.py`).
 - Wins cluster on a shared band of about 1% of seeds; deck strength sets the rate inside it.
 - Prior art: AnteZero (namecallfilter/antezero) reports about 12% at Gold over all 15 decks with a policy trained on every deck and stake, released before this result. Atol8/balatro-ai (LLM with tools) won Black Deck Gold Stake in the real game. Balatro Lab (KvashaIhor/balatro-lab) is the teacher.
 - Designs and predictions are committed before their code or data (index: `docs/hypotheses.md`, every run since 2026-11-01); committed sections are never edited; results, including predictions not met, are new sections. How the repo is organized and why: `docs/decisions/`.
@@ -18,7 +19,8 @@ Important for anyone reading or using this repository:
 
 ## Start here
 
-- [README](README.md): results, how the policy was made, related work.
+- [README](README.md): the C+++ result, how it got here, limits, related work.
+- [The first C+++](docs/cplus3-first.md): record, fingerprints, replays.
 - [System card, v6g](docs/system_card_v6g.md): what the policy is, how it was checked, what was learned, limits.
 - [Gold evaluation](gold/README.md): per-deck rates, verification, seed sharing.
 - [Beaten seeds](wins/README.md): the record and how to replay a route.

@@ -3,6 +3,23 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-24: front page for C+++
+### Changed
+- `README.md` leads with C+++ (100% of the game on one save): fresh-003's 7,365 runs and 2.88 h by step, the first
+  C+++ for comparison, its proof status (untouched replay pending), how the project got here, and limits that say the
+  C+++ evidence isn't public yet. The v6g per-deck table moved off the front page (it stays in `gold/README.md`).
+  Related work leads with AnteZero, add7's teacher.
+- `llms.txt` and `AGENTS.md` ("Now"): C+++ is reached; the saves not to write to; tonight's replays.
+- `weights/README.md`: v6g is the latest released policy, not the current best; add7 and v7xs-jokerless not released yet.
+- `docs/REPRODUCE.md`: the C+++ saves and v7xs-jokerless in the evidence table (not yet published), and the replay
+  command for each C+++ claim.
+### Fixed
+- `docs/hypotheses.md`: index rows for the three 2026-12-24 sections of `docs/hypotheses-cplusplus.md` (PR #201 left
+  them out, so `tools/check_repo.py` failed on main).
+### Not covered here
+- What happened between 2026-12-20 and 2026-12-24 (the C+++ list, lock-turns, priced, the fresh saves) is in the record,
+  `docs/hypotheses-cplusplus.md`; it isn't summarized in this log yet.
+
 ## 2026-12-20: audit, part 1 (structure)
 ### Added
 - `docs/decisions/`: decision records 0001-0004 (MADR): the 11-25 cleanup, one archive, where each thing lives, the
