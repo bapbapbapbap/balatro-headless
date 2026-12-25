@@ -20,6 +20,9 @@ ACT_WIDTH = {1: 9, 2: 18, 3: 18, 4: 18}     # action row width per encoding vers
 CARD_KINDS = (8, 9, 10, 11, 12, 13)          # token kinds of cards a list box can be on: jokers and consumables held, shop, voucher,
 #                                              booster, pack (encode.lua KIND)
 GOLD = 8
+# Every move any Sim in this process has made, the moves of search copies included: rehearse.in_a_copy adds a copy's moves back when it ends.
+# A C+++ entry reports it (docs/cplus3-log.md, sim_steps); tools/play_save.py writes each run's count as "sim_steps" (from 2026-12-24).
+SIM_STEPS = [0]
 
 
 PROGRESS = r"""
@@ -246,6 +249,7 @@ class Sim:
 
     def step(self, index):
         """index: 0-based into the last observed action list."""
+        SIM_STEPS[0] += 1
         self.route.append(int(index))
         self.desc.append(self.H.action_desc(index + 1))
         if self.H.step_index(index + 1) < 0:

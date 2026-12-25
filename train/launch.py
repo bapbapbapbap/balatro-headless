@@ -111,6 +111,12 @@ CHECKS = {
     "sil-phase": ("self-imitation with the phase split: saved Jokerless games replay with each network's decisions, one PPO update uses them",
                   ["tests/sil_phase_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt",
                    "{work}/experiments/challenge-baseline/games.jsonl"], "", "ALL PASS"),
+    "cplus3-verify": ("the C+++ log and verifier on fresh-003's runs: 20 verify with their boxes, four tampers fail where they should, a removed run passes "
+                      "(the stated limit), the round trip over every kind of move, the step count holds search copies",
+                      ["tests/cplus3_verify_check.py", "{src}", "{work}/saves/fresh/fresh-003.jsonl", "{work}/cplus3-bench/fixtures"], "", "ALL PASS"),
+    "fairness": ("no part of play reads the seed, the random state or the deck's hidden order: with only those changed, the same inputs, moves and "
+                 "rehearsal worths; Priced's one read of the random state is public history",
+                 ["tests/fairness_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
 }
 # checks that went with what they tested, still named by finished experiments' forms, which run at their own commits only
 RETIRED = {"unlock-plan", "challenge-loop"}         # 2026-12-23: the unlock plan and the counts of runs per phase (train/savelist.py ORDER)

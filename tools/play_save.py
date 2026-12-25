@@ -306,6 +306,7 @@ def main():
     from unlock_search import BossSells, Chain, FeatCheck
     from shop_search import ShopSearch
     from train import play_games
+    from sim import SIM_STEPS
     if a.boss_sells and not a.rehearse:
         raise SystemExit("--boss-sells goes with --rehearse")
     if (a.rehearse or a.last_shop) and a.temp:
@@ -389,6 +390,7 @@ def main():
         args.chooser = Chain(parts) if any(parts) else None
         args.eval_temp = run_temp(challenge, temps, a.temp)
         locked, before, t0, cut, ep = saves.locked_jokers(sim), savelist.done(sim), time.time(), None, {}
+        steps0 = SIM_STEPS[0]
         try:
             ep = play_games(sim, model, REWARDS[args.reward], random.Random(0), args, 0, (run_state, [seed], "eval", it, 0), set())[0]
             assert (ep["back"], ep["stake"], ep["challenge"]) == (nxt.back, nxt.stake, challenge), \
@@ -404,7 +406,8 @@ def main():
              "jokers_held": ep.get("jokers_held"), "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
              "weights": weights, "commit": code, "search_used": search.name if search else None, "temp": args.eval_temp, "seconds": round(time.time() - t0, 1),
              "reopen_before": reopen, "menu_after": not a.no_menu, "endless": bool(a.endless or sim.H.endless_entered),
-             "continue": sim.env.continue_next, "continued": sim.env.continued, "phase": step, "round": note, "goal": program.goal if program else None}
+             "continue": sim.env.continue_next, "continued": sim.env.continued, "phase": step, "round": note, "goal": program.goal if program else None,
+             "sim_steps": SIM_STEPS[0] - steps0}      # the run's moves and its search copies' (docs/cplus3-log.md)
         if a.gold_steer:
             r["steered"] = drawn
         if r["menu_after"]:
