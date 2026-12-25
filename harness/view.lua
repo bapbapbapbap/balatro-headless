@@ -204,8 +204,11 @@ local function areas() return { G.deck, G.hand, G.discard } end
 function H.deal(name)
   H.view_note()
   local rnd = generator(tostring(name))
-  local saved = { pr = G.GAME.pseudorandom, lists = {}, cards = {}, jokers = nil }
-  -- 1. The unseen pool, dealt to its slots. A slot keeps its own facing; the card brings its identity (base, enhancement, edition, seal, debuff).
+  local saved = { pr = G.GAME.pseudorandom, lists = {}, cards = {}, jokers = nil, hl = nil }
+  -- 1. The unseen pool, dealt to its slots. A slot keeps what is shown on it: its facing, and a hand slot's forced selection (Cerulean Bell,
+  -- blind.lua 584: the card stays selected, cardarea.lua 188) and highlight; and the discard pile's mark of a discard (state_events.lua 419). The
+  -- card brings its identity (base, enhancement, edition, seal, debuff, played this ante, perma_debuff): none of that is drawn on a card face down
+  -- (card.lua 4539: a back shows only a joker's sticker).
   local slots, pool = {}, {}
   for _, area in ipairs(areas()) do
     if area and area.cards then
@@ -214,9 +217,11 @@ function H.deal(name)
       saved.lists[#saved.lists + 1] = { area, list }
       for i, c in ipairs(area.cards) do
         if area == G.deck or (H.view_hides and unseen(c)) then
-          slots[#slots + 1] = { area = area, i = i, facing = c.facing, sprite_facing = c.sprite_facing, wf = c.ability.wheel_flipped }
+          slots[#slots + 1] = { area = area, i = i, facing = c.facing, sprite_facing = c.sprite_facing, wf = c.ability.wheel_flipped,
+                                fs = c.ability.forced_selection, hl = c.highlighted, dc = c.ability.discarded }
           pool[#pool + 1] = c
-          saved.cards[#saved.cards + 1] = { c, c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped }
+          saved.cards[#saved.cards + 1] = { c, c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped,
+                                            c.ability.forced_selection, c.highlighted, c.ability.discarded }
         elseif area == G.hand and face_down(c) then
           -- face down without the game's mark: a card the player has seen. A Tarot used on a face-down card turns it face up, changes it
           -- and turns it back (card.lua 1108-1148); Card:flip clears the mark, and the deck screen no longer lists it as unseen. Known, so
@@ -231,6 +236,14 @@ function H.deal(name)
     local c = pool[k]
     s.area.cards[s.i] = c
     c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped = s.area, s.facing, s.sprite_facing, s.wf
+    c.ability.forced_selection, c.highlighted, c.ability.discarded = s.fs, s.hl, s.dc
+  end
+  -- the hand's list of highlighted cards, from its cards as now dealt (in hand order; the game plays them sorted by position anyway)
+  if #slots > 0 and G.hand and G.hand.cards then
+    saved.hl = G.hand.highlighted
+    local hl = {}
+    for _, c in ipairs(G.hand.cards) do if c.highlighted then hl[#hl + 1] = c end end
+    G.hand.highlighted = hl
   end
   -- 2. Face-down jokers in a random order among the slots that show the same sell button (who they are is known: the jokers last seen face up)
   if H.view_hides and G.jokers and G.jokers.cards then
@@ -273,7 +286,9 @@ function H.undeal()
   for _, x in ipairs(saved.cards) do
     local c = x[1]
     c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped = x[2], x[3], x[4], x[5]
+    c.ability.forced_selection, c.highlighted, c.ability.discarded = x[6], x[7], x[8]
   end
+  if saved.hl then G.hand.highlighted = saved.hl end
   for _, x in ipairs(saved.lists) do
     local area, list = x[1], x[2]
     for i, c in ipairs(list) do area.cards[i] = c end

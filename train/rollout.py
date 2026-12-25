@@ -142,8 +142,14 @@ class Policy:
 
 
 def base(text):
-    """A move's text without its lead card ("play 1,3,5 lead 3" -> "play 1,3,5")."""
-    return text.split(" lead ", 1)[0]
+    """A move's text without its variant: the lead card of a play, the copied card of Death ("play 1,3,5 lead 3" -> "play 1,3,5"); the same rule
+    as tools/cplus3_judge.py base."""
+    return text.split(" lead ", 1)[0].split(" src ", 1)[0]
+
+
+class NoMoveOffered(RuntimeError):
+    """A decision with something hidden where no move of the dealt world is on the player's list: the deal showed the player something the real
+    game doesn't (a deal bug, harness/view.lua H.deal)."""
 
 
 class Decision(Policy):
@@ -158,6 +164,7 @@ class Decision(Policy):
     def __init__(self, sim, model, args, name, samples):
         super().__init__(sim, model, args)
         self.name, self.samples, self.o, self.k, self.hidden = name, max(1, int(samples)), None, 1, False
+        self.offered = self.keep = None
 
     def _member(self, o):
         if getattr(self.args, "phase_split", False):
@@ -167,9 +174,12 @@ class Decision(Policy):
     def open(self):
         """(observation of sample 1, log of the averaged probabilities, mean value), the game left dealt as sample 1."""
         H = self.sim.H
-        cards, jokers = map(int, str(H.view_hidden()).split())
+        hidden_now = str(H.view_hidden())
+        cards, jokers = map(int, hidden_now.split())
         self.hidden = bool(cards or jokers > 1)
         self.k = self.samples if self.hidden else 1
+        # the player's own move list (what the screen lets them press), by base form: a move off it is never chosen (deal-sweep, 2026-12-25)
+        self.offered = self.real_bases() if self.hidden else None
         ps, vs, texts = [], [], []
         for i in list(range(1, self.k)) + [0]:          # sample 1 (i = 0) last: the decision's choosers read it
             H.deal(f"{self.name}-{i}")
@@ -202,6 +212,14 @@ class Decision(Policy):
                     cards[base(t)] = cards.get(base(t), 0.0) + x
                 q += torch.tensor([exact[t] if t in exact else cards.get(base(t), 0.0) for t in mine], dtype=torch.float64)
             self.score = torch.log((q / len(ps)).clamp_min(1e-30)).float()
+        if self.offered is not None:
+            mine = str(H.view_action_texts()).split("\n")
+            keep = torch.tensor([base(t) in self.offered for t in mine])
+            if not bool(keep.any()):
+                raise NoMoveOffered(f"fair play: no move of the dealt world is on the player's list (hidden {hidden_now}, state "
+                                    f"{H.state_name()}; dealt: {mine}; offered: {sorted(self.offered)})")
+            self.score = self.score.masked_fill(~keep, float("-inf"))
+        self.keep = None if self.offered is None else keep
         self.p = torch.softmax(self.score, -1)
         return o, self.score.unsqueeze(0), torch.tensor([sum(vs) / len(vs)])
 
@@ -225,10 +243,20 @@ class Decision(Policy):
         b = base(text)
         if b in real:
             return real.index(b)
-        led = [(int(t.rsplit(" ", 1)[1]), i) for i, t in enumerate(real) if " lead " in t and base(t) == b]
+        led = [(int(t.rsplit(" ", 1)[1]), i) for i, t in enumerate(real) if t != base(t) and base(t) == b and t.rsplit(" ", 1)[1].isdigit()]
         if not led:
             raise RuntimeError(f"fair play: move {text} has no form in the real game")
         return min(led)[1]
+
+    def real_bases(self):
+        """The base forms of the moves the real game offers now (the player's list). The judge sends them with the decision (train/agent_main.py
+        RemoteSim.real_bases); in process, env.lua's list of the real game, read before any world is dealt."""
+        own = getattr(self.sim, "real_bases", None)
+        if own is not None:
+            return own()
+        H = self.sim.H
+        n = int(H.view_actions())
+        return {base(t) for t in str(H.view_action_texts()).split("\n")} if n else set()
 
     def abandon(self):
         """Back to the real game after an error in the decision."""
@@ -247,7 +275,8 @@ class Decision(Policy):
 
     def ranked(self, o):
         if o is self.o:
-            return [int(i) for i in torch.argsort(self.score, descending=True)]
+            order = [int(i) for i in torch.argsort(self.score, descending=True)]
+            return order if self.keep is None else [i for i in order if bool(self.keep[i])]
         return super().ranked(o)
 
 

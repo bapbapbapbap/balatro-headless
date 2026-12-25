@@ -239,6 +239,12 @@ class RemoteSim:
         self._prog = dict(self.msg["progress"])
         return None
 
+    def real_bases(self):
+        """The base forms (harness texts, train/rollout.py base) of the moves the judge offers in this decision: the player's list, which
+        Decision.open masks the dealt world's moves by."""
+        import rollout
+        return {rollout.base(h) for m in self.msg["moves"] for h in cplus3log.to_harness(m)}
+
     def choose_real(self, text, hidden):
         """Decision.close's mapping, made by the judge: the index the step below plays."""
         moves = self.msg["moves"]
