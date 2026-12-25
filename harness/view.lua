@@ -7,9 +7,9 @@
 --   seed, a random stream, the deck's order, or a face-down card's or joker's identity.
 --
 --   THE DEALER FROM THE VIEW: H.deal(name) deals everything the view doesn't hold, from the view: the deck screen's unseen pool to its slots (cards
---   drawn face down, the draw pile, face-down discards), face-down jokers into a random order among their slots (which jokers they are, the view's
---   memory knows: Amber Acorn turns over and shuffles the jokers that were face up), and fresh random streams from a made-up seed. H.undeal() puts the
---   real game back exactly. A decision is made in a dealt world (train/rollout.py, fair play), and so is every copy (train/rehearse.py and the
+--   drawn face down, the draw pile, face-down discards), face-down jokers into a random order among the slots showing the same sell button and price
+--   (which jokers they are, the view's memory knows: Amber Acorn turns over and shuffles the jokers that were face up), and fresh random streams
+--   from a made-up seed. H.undeal() puts the real game back exactly. A decision is made in a dealt world (train/rollout.py, fair play), and so is every copy (train/rehearse.py and the
 --   searches): what they read there is a sample from what the player knows is possible, never the game's hidden state.
 local H = ...
 local S = G.STATES
@@ -232,7 +232,7 @@ function H.deal(name)
     s.area.cards[s.i] = c
     c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped = s.area, s.facing, s.sprite_facing, s.wf
   end
-  -- 2. Face-down jokers in a random order among their slots (who they are is known: the jokers last seen face up)
+  -- 2. Face-down jokers in a random order among the slots that show the same sell button (who they are is known: the jokers last seen face up)
   if H.view_hides and G.jokers and G.jokers.cards then
     local at, down = {}, {}
     for i, c in ipairs(G.jokers.cards) do if face_down(c) then at[#at + 1] = i; down[#down + 1] = c end end
@@ -240,8 +240,18 @@ function H.deal(name)
       local list = {}
       for i, c in ipairs(G.jokers.cards) do list[i] = c end
       saved.jokers = list
-      down = shuffled(down, rnd)
-      for k, i in ipairs(at) do G.jokers.cards[i] = down[k] end
+      -- a face-down joker still shows whether it sells and for how much (its sell button, card.lua 1640): dealt only among slots showing the same
+      local groups, order = {}, {}
+      for k, c in ipairs(down) do
+        local key = tostring(c.ability.eternal and true or false) .. " " .. tostring(c.sell_cost)
+        if not groups[key] then groups[key] = { at = {}, cards = {} }; order[#order + 1] = key end
+        local g = groups[key]; g.at[#g.at + 1] = at[k]; g.cards[#g.cards + 1] = c
+      end
+      for _, key in ipairs(order) do
+        local g = groups[key]
+        local cs = shuffled(g.cards, rnd)
+        for k, i in ipairs(g.at) do G.jokers.cards[i] = cs[k] end
+      end
       G.jokers:set_ranks()
     end
   end

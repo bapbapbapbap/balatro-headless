@@ -6,7 +6,8 @@ from the player view (train/rollout.py Decision, harness/view.lua), by add7 and 
 it), with the copy-making choosers beside it: Rehearser (and its last-shop rule), BossSells, FeatCheck. At decisions along the way the game is
 forked twice. One fork is left as it is; in the other, everything a player doesn't see is changed: the real seed and every random stream, the
 draw pile's order, which of the unseen cards lie face down in hand (the deck screen's pool dealt to its slots again) and the order of face-down
-jokers. The agent's own randomness (its dealt worlds and its copies' futures, named by the attempt, the run and the decision) is the same in both.
+jokers (among the slots showing the same sell button and price, which a face-down joker still shows). The agent's own randomness (its dealt
+worlds and its copies' futures, named by the attempt, the run and the decision) is the same in both.
 
 F1. the decision's observation (sample 1) and its averaged move scores are the same in both forks;
 F2. the moves are the same in both forks, move for move, up to the first move after which the forks show different things (a draw, a reroll,
@@ -18,7 +19,8 @@ F4. Priced's "the run's first Legendary is still to come" (harness/view.lua H.le
 D1. finding A1, now fixed: hand cards turned face down as the game does it (facing and the wheel_flipped mark, cardarea.lua 41), then other cards
     of the unseen pool dealt into those slots: the decision is the same. Its sensitivity: with the view's face-down handling taken out of the
     deal (H.view_hides = false), the same change changes the decision at least once;
-D2. finding A3: the jokers turned face down (as Amber Acorn does) and put in another order: the decision is the same.
+D2. finding A3: the jokers turned face down (as Amber Acorn does), all showing the same sell button, and put in another order: the decision is
+    the same. (A face-down joker still shows its sell button and price, card.lua 1640, so jokers showing different ones aren't moved.)
 
   python3 tests/fairness_check.py <game source> <add7 weights>
 """
@@ -69,10 +71,23 @@ function H.other_world(name)
     c.area, c.facing, c.sprite_facing, c.ability.wheel_flipped = s.area, s.facing, s.sprite_facing, s.wf
   end
   for _, area in ipairs({ G.deck, G.hand, G.discard }) do if area then area:set_ranks() end end
-  local at, down = {}, {}
-  for i, c in ipairs(G.jokers.cards) do if c.facing == "back" then at[#at + 1] = i; down[#down + 1] = c end end
-  for i = #down, 2, -1 do local j = rnd(i); down[i], down[j] = down[j], down[i] end
-  for k, i in ipairs(at) do G.jokers.cards[i] = down[k] end
+  -- face-down jokers in another order among the slots showing the same sell button (a face-down joker still shows it: card.lua 1640)
+  local groups = {}
+  for i, c in ipairs(G.jokers.cards) do
+    if c.facing == "back" then
+      local key = tostring(c.ability.eternal and true or false) .. " " .. tostring(c.sell_cost)
+      groups[key] = groups[key] or { at = {}, down = {} }
+      local g = groups[key]; g.at[#g.at + 1] = i; g.down[#g.down + 1] = c
+    end
+  end
+  local keys = {}
+  for key in pairs(groups) do keys[#keys + 1] = key end
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    local at, down = groups[key].at, groups[key].down
+    for i = #down, 2, -1 do local j = rnd(i); down[i], down[j] = down[j], down[i] end
+    for k, i in ipairs(at) do G.jokers.cards[i] = down[k] end
+  end
   G.jokers:set_ranks()
 end
 -- what lies face down, by identity: changes when other_world moved anything a player can't see there
@@ -94,9 +109,17 @@ function H.turn_down(positions)
     if c then c.facing, c.sprite_facing, c.ability.wheel_flipped = "back", "back", true end
   end
 end
--- D2: every joker turned face down, as Amber Acorn does (blind.lua 190)
+-- D2: every joker turned face down, as Amber Acorn does (blind.lua 190), each showing the same sell button: none eternal, all at the highest sell
+-- price (through extra_value, so Card:set_cost keeps it), so a world can put them in another order with the same screen
 function H.jokers_down()
-  for _, c in ipairs(G.jokers.cards) do c.facing, c.sprite_facing = "back", "back" end
+  local top = 0
+  for _, c in ipairs(G.jokers.cards) do top = math.max(top, c.sell_cost) end
+  for _, c in ipairs(G.jokers.cards) do
+    c.facing, c.sprite_facing = "back", "back"
+    c.ability.eternal = nil
+    c.ability.extra_value = (c.ability.extra_value or 0) + top - c.sell_cost
+    c.sell_cost = top
+  end
   return #G.jokers.cards
 end
 """
