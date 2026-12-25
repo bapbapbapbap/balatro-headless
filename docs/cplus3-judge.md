@@ -178,6 +178,28 @@ list and putting the copy back restores it. Anything that would change a world i
 forked at its parent, and the first step in a copy dealt in place forks it out first. So the real game goes through exactly the deals and reads of the
 bot in one process. The judge drops every copy before it plays a move. J3 checks that the result is the same moves.
 
+## Releases and judged attempts
+
+**Releases.** Cplus3 lists the judge releases it accepts (its `JUDGES.md`); `verify` replays a log with the release named in its header
+(`judge.commit`). A fix to a fault in the judge is a new release, not a new rule. Tags are made from chud's clone.
+
+| Release | Commit | What changed |
+|---|---|---|
+| `cplus3-judge-v1` | `ee940cc10aaa33648a25636091c34b6b4ee2d299` | the first judge |
+| `cplus3-judge-v1.1` | `81252ee8ecf0b6baaea19115812393bb9b137b25` | dealt copies keep what a player sees at each slot: a face-down joker's sell button and price (acorn-deal, #207); a hand card's forced selection and highlight (deal-sweep, #208). The agent masks moves the player isn't offered (#208) and its lock programs no longer give runs up at the deal (erratic-no-reroll, #210). |
+
+**Every attempt chud's bot has played through the judge,** in order. Each started from a fresh profile; a stopped attempt's files are kept as they
+stopped and it is never resumed on other code. The exact judge commit of each is in its log header.
+
+| Attempt | Judge | How it ended | Why |
+|---|---|---|---|
+| judged-001 | `cplus3-judge-v1` | stopped at run 127, move 283 | **judge fault**: a dealt copy offered the sell of an eternal joker under Amber Acorn, the agent sent it, the judge refused it. Fixed in acorn-deal (#207); record in `docs/hypotheses-cplusplus.md`. |
+| judged-002 | after #207 | stopped at run 1,630 (Cerulean Bell), after 258 moves of that run | **judge fault**: a dealt copy moved the forced card out of the hand, the agent sent `play 2,8`, the judge refused it. Fixed in deal-sweep (#208); record in `docs/hypotheses-cplusplus.md`. |
+| judged-003 | after #208 | stopped by chud at run 1,371 | **agent changed**: 995 of its 1,371 runs were Erratic deals given up at the deal, which chud doesn't want the bot to do. Changed in erratic-no-reroll (#210); record in `docs/hypotheses-cplusplus.md`. |
+| judged-004 | `cplus3-judge-v1.1` | playing (started 2026-12-25) | |
+
+So the attempts played through the judge are 4, judged-004 included. Cplus3's entry for the bot gives that number and links here.
+
 ## Checks (`tests/cplus3_judge_check.py`, launch check `cplus3-judge`)
 
 | | What it checks |
