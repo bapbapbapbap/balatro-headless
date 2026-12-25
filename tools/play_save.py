@@ -16,6 +16,10 @@ the same game settings (vocabulary, encoding, actions, Sim options); the list in
 get a column of zeros for it, which changes none of their moves. --challenge-search c_jokerless_1 adds the shop search
 (train/shop_search.py) in that challenge, --challenge-temp gives it its own temperature.
 
+A save played here is not a C+++ attempt: from 2026-12-25 an attempt is played through the judge (tools/cplus3_judge.py, docs/cplus3-judge.md),
+which deals its seeds from its own entropy and runs the bot (train/agent_main.py) in a sandbox. This dealer stays for saves started before then and
+for experiments on saves.
+
 Seeds are random as the game deals them: a fixed stream from the save's file name and the run's number. No seed
 is chosen, skipped or replayed by its outcome. With --gold-steer a run at stake 8 takes the first seed of its stream that the game's own
 generate_starting_seed would keep (deal), as an unseeded run at Gold does; the line records it and how many were drawn ("steered"). A run is cut short, and kept with its moves so far, at the step cap, at the game's own

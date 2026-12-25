@@ -27,6 +27,8 @@ JSON Lines, UTF-8. Line 1 is the header; every other line is one run, in the ord
 | `attempts_on_machine` | attempts that shared the machine while this one played, this one included |
 | `sim_steps` | every game move the solver made, its search copies' included |
 | `wall_hours` | from the first run's start to the last run's end |
+| `judged` | optional: `true` when the judge (`tools/cplus3_judge.py`, [cplus3-judge.md](cplus3-judge.md)) played the attempt and wrote this log; with
+`judge`: its commit, the game it ran, the sandbox, the agent's command, restarts. `false` for a judge's test run with injected seeds |
 
 A field that wasn't recorded is the string `"not recorded"`, never an estimate.
 
@@ -106,12 +108,14 @@ that and is pending.
 `valid` is true when every run could be started on the profile as it stood (deck and stake, or challenge, unlocked), every move was offered when
 it was made, no run ended before its moves did, and every `ticked` matched. Otherwise `first_mismatch` says where: `{run, move, reason}`, move 0 =
 before the run's first move, run 0 = the header. The output also has the boxes each run ticked, the game's own bar at the end, the build hash, and
-`runs_to_525`. The untouched game replays about 8 runs a minute on one core; `--fast` (visuals stripped, checked against the untouched game by the
-`diff` launch check) about 30.
+`runs_to_525`; when `runs_to_525` is set the game's bar must read 100%, or the verdict is invalid. The untouched game replays about **50 moves a
+second** on one core (measured 2026-12-25 by `tests/cplus3_judge_check.py` J4: 20 runs, 4,580 moves, 91 s), so fresh-003's log (7,365 runs, 796,243
+moves) takes about 4.4 hours. `--fast` (visuals stripped, checked against the untouched game by the `diff` launch check) is faster.
 
 **What replay proves and what it can't:** that every move was legal and that the game's own bar is at 100% after the log's runs. Not that the solver
 saw only what a player sees, and not that the log holds every run played: a log with a losing run taken out still replays (`tests/cplus3_verify_check.py`
-L1). The run count is verified only by rerunning the solver (Cplus3's rerun tier).
+L1). The run count, the seeds and what the solver saw are verified only when the judge played the attempt and someone other than the entrant ran it
+([cplus3-judge.md](cplus3-judge.md); Cplus3's rerun table).
 
 **From a run list:** `python3 tools/cplus3_log.py --src ... --save saves/fresh/fresh-003.jsonl --out fresh-003.cplus3.jsonl --agent ... --link ...
 --harness ...` (each run's `ticked` is copied in; `sim_steps` is summed from the runs' own counts, written by `tools/play_save.py` from 2026-12-24).

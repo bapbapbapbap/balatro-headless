@@ -137,6 +137,10 @@ def verify(src, log, fast=False, runs=None, sim=None, build=None):
         out["first_mismatch"] = m.where
     out["boxes"] = len(savelist.done(sim))
     out["bar"] = saves.bar(sim)
+    if out["runs_to_525"] is not None and out["bar"]["percent"] != 100 and out["first_mismatch"] is None:
+        # all 525 boxes ticked must be the game's own bar at 100%: if they ever part, the verdict can't stand (Cplus3 SPEC section 1)
+        out["first_mismatch"] = {"run": out["runs_to_525"], "move": None,
+                                "reason": f"the 525 boxes are ticked but the game's bar reads {out['bar']['percent']}%"}
     out["valid"] = out["first_mismatch"] is None
     return out
 

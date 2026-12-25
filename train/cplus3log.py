@@ -152,11 +152,12 @@ def to_harness(plain):
 # ---------------- the game build ----------------
 
 def build_hash(src):
-    """SHA-256 of the game's files as unzipped from Balatro.exe (everything but resources/): over the lines "<sha256 of the file>  <path>",
-    paths relative to src with forward slashes, sorted. The same files give the same hash on any machine."""
+    """SHA-256 of the game's files as unzipped from Balatro.exe (everything but the top-level resources/): over the lines "<sha256 of the file>  <path>",
+    paths relative to src with forward slashes, each line ending in a newline, sorted by path as Python sorts strings, joined. The same files give the
+    same hash on any machine."""
     lines = []
     for root, dirs, files in os.walk(src):
-        dirs[:] = sorted(d for d in dirs if d != "resources")
+        dirs[:] = sorted(d for d in dirs if not (root == src and d == "resources"))     # only the top-level resources/ (images, sounds, fonts)
         for f in files:
             path = os.path.join(root, f)
             with open(path, "rb") as fh:

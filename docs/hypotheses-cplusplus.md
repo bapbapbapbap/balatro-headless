@@ -1420,3 +1420,36 @@ decisions, 34.6 ms a decision.
 - **J6: the judge takes 1.04 times the in-process time per run (70% between 1.00 and 1.10).** Per decision about 1.3 ms more: the view message 0.36 ms,
   about eight round trips at 0.05 to 0.08 ms, an observation's JSON both ways about 0.3 ms; against 34.6 ms a decision that is 3.8%. Forks in searches
   add 1.3 ms per stepped copy on top of the agent's own fork; priced steps none.
+
+## Results 2026-12-25: the judge is built; J1 to J5 hit (J1 and J2 after one fix each, both leaks the checks were written to find); J6 missed at x1.14
+
+All six checks pass: `tests/cplus3_judge_check.py`, one worker, each part under 5 minutes, 2026-12-25. Launch check `cplus3-judge`.
+
+| | Predicted | Measured | |
+|---|---|---|---|
+| J1 | hits, 90% | Hit on the second try. The first try found the attempt's folder in the sandbox: the agent's stderr was a file in that folder, so `/proc/1/fd/2` named it. stderr is now a pipe the judge copies into `agent.log`. After that: no hits over 30,600 files, the environment and /proc, and no network (unreachable, no DNS). Outside the sandbox it finds both the run's seed and the log (an earlier run's seed). | hit |
+| J2 | hits on the first try, 70% | **Missed on the first try.** The message's `observe.deck` was `H.observe`'s draw pile alone, and the deck screen's "remaining" list minus it names the cards drawn face down. The view message now gives the remaining set as the deck (what the deck screen shows). After that: 49 messages, 423,857 bytes, byte-identical. With the face-down mask out, 19 of 49 differ. The encoder never saw this field from the real game (it encodes dealt worlds only), so the bot's play didn't change. | missed (first try), hit after |
+| J3 | hits, 70% | 20 runs, 4,580 moves: the same deck, stake and moves in every run, in-process against through the judge and the sandbox. | hit |
+| J4 | hits, 90% | The judge's log verifies on the untouched game: 20 runs, 206 boxes (each run's boxes matching), bar 18.94%, 91 s. | hit |
+| J5 | hits, 97% | 10,000 seeds distinct, digits 0.300 (game 0.300), A-N 0.384 (game 0.385). 300 of 300 Gold seeds kept by the game's own `generate_starting_seed`; it keeps 292 of 500 plain draws. Injection and `--no-sandbox` refused outside tests. | hit |
+| J6 | x1.04 (70% in 1.00 to 1.10) | **x1.141**: 4.53 s against 3.96 s a run. That is 0.57 s a run, about 2.5 ms a decision (229 decisions a run), twice the 1.3 ms the measurements summed to. Not broken down further. A guess, not measured: the agent's in-place deals cost a round trip each, and every read in a copy is a message where in-process it was a Lua call. | missed |
+
+**A leak found in design, before any check ran.** The game's legal list varies a play's lead card (and Death's copied card) by the cards in hand,
+face-down ones too. So the list itself said something about a face-down card. With a card face down in hand, the judge now lists each play once
+without its variant and maps the agent's choice by Decision.close's rule. J3 shows the bot plays the same either way.
+
+**Also changed:**
+- `train/cplus3log.py` `build_hash` now skips only the top-level `resources/`, as Cplus3's SUBMIT is to state it. Nothing else in 1.0.1o is called
+  `resources`, and the hash is unchanged: `7d4896cb…a8c463ae`.
+- `tools/cplus3_verify.py`: `runs_to_525` set and the game's bar not at 100 is a mismatch.
+- `tools/check_repo.py` check 7 covers `train/agent_main.py`.
+- `train/savelist.py`'s `collection` reads the Spectral keys through the view (`H.view_set_keys`), not `G.P_CENTERS`. That read was the one thing
+  stopping the agent from running on the view alone.
+- `docs/cplus3-log.md`: about 8 runs a minute (which didn't match fresh-003's 6 to 7 hours) is replaced by about 50 moves a second (J4), about 4.4 hours
+  for fresh-003's 796,243 moves.
+
+**Not done here (chud's):** judged-001 itself, an overnight run, and its verify. Scripts in `balatro-work/cplus3-judge/`.
+
+**Seen while working:** the c07 replay (`replay_full.py c07 full`) running in WSL is gone. WSL's journal shows the VM powered off at 09:11:41 and again at
+09:18:17 (CST, 2026-12-25; "The system will power off now!", after a p9io AcceptAsync cancel). Nothing in this task shuts WSL down, and the cause
+isn't in the journal. The replay was not restarted (over 5 minutes, chud's).

@@ -15,9 +15,10 @@ Checks:
 5. Every relative link in AGENTS.md, ARCHIVE.md, README.md, llms.txt and docs/ (the hypothesis record aside) points
    at a file that exists, and so does every backticked repo path in AGENTS.md, README.md and llms.txt (skipped:
    <placeholders>, globs, and lines that say the file is at a tag or in ARCHIVE.md).
-7. Play reads only the player view: no play code (every repo module tools/play_save.py and tools/play_saves.py import, and harness/*.lua)
-   reads the game (Lua G), a random stream, the seed or the deck cards, outside VIEW_ALLOWED, one reason a file
-   (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task).
+7. Play reads only the player view: no play code (every repo module tools/play_save.py, tools/play_saves.py and train/agent_main.py import,
+   and harness/*.lua) reads the game (Lua G), a random stream, the seed or the deck cards, outside VIEW_ALLOWED, one reason a file
+   (docs/hypotheses-cplusplus.md, 2026-12-24, the player-view task). train/agent_main.py, the bot as the judge's agent, is held to it too
+   (2026-12-25, the cplus3-judge task); its own process has no game to read (tools/cplus3_judge.py serves it), so a read there fails twice.
 Runs in every launch's pre-flight (check "repo"), so a map can't drift from the tree unnoticed.
 """
 import argparse
@@ -207,7 +208,8 @@ VIEW_ALLOWED = {
                     "observe(), which refuses the real game in fair play",
     "train/saves.py": "replay and verify: plays logged moves, and the save's record between runs",
     "train/savelist.py": "the C+++ list: the profile's boxes as the collection and stake screens show them, between runs",
-    "tools/play_save.py": "the dealer (each run's seed, the game's own generate_starting_seed test for --gold-steer) and the save's records",
+    "tools/play_save.py": "the dealer of saves started before the judge (each run's seed from the save's name, the game's own generate_starting_seed "
+                           "test for --gold-steer) and the save's records; new attempts are dealt by tools/cplus3_judge.py, which play code never imports",
 }
 VIEW_READS = re.compile(r"(?<![\w.])G\s*[.\[]|globals\(\)\.G\b|pseudorandom|pseudoseed|hashed_seed|deck\.cards|\.jokers_held\(")
 # In Python a name G may be anything (a dict, an array): there the game is reached through lupa (globals().G) or Lua held in a string, so code
@@ -220,7 +222,7 @@ def play_code():
     own modules (train/, harness/, tools/, the directories play puts on its path), and harness/*.lua."""
     import ast
     dirs = ("train", "harness", "tools")
-    todo, found = ["tools/play_save.py", "tools/play_saves.py"], set()
+    todo, found = ["tools/play_save.py", "tools/play_saves.py", "train/agent_main.py"], set()
     while todo:
         r = todo.pop()
         if r in found:
