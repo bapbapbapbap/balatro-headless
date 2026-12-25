@@ -1,0 +1,190 @@
+# The C+++ judge and its agent protocol, version 1
+
+The judge (`tools/cplus3_judge.py`) owns the game. It starts a fresh profile, draws every seed, counts every run and every sim step (search copies
+included), times the wall hours and writes the attempt's C+++ log ([cplus3-log.md](cplus3-log.md)). The agent is another process, in a sandbox, that
+gets only the player's view and sends only moves. Registered 2026-12-25 in [hypotheses-cplusplus.md](hypotheses-cplusplus.md) (the cplus3-judge task).
+The design is Claude's, from the prior-art search chud asked for, reviewed by chud.
+
+Every benchmark in the prior art does it this way: the NetHack Challenge 2021 (the agent and the game in two containers that exchange only
+observations and actions), ACPC (a dealer server, agents on sockets), Kaggle environments, MineRL (the organizers ran the entries to count samples),
+and the Hearthstone AI competition for search (the visible state plus a forward model). A log the entrant writes can show only that the moves were
+legal. It can't show the run count (a deleted run still replays), the seeds (chosen seeds still replay) or what the agent saw (a plan found with the
+seed still replays: Machado et al., JAIR 2018, sec. 5).
+
+## What it proves, and when
+
+The judge proves the run count, the seeds and "only what a player sees" **only when someone other than the entrant runs it.** An entrant running it
+on their own machine could edit it, or play many attempts and submit the luckiest (resets are allowed). So Cplus3 ranks only **rerun** attempts: the
+agent's code, weights and start command are public, and someone else runs one attempt through the pinned judge from a fresh profile. An attempt the
+entrant judged is **self-judged**: listed, not ranked, with the number of attempts the entrant played. For an honest entrant the judge still catches
+accidental leaks by construction (the fairness audit's A1 to A3 were that kind).
+
+## Running it
+
+    python3 tools/cplus3_judge.py --src <game source> --agent "<command>" --attempt <name> [--fast] [--dir DIR] [--runs N]
+
+- `--agent`: the agent's one start command. It runs in the sandbox, from `--agent-dir` (default: this repository). Files and folders the command
+  names (its weights) are made visible read-only at the same paths. The judge refuses a command or folder that holds the attempt's files or the game.
+- `--fast`: play on the sim with visuals stripped, as saves are played (checked against the untouched game by the `diff` launch check). Without it,
+  the untouched game. Either way the log is proven afterwards by `verify` on the untouched game.
+- `--runs N`: stop after N runs (checks). Otherwise the attempt goes on until all 525 boxes are ticked or the agent stops.
+- Files, in `DIR/<name>/` (default `$BALATRO_WORK/judged`). The agent is given none of them:
+  - `log.cplus3.jsonl`: the C+++ log. A run's line is written only after the run has ended.
+  - `runs.jsonl`: the judge's run list, in `tools/play_save.py`'s format.
+  - `journal.jsonl`: each run's start and its moves as they are made.
+  - `judge.json`: the counters.
+  - `judge.log` and `agent.log`: the agent's stderr.
+- **A stopped judge goes on** from its files when started again with the same line. The run it stopped in counts, with the moves its journal holds.
+  The profile is rebuilt by replaying, and the header counts the restarts.
+- chud's bot as an agent: `python3 train/agent_main.py --weights <add7 best.pt> --priced --challenge-weights c_jokerless_1=<weights>`.
+
+**The log header**, filled by the judge: `harness` (balatro-headless and the judge's commit), `agent` (the agent's name and link), `hardware`
+(read from the machine), `workers` 1, `attempts_on_machine` (1 plus the other saves, judges and replays running when it started), `sim_steps` (every move in
+the game and in every copy), `wall_hours` (from the first run's start to the last run's end, summed over restarts), `judged: true`, and `judge`:
+`{commit, game, sandbox, agent_command, settings, restarts, started_utc, runs_limit, stopped}`. The agent command is written without the home
+folder.
+
+## Seeds
+
+- **The judge draws every seed from its own entropy** (`os.urandom`), as the game's `random_string(8, ...)` draws each character
+  (`functions/misc_functions.lua` 270): with odds 0.3 a digit 1-9, else with odds 0.55 a letter A-N, else P-Z. There is no 0 and no O.
+- The real game builds an unseeded seed from the cursor's position and hover time at the click (238, 245). A bot driving the cursor could steer
+  that, so the judge's entropy takes the cursor's place.
+- **At Gold Stake** the judge redraws exactly as `generate_starting_seed` does (219-243): when some Legendaries have a Gold sticker and some don't,
+  it draws again until the seed's first Legendary is one without. It uses the game's own test.
+- The seed is never sent to the agent. The judge treats the tutorial as skipped (a new profile's first run would otherwise be the seed `TUTORIAL`).
+- **The seed in the pause menu is not part of the view.**
+- `--test-seeds FILE` exists for the checks only. The judge refuses it unless `CPLUS3_JUDGE_TEST=1`, and such a log says `"judged": false`.
+- This replaces `tools/play_save.py`'s dealer (seeds from the save's name, `--gold-steer`) for new attempts. Saves started before 2026-12-25 still
+  launch as they were.
+
+## The sandbox (`tools/sandbox.py`)
+
+Docker, bubblewrap and sudo aren't on chud's WSL. Unprivileged user namespaces are, so the sandbox is built from them with util-linux (`unshare`,
+`pivot_root`, `setpriv`):
+
+- **Namespaces:**
+  - user: the agent is root there and nobody outside;
+  - network: only a loopback that is down;
+  - PID: with its own /proc, so the judge and every other process are invisible;
+  - mount.
+- **A new root on a private tmpfs** holds only these, read-only:
+  - /usr (/bin, /lib, /lib64 and /sbin link into it);
+  - the loader's files from /etc;
+  - the Python environment;
+  - the agent's folder and the files its command names.
+
+  /tmp and /dev/shm are private. /dev has null, zero, random and urandom only.
+- **pivot_root** into the new root, with the old root unmounted, so no path leads back. A chroot alone can be escaped by root.
+- **Every capability dropped** (bounding, inheritable and ambient sets) and no_new_privs set before the agent runs, so it can't mount, remount the
+  read-only folders writable, or unshare again.
+- **A clean environment:** PATH, HOME=/tmp, LANG, one thread for the maths libraries.
+- **stdin and stdout are the protocol. stderr is a pipe** the judge copies into `agent.log`. A file there would show the agent the attempt's folder:
+  J1 found that through /proc/self/fd/2.
+
+**What it leaves open:**
+- No limit on CPU, memory, time or the number of copies.
+- Timing channels, and kernel bugs.
+- The system's programs and the Python environment are readable (public software).
+- The agent may write to its own /tmp.
+- The attempt's name is sent in `hello`.
+- It needs unprivileged user namespaces (`python3 tools/sandbox.py --check`).
+
+A judge run by a third party should use their own isolation on top (a container or a VM) if they don't trust the agent with those.
+
+## The protocol
+
+JSON objects, one per line, UTF-8, on the agent's stdin (from the judge) and stdout (to it). Strictly one answer per request. Positions count from 1,
+as in plain moves. A message the protocol doesn't allow ends the attempt: the judge sends `{"type": "error", "error": ...}` and stops.
+
+**Start.**
+
+| Judge → agent | Agent → judge |
+|---|---|
+| `{"type": "hello", "protocol": 1, "attempt": name, "game_version": "1.0.1o-FULL", "action_sets": ["ordered", "ordered-capped"]}` | `{"protocol": 1, "agent": {"name", "link"}, "settings": {...}}` |
+| `{"type": "ready", "vocab": [...], "act_width": n, "settings": {...}, "runs_played": n, "notes": [...]}` | (nothing; the menu follows) |
+
+`settings` choose the harness the copies' readers use. All are optional:
+- `actions`: `ordered` (default) or `ordered-capped` (no more than a few joker drags in a row);
+- `enc`: 1 to 4 (default 4);
+- `offer_values`, `play_values`: booleans;
+- `growth`: `az-gold-a` or null;
+- `sticker_input`: boolean.
+
+The real game's legal moves come from the same action set. `notes` gives back, on a restart, what the agent sent with each run's end (its own
+memory; `null` for a run it never ended).
+
+**The menu, between runs.**
+
+| Judge → agent | Agent → judge |
+|---|---|
+| `{"type": "menu", "run": n, "options": {"decks": {deck: highest stake}, "challenges": [...]}}` | any number of `{"read": {"id": "menu", "fn", "args"}}`, each answered `{"type": "read", "value"}` |
+| | `{"reopen": true}`: close the game and open it again (answered `{"type": "reopened", "options"}`) |
+| | `{"start": {"deck", "stake"}}` or `{"start": {"challenge"}}`, with `"endless"` (press Endless Mode at a win) and `"continue"` (one save-and-continue) |
+| | `{"stop": why}` |
+
+Menu reads, the profile as the collection and stake screens show it:
+- `env.discovered_keys`, `env.progress_record`, `env.locked_keys`, `env.save_options`, `env.decks_due`, `env.challenge_ids`, `env.deck_keys`,
+  `env.joker_keys`, `env.collection_keys`;
+- `view_center` (a card's definition and unlock state), `view_kind`, `view_set_keys`, `legendary`, `g_seen`, `g_makers`, `locked_joker_keys`,
+  `profile_bar`.
+
+**A run.**
+
+| Judge → agent | Agent → judge |
+|---|---|
+| `{"type": "decision", "run", "step", "view", "moves": [plain moves], "progress"}` | `{"move": plain move}`, `{"abandon": why}`, or copy requests (below) |
+| `{"type": "win", "run", "view", "progress"}` (at the win screen, unless Endless Mode was set at the start) | `{"endless": true}` (the run goes on) or `{"endless": false}` |
+| `{"type": "run_end", "run", "view", "progress", "abandoned"}` | `{"notes": anything}` (kept in the run list, given back on a restart) |
+| `{"type": "done", "why"}` (all 525 boxes, `--runs`, or the agent stopped) | (the agent exits) |
+
+- **`view`** is the player view ([harness/view.lua](../harness/view.lua)) and nothing else:
+  - `observe`: the screen (`H.observe`). Face-down cards and jokers carry no identity. Its `deck` is the deck screen's "remaining" set.
+  - `remaining`: the draw pile and every card drawn face down, as one set.
+  - `hidden`: `"<cards face down> <jokers face down>"`.
+  - `memory`: the view's memory of the run, kept from what the screen showed (`legendary` seen, the `jokers` last seen face up, `odd`).
+- **`moves`** are the legal moves as plain moves ([cplus3-log.md](cplus3-log.md#plain-moves)). With a card face down in hand, each play and each
+  Death is listed once, without its lead card or copied card: which variants the game offers depends on the cards, face-down ones too. The agent may
+  name any variant back. The judge plays it as named if the game offers it, else the same cards without the variant, else the variant with the lowest
+  lead card.
+- **`progress`** holds the run's outcome marks as the screen shows them: ante, blinds beaten, won, the final boss.
+- `abandon` quits the run to the main menu, as a player can. The run counts, and its log line just stops.
+
+**Search copies.** A copy is a world dealt from the view by the player view's copy rule (`H.deal`). The unseen pool is dealt to the draw pile and the
+face-down slots, face-down jokers are reordered, and the random streams are a fresh table seeded from the copy's name (the agent's own randomness). A
+copy holds nothing a player can't see. The agent never holds the game.
+
+| Agent → judge | Judge → agent |
+|---|---|
+| `{"copy": {"of": 0 or a copy's id, "name": text}}` (0: the real game at this decision) | `{"type": "copy", "id": n}` |
+| `{"read": {"id": n, "fn": name, "args": [strings and numbers]}}` | `{"type": "read", "value": ...}` |
+| `{"step": {"id": n, "move": plain move}}` or `{"step": {"id": n, "index": i}}` (i: 0-based into the copy's last `observe`) | `{"type": "stepped", "prev", "progress", "done"}` |
+| `{"drop": n}` (and every copy dealt from it) | `{"type": "dropped", "dropped": [ids]}` |
+
+Copy reads:
+- `observe` (the harness's encoding: `kind`, `vocab`, `feat`, `act`), `view`, `moves`, `progress`, `view_mem`, `view_center`;
+- the fields `game_won`, `endless_entered`, `dealt`;
+- the `env.*` reads above;
+- the harness readers of the view module and of the evaluators that run only in a dealt world: `action_desc state_name view_hidden view_jokers
+  view_actions view_action_texts view_kind view_set_keys legendary view_legendary_seen final_shop shop_jokers_now joker_room sales_now money_now
+  reroll_cost shop_prices sale_catches pack_jokers shop_ante pack_souls legendary_pool legendary_ahead soul_rolls soul_packs skip_pack g_cards g_find
+  g_uses g_face_up g_sell_up_to g_offers g_turns g_played g_seen g_makers g_shelf feat_moves locked_joker_keys ante_now in_last_boss dead_end
+  survive_flags sticker_flags blind_marks encode offer_values play_values build_power profile_bar`.
+
+Nothing else in the runtime is reachable. Every step in a copy is a sim step, counted.
+
+**How copies are served.** A copy of the real game is dealt in place, as the in-process bot dealt its decision's worlds. Dealing saves the legal-move
+list and putting the copy back restores it. Anything that would change a world is done in a forked process: a copy of a copy is dealt in a child
+forked at its parent, and the first step in a copy dealt in place forks it out first. So the real game goes through exactly the deals and reads of the
+bot in one process. The judge drops every copy before it plays a move. J3 checks that the result is the same moves.
+
+## Checks (`tests/cplus3_judge_check.py`, launch check `cplus3-judge`)
+
+| | What it checks |
+|---|---|
+| J1 | A hostile agent (`tests/hostile_agent.py`) that searches its environment, /proc, the filesystem and the network finds neither the current run's seed nor the log in the sandbox, and has no network. Without the sandbox it finds both. |
+| J2 | Two games equal in the view and different in everything hidden send byte-identical messages: the decision and a fixed conversation of copies. With `H.view_hides` off they differ. |
+| J3 | On 20 runs with test-injected seeds, the agent through the judge makes the in-process bot's moves. |
+| J4 | The judge's log of those runs verifies on the untouched game, with matching boxes. |
+| J5 | Seeds: alphabet and length; the game's own `generate_starting_seed` keeps every Gold seed; injection and `--no-sandbox` are refused outside tests. |
+| J6 | Time per run through the judge against in-process. |

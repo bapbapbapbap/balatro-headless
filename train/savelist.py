@@ -197,9 +197,9 @@ def jokerless(sim, played, names, programs):
 
 def collection(sim, played, names, programs):
     """What the other runs haven't picked up: Ghost while a Spectral is open (its shops sell them), else Blue, at White."""
-    still, centers = of(names, "collect"), sim.env.lua.globals().G.P_CENTERS
-    if still:
-        spectral = any(centers[k] and centers[k].set == "Spectral" for k in still)
+    still = of(names, "collect")
+    if still:       # the card definitions through the view (harness/view.lua H.view_set_keys), so an agent of the judge reads them too
+        spectral = bool(still & set(str(sim.H.view_set_keys("Spectral")).split()))
         opts = sim.env.save_options()["decks"]
         return Run("collection", next(d for d in (["b_ghost"] if spectral else []) + ["b_blue", "b_red"] if d in opts), 1)
 
