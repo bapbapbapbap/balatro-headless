@@ -120,6 +120,9 @@ CHECKS = {
     "acorn-deal": ("a face-down joker shows its sell button and price: on judged-001's stopped state (Amber Acorn) every dealt world offers the real "
                    "sells, and with jokers turned face down every dealt world offers the real moves",
                    ["tests/acorn_deal_check.py", "{src}"], "", "ALL PASS"),
+    "deal-sweep": ("a slot keeps what is shown on it: on judged-002's stopped state (Cerulean Bell) every dealt world offers the real move list with "
+                   "slot 3 forced and undeal puts the game back exactly; the decision never picks or ranks a move the player isn't offered",
+                   ["tests/deal_sweep_check.py", "{src}"], "", "ALL PASS"),
     "cplus3-judge": ("the judge owns the game: a hostile agent finds neither the seed nor the log in the sandbox (and both without it), the same view "
                      "sends byte-identical messages (and not with the face-down mask out), the agent through the judge makes the in-process bot's "
                      "moves on 20 runs, its log verifies on the untouched game, the seeds are the game's, the time per run reported",

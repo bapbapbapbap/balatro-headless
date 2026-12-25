@@ -3,6 +3,19 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-25: deal-sweep
+### Fixed
+- `harness/view.lua` `H.deal`: a slot keeps what is shown on it. A hand slot keeps its forced selection (Cerulean Bell) and highlight, and a
+  discard-pile slot its discard mark, as every slot keeps its facing; the hand's highlighted list is rebuilt from the dealt hand, and undeal puts
+  all of it back. judged-002 stopped on it (run 1630, c_xray_1, Cerulean Bell: the forced card left the hand in the deal, so a dealt world offered
+  `play 2,8`). Same issue as acorn-deal, second instance.
+- `train/rollout.py` `Decision.open`: with something hidden, every move whose base form isn't on the player's list (the real game's moves; from the
+  judge's message in `train/agent_main.py`) is masked before the argmax, the ranking and the probabilities; no move left raises `NoMoveOffered`
+  with the state. `base` also drops Death's copied card (`src`), as the judge's does.
+### Added
+- `tests/deal_sweep_check.py` (launch check `deal-sweep`), with judged-002's stopped state as a fixture, and `tests/deal_sweep.py`: replays
+  judged attempts and compares every dealt world's move list with the real one at every decision with something hidden.
+
 ## 2026-12-25: acorn-deal
 ### Fixed
 - `harness/view.lua` `H.deal`: a face-down joker is dealt only among face-down slots that show the same sell button and price (eternal, sell cost), as
