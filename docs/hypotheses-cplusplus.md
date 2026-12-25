@@ -1492,3 +1492,12 @@ the mask it picks `play 1`. `tests/acorn_deal_check.py`, `tests/fairness_check.p
 `tools/check_repo.py` pass. `tests/deal_sweep.py` (the sweep over judged-001's 127 and judged-002's 1,630 runs, 20 worlds at every decision with
 something hidden) runs on chud's machine; its counts, branch and main, go in a results section. judged-002's files stay as the stopped attempt;
 judged-003 starts again from a fresh profile.
+
+## Results 2026-12-25, the deal-sweep task: the sweep finds 0 mismatches on the fix, 18 on main, all at judged-002's stop
+`tests/deal_sweep.py` on chud's machine (12 workers, 20 dealt worlds at every decision with something hidden, move lists compared by base form):
+judged-001's 127 runs and judged-002's 1,630 (the cut run included) all replay. Of those runs, 877 and 4,089 decisions had something hidden:
+99,320 worlds in all. The fix (765c9cd): **0 mismatches**, 39 min. Main before the fix (6e091cb): 18 mismatches, all at one decision, run 1630 move
+259, the stopped state itself (Cerulean Bell, `2 0`; the dealt worlds offered plays without card 3, such as `play 1,2`). The judged attempts held only
+two Cerulean Bell decisions with a card face down (the other, `1 0`, matched on main); that is why it took 1,630 runs to show up. Every other
+blind and challenge in them matched on both, Amber Acorn's 1,339 decisions included. `tests/cplus3_judge_check.py --only J3` on the fix: PASS (20 and 20
+runs, 4,580 moves, the same through the judge as in process). #208 was merged before the sweep ended; this is its result, as the PR said it would be.
