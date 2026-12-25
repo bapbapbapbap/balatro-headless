@@ -208,7 +208,7 @@ Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro
 | Each finished experiment's predictions, scored (save-baseline, cplusplus-baseline, rehearsal-test, unlock-run) | `python3 tools/experiment.py score <name> --work ~/balatro-work` (or `run`, to play it again from the start) | the game, the experiment's outputs |
 | Balatro Lab reproduced on the game's own code (70.8% on its own seeds; scoring 4,143/4,143) | [`reproduce/balatro_lab/README.md`](../reproduce/balatro_lab/README.md) | Balatro Lab's code, pinned |
 | AnteZero's sim matches the game (600/600 bot games move for move) | [`reproduce/antezero/README.md`](../reproduce/antezero/README.md), Z3 | AnteZero's code and weights, pinned |
-| The record's calls: 288 made, 137 hit and 52 missed of 189 graded, Brier 0.1745 over the 135 with a probability (`docs/ledger.md`) | `python3 tools/ledger_check.py` (checks every quote against the record, then prints the counts) | this repository; `git fetch origin tag archive-branch-growth-options` for v6 V1-V4 |
+| The record's calls: 372 made, 173 hit and 64 missed of 237 graded, Brier 0.1897 over the 183 with a probability (`docs/ledger.md`, to 2026-12-24) | `python3 tools/ledger_check.py` (checks every quote against the record, then prints the counts) | this repository; `git fetch origin tag archive-branch-growth-options` for v6 V1-V4 |
 
 Each result's numbers, its registration and its prediction scores are in the record (`docs/hypotheses.md`).
 
