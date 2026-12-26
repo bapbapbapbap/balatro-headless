@@ -6,10 +6,12 @@ included), times the wall hours and writes the attempt's C+++ log (docs/cplus3-l
 (train/cplus3log.py), and sends one plain move, an abandon, or search-copy requests. It never holds the game: a copy is a world dealt from the view
 by the player view's copy rule (H.deal), served by the judge.
 
-    python3 tools/cplus3_judge.py --src <game source> --agent "<command>" --attempt <name> [--fast] [--dir DIR] [--runs N]
+    python3 tools/cplus3_judge.py --src <game source> --agent "<command>" --attempt <name> [--dir DIR] [--runs N]
 
---fast plays on the sim with visuals stripped, as saves are played (checked against the untouched game by the "diff" launch check); without it the
-untouched game. Either way the log is proven afterwards by `tools/cplus3_verify.py` (Cplus3's `verify`) on the untouched game.
+The judge plays the untouched game, the game `tools/cplus3_verify.py` (Cplus3's `verify`) proves the log on. --fast, the sim with visuals stripped,
+is refused outside the checks (CPLUS3_JUDGE_TEST=1): the game picks three pairs of boxes' art (ART) from math.random unseeded, after draws made by
+particles and text on the game's frame clock, and the stripped sim reaches the same moment on other frames, so it can tick the other box of a pair
+(judge v1.1's fault, docs/cplus3-judge.md).
 
 The attempt's files go to DIR/<name>/ (default $BALATRO_WORK/judged): log.cplus3.jsonl (the C+++ log, a line written only when its run has ended),
 runs.jsonl (the judge's run list in tools/play_save.py's format, so saves.replay and the measure tools read it), journal.jsonl (each run's start and
@@ -43,6 +45,10 @@ GOLD = 8
 SEED_LENGTH = 8         # generate_starting_seed's random_string(8, ...) (functions/misc_functions.lua 238, 245)
 ACTION_SETS = ("ordered", "ordered-capped")     # the sets whose moves the log's replay set ("ordered") holds (docs/cplus3-log.md)
 GROWTH = ("az-gold-a",)
+# The boxes whose art the game picks by math.random(1, 2) unseeded: Charm Tag (tag.lua 211), Meteor Tag (226), the first shop's Buffoon Pack
+# (functions/common_events.lua 1947). Which one the game picks follows the frames played since the game started, so a restarted judge rebuilds
+# the profile by replaying every run, as verify does, until all six are ticked (Judge.resume).
+ART = frozenset({"p_arcana_mega_1", "p_arcana_mega_2", "p_celestial_mega_1", "p_celestial_mega_2", "p_buffoon_normal_1", "p_buffoon_normal_2"})
 
 
 # ---------------- seeds ----------------
@@ -702,7 +708,7 @@ class Judge:
         import saves
         self.played = saves.read(self.path["runs"]) if os.path.exists(self.path["runs"]) else []
         sha = hashlib.sha256(open(self.path["runs"], "rb").read()).hexdigest() if self.played else None
-        n = saves.resume(self.sim, self.path["runs"]) if self.played else 0
+        n = saves.resume(self.sim, self.path["runs"]) if self.played and not self.art_open() else 0
         if self.played[n:]:
             self.say(f"rebuilding the profile from runs {n + 1} to {len(self.played)}")
             saves.replay(self.a.src, self.played[n:], sim=self.sim, strict=True, say=self.say, first=n + 1)
@@ -718,6 +724,20 @@ class Judge:
             self.finish_run(cut)
         elif sha and self.played:
             saves.write_snapshot(self.sim, self.path["runs"], len(self.played), sha)
+
+    def art_open(self):
+        """True when the snapshot's profile still lacks one of the ART boxes: the game's next pick of that art depends on every frame played since
+        the game started, so the profile is rebuilt from run 1 (as verify replays it), not put back from the snapshot."""
+        import saves
+        try:
+            with open(saves.snapshot_path(self.path["runs"])) as f:
+                found = set(json.load(f)["discovered"].get("centers", []))
+        except (FileNotFoundError, json.JSONDecodeError, KeyError):
+            return False
+        if ART <= found:
+            return False
+        self.say("an art box is still open (Charm Tag, Meteor Tag, the first Buffoon Pack): the profile is rebuilt from run 1, as verify replays it")
+        return True
 
     def unfinished(self):
         """The journal's last run if it has no end: as a run record, cut short (the judge stopped)."""
@@ -949,7 +969,7 @@ def main():
     ap.add_argument("--src", required=True, help="the game's files as unzipped from your Balatro.exe")
     ap.add_argument("--agent", required=True, help="the agent's one start command, run in the sandbox from --agent-dir")
     ap.add_argument("--attempt", required=True, help="the attempt's name: its files go to DIR/<name>/")
-    ap.add_argument("--fast", action="store_true", help="play on the sim with visuals stripped (as saves are played); default the untouched game")
+    ap.add_argument("--fast", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--dir", default=os.path.join(os.environ.get("BALATRO_WORK", os.path.expanduser("~/balatro-work")), "judged"))
     ap.add_argument("--agent-dir", default="", help="the agent's folder, visible read-only (default this repository)")
     ap.add_argument("--runs", type=int, default=0, help="stop after this many runs of the attempt (checks); 0 = until C+++ or the agent stops")
@@ -958,6 +978,9 @@ def main():
     ap.add_argument("--trace", default="", help="write every message both ways to this file (checks)")
     a = ap.parse_args()
     a.src = os.path.realpath(os.path.expanduser(a.src))
+    if a.fast and os.environ.get("CPLUS3_JUDGE_TEST") != "1":
+        raise SystemExit("--fast: refused. The judge plays the untouched game: the stripped sim can tick another art box than the game "
+                         "(docs/cplus3-judge.md, judge v1.1's faults); --fast is for tests/cplus3_judge_check.py only (CPLUS3_JUDGE_TEST=1)")
     Judge(a).run()
 
 

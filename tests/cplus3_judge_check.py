@@ -16,6 +16,13 @@ J5. 10,000 judge seeds use the game's alphabet and length; at Gold Stake with so
     the game's own generate_starting_seed keeps on its first draw (and some plain draws it doesn't: the test bites); --test-seeds and --no-sandbox are
     refused without CPLUS3_JUDGE_TEST=1.
 J6. Speed: time per run through the judge against in-process, on J3's 20 runs (reported; the registration's prediction is scored from it).
+J7. A judge killed mid-run (SIGKILL by its PID, in run 5 of J8's 10) and started again with the same line goes on: the run it stopped in counts with
+    the moves its journal holds, the header says 1 restart, the profile is rebuilt from run 1 (an art box is still open), all 10 runs are played,
+    and the log verifies on the untouched game. (Judge v1.1 stopped at the restart: KeyError 'final'.)
+J8. The art case (judge v1.1's fault, docs/cplus3-judge.md): tests/fixtures/judge_art_case.jsonl, 10 runs a v1.1 judge played on the fast sim; in
+    run 10 a Charm Tag's Mega Arcana Pack ticked p_arcana_mega_1 there, where the untouched game ticks p_arcana_mega_2. Played again through the
+    judge (tests/script_agent.py, the fixture's seeds and moves), the log verifies on the untouched game and run 10 ticks p_arcana_mega_2.
+    Sensitivity: the same attempt with --fast (refused outside tests) doesn't verify, at run 10's boxes.
 
     python3 tests/cplus3_judge_check.py <game source> <add7 weights> <jokerless weights> [--only J1,J2,...] [--work DIR]
 
@@ -259,6 +266,87 @@ def j6(a, check, times):
           (f"; wall {times['judged_wall']:.0f} s against {times['inproc_wall']:.0f} s" if times.get("judged_wall") and times.get("inproc_wall") else ""))
 
 
+# ---------------- J7, J8 ----------------
+
+ART_CASE = os.path.join(ROOT, "tests", "fixtures", "judge_art_case.jsonl")
+
+
+def art_case_cmd(a, d, name, fast=False):
+    seeds = os.path.join(d, "art_case.seeds")
+    with open(seeds, "w") as f:
+        f.write("".join(json.loads(ln)["seed"] + "\n" for ln in open(ART_CASE)))
+    return [PY, "tools/cplus3_judge.py", "--src", a.src, "--runs", "10", "--attempt", name, "--dir", d, "--test-seeds", seeds,
+            "--agent", f"python3 tests/script_agent.py {os.path.relpath(ART_CASE, ROOT)}"] + (["--fast"] if fast else [])
+
+
+def fresh_dir(d, name):
+    import shutil
+    os.makedirs(d, exist_ok=True)
+    shutil.rmtree(os.path.join(d, name), ignore_errors=True)
+    return os.path.join(d, name)
+
+
+def run_ticked(log, n):
+    import cplus3log
+    _, lines = cplus3log.read(log)
+    return lines[n - 1].get("ticked") if len(lines) >= n else None
+
+
+def j8(a, check):
+    import cplus3_verify
+    d, env = os.path.join(a.work, "j8"), dict(os.environ, CPLUS3_JUDGE_TEST="1")
+    out = {}
+    for fast in (False, True):
+        name = "j8-fast" if fast else "j8-untouched"
+        att = fresh_dir(d, name)
+        t = time.time()
+        p = subprocess.run(art_case_cmd(a, d, name, fast), cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
+        log = os.path.join(att, "log.cplus3.jsonl")
+        v = cplus3_verify.verify(a.src, log, fast=False) if os.path.exists(log) else {"valid": False, "runs": 0, "first_mismatch": p.stdout[-500:]}
+        out[fast] = (v, run_ticked(log, 10) if os.path.exists(log) else None)
+        say(f"  J8 {name}: {time.time() - t:.0f} s; verify valid {v['valid']}, runs {v['runs']}, mismatch {v['first_mismatch']}")
+    (v, t10), (vf, _) = out[False], out[True]
+    check("J8 the art case through the judge verifies on the untouched game", v["valid"] and v["runs"] == 10, f"mismatch {v['first_mismatch']}")
+    check("J8 run 10 ticks the untouched game's art, p_arcana_mega_2", bool(t10) and "collect:p_arcana_mega_2" in t10 and "collect:p_arcana_mega_1" not in t10,
+          str(t10))
+    fm = vf.get("first_mismatch") or {}
+    check("J8 sensitivity: with --fast the log doesn't verify, at run 10's boxes", not vf["valid"] and isinstance(fm, dict) and fm.get("run") == 10
+          and "p_arcana_mega" in str(fm.get("reason")), str(fm)[:300])
+
+
+def j7(a, check):
+    import signal
+    import cplus3_verify
+    d, env, name = os.path.join(a.work, "j7"), dict(os.environ, CPLUS3_JUDGE_TEST="1"), "j7-kill"
+    att = fresh_dir(d, name)
+    cmd = art_case_cmd(a, d, name)
+    journal = os.path.join(att, "journal.jsonl")
+    t = time.time()
+    with open(os.path.join(d, "first.out"), "w") as out:
+        p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=out, stderr=subprocess.STDOUT)
+        killed_at = None
+        while p.poll() is None and time.time() - t < 300:
+            if os.path.exists(journal):
+                lines = [json.loads(ln) for ln in open(journal) if ln.strip()]
+                starts = [i for i, x in enumerate(lines) if "start" in x and x["start"]["run"] == 5]
+                if starts and sum("move" in x for x in lines[starts[-1]:]) >= 3 and "end" not in lines[-1]:
+                    os.kill(p.pid, signal.SIGKILL)          # by its PID: never by name (a real attempt may be the same script)
+                    killed_at = sum("move" in x for x in lines[starts[-1]:])
+                    break
+            time.sleep(0.05)
+        p.wait()
+    second = subprocess.run(cmd, cwd=ROOT, env=env, capture_output=True, text=True, timeout=600)
+    state = json.load(open(os.path.join(att, "judge.json")))
+    jlog = open(os.path.join(att, "judge.log")).read()
+    log = os.path.join(att, "log.cplus3.jsonl")
+    v = cplus3_verify.verify(a.src, log, fast=False)
+    say(f"  J7: killed in run 5 after {killed_at} moves; {time.time() - t:.0f} s; restart exit {second.returncode}; {second.stdout[-300:]} {second.stderr[-600:]}")
+    check("J7 killed mid-run (run 5), started again: it goes on", killed_at is not None and second.returncode == 0 and state["restarts"] == 1
+          and "run 5 was being played" in jlog and v["runs"] == 10, f"restarts {state['restarts']}, {v['runs']} runs in the log")
+    check("J7 the restarted judge rebuilds the profile from run 1 while an art box is open", "rebuilt from run 1" in jlog)
+    check("J7 the log verifies on the untouched game", v["valid"] and v["runs"] == 10, f"mismatch {v['first_mismatch']}")
+
+
 # ---------------- J5 ----------------
 
 def j5(a, check, settings):
@@ -282,12 +370,12 @@ def j5(a, check, settings):
     check("J5 every Gold seed the judge deals is kept by the game's own generate_starting_seed", kept == len(dealt) and plain_kept < 500,
           f"{kept}/{len(dealt)} dealt kept; of 500 plain draws the game keeps {plain_kept} (gilded: {legs[:2]})")
     refusals = []
-    for extra in (["--test-seeds", os.devnull], ["--no-sandbox"]):
+    for extra in (["--test-seeds", os.devnull], ["--no-sandbox"], ["--fast"]):
         env = {k: v for k, v in os.environ.items() if k != "CPLUS3_JUDGE_TEST"}
-        p = subprocess.run([PY, "tools/cplus3_judge.py", "--src", a.src, "--fast", "--attempt", "j5-refused", "--dir", os.path.join(a.work, "j5"),
+        p = subprocess.run([PY, "tools/cplus3_judge.py", "--src", a.src, "--attempt", "j5-refused", "--dir", os.path.join(a.work, "j5"),
                             "--agent", "true", *extra], cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
-        refusals.append(p.returncode != 0 and "refused" in (p.stdout + p.stderr))
-    check("J5 --test-seeds and --no-sandbox are refused outside tests", all(refusals), str(refusals))
+        refusals.append(p.returncode != 0 and f"{extra[0]}: refused" in (p.stdout + p.stderr))
+    check("J5 --test-seeds, --no-sandbox and --fast are refused outside tests", all(refusals), str(refusals))
 
 
 def main():
@@ -295,7 +383,7 @@ def main():
     ap.add_argument("src")
     ap.add_argument("weights")
     ap.add_argument("jokerless")
-    ap.add_argument("--only", default="J1,J2,J3,J4,J5,J6")
+    ap.add_argument("--only", default="J1,J2,J3,J4,J5,J6,J7,J8")
     ap.add_argument("--work", default=os.path.join(os.environ.get("BALATRO_WORK", os.path.expanduser("~/balatro-work")), "cplus3-judge", "check"))
     ap.add_argument("--fresh", action="store_true")
     a = ap.parse_args()
@@ -312,7 +400,8 @@ def main():
     times = {}
     t0 = time.time()
     for name, f in (("J5", lambda: j5(a, check, settings)), ("J2", lambda: j2(a, check, settings)), ("J1", lambda: j1(a, check)),
-                    ("J3", lambda: j3(a, check, times)), ("J4", lambda: j4(a, check)), ("J6", lambda: j6(a, check, times))):
+                    ("J3", lambda: j3(a, check, times)), ("J4", lambda: j4(a, check)), ("J6", lambda: j6(a, check, times)),
+                    ("J8", lambda: j8(a, check)), ("J7", lambda: j7(a, check))):
         if name in only:
             t = time.time()
             f()
