@@ -21,12 +21,15 @@ accidental leaks by construction (the fairness audit's A1 to A3 were that kind).
 
 ## Running it
 
-    python3 tools/cplus3_judge.py --src <game source> --agent "<command>" --attempt <name> [--fast] [--dir DIR] [--runs N]
+    python3 tools/cplus3_judge.py --src <game source> --agent "<command>" --attempt <name> [--dir DIR] [--runs N]
 
 - `--agent`: the agent's one start command. It runs in the sandbox, from `--agent-dir` (default: this repository). Files and folders the command
   names (its weights) are made visible read-only at the same paths. The judge refuses a command or folder that holds the attempt's files or the game.
-- `--fast`: play on the sim with visuals stripped, as saves are played (checked against the untouched game by the `diff` launch check). Without it,
-  the untouched game. Either way the log is proven afterwards by `verify` on the untouched game.
+- **The judge plays the untouched game**, the game `verify` proves the log on. `--fast` (the sim with visuals stripped) is refused outside the
+  checks (`CPLUS3_JUDGE_TEST=1`). The game picks the art of three boxes by `math.random(1, 2)`, unseeded: a Charm Tag's Mega Arcana Pack
+  (`p_arcana_mega_1` or `_2`, `tag.lua` 211), a Meteor Tag's Mega Celestial Pack (226), the first shop's Buffoon Pack (`common_events.lua` 1947). The
+  stream it draws from has just had draws by particles and text pop-ins, which follow the game's frame clock. The stripped sim has no such draws and
+  reaches the same moment on other frames, so it can tick the other box of a pair. Each art key is a box, so that is a different log.
 - `--runs N`: stop after N runs (checks). Otherwise the attempt goes on until all 525 boxes are ticked or the agent stops.
 - Files, in `DIR/<name>/` (default `$BALATRO_WORK/judged`). The agent is given none of them:
   - `log.cplus3.jsonl`: the C+++ log. A run's line is written only after the run has ended.
@@ -34,8 +37,11 @@ accidental leaks by construction (the fairness audit's A1 to A3 were that kind).
   - `journal.jsonl`: each run's start and its moves as they are made.
   - `judge.json`: the counters.
   - `judge.log` and `agent.log`: the agent's stderr.
-- **A stopped judge goes on** from its files when started again with the same line. The run it stopped in counts, with the moves its journal holds.
-  The profile is rebuilt by replaying, and the header counts the restarts.
+- **A stopped judge goes on** from its files when started again with the same line, whether it stopped between runs or in a run (killed, or the
+  agent gone). The run it stopped in counts, with the moves its journal holds, and the header counts the restarts. The profile is put back from the
+  snapshot after the last run, or rebuilt by replaying every run from run 1 while one of the six art boxes is still open (the art the game picks
+  next follows every frame played since it started, as in `verify`'s one replay). J7 checks a kill in a run. (v1.1 went on only after a stop
+  between runs: a stop in a run ended the restart with `KeyError: 'final'`.)
 - chud's bot as an agent: `python3 train/agent_main.py --weights <add7 best.pt> --priced --challenge-weights c_jokerless_1=<weights>`.
 
 **The log header**, filled by the judge: `harness` (balatro-headless and the judge's commit), `agent` (the agent's name and link), `hardware`
@@ -187,6 +193,7 @@ bot in one process. The judge drops every copy before it plays a move. J3 checks
 |---|---|---|
 | `cplus3-judge-v1` | `ee940cc10aaa33648a25636091c34b6b4ee2d299` | the first judge |
 | `cplus3-judge-v1.1` | `81252ee8ecf0b6baaea19115812393bb9b137b25` | dealt copies keep what a player sees at each slot: a face-down joker's sell button and price (acorn-deal, #207); a hand card's forced selection and highlight (deal-sweep, #208). The agent masks moves the player isn't offered (#208) and its lock programs no longer give runs up at the deal (erratic-no-reroll, #210). |
+| `cplus3-judge-v1.2` | (the tag's commit) | v1.1's two faults. **1:** a judge stopped in a run couldn't go on (`KeyError: 'final'` in `saves.replay_run`). Now the run cut short replays and ends where its moves leave it (J7). **2:** with `--fast`, the stripped sim could tick the other art box of a pair than the game (Charm Tag, Meteor Tag, first Buffoon Pack). Now the judge plays the untouched game and refuses `--fast` outside the checks, and a restart rebuilds from run 1 while an art box is open (J8, J7). Moves and the view are unchanged. |
 
 **Every attempt chud's bot has played through the judge,** in order. Each started from a fresh profile; a stopped attempt's files are kept as they
 stopped and it is never resumed on other code. The exact judge commit of each is in its log header.
@@ -196,7 +203,7 @@ stopped and it is never resumed on other code. The exact judge commit of each is
 | judged-001 | `cplus3-judge-v1` | stopped at run 127, move 283 | **judge fault**: a dealt copy offered the sell of an eternal joker under Amber Acorn, the agent sent it, the judge refused it. Fixed in acorn-deal (#207); record in `docs/hypotheses-cplusplus.md`. |
 | judged-002 | after #207 | stopped at run 1,630 (Cerulean Bell), after 258 moves of that run | **judge fault**: a dealt copy moved the forced card out of the hand, the agent sent `play 2,8`, the judge refused it. Fixed in deal-sweep (#208); record in `docs/hypotheses-cplusplus.md`. |
 | judged-003 | after #208 | stopped by chud at run 1,371 | **agent changed**: 995 of its 1,371 runs were Erratic deals given up at the deal, which chud doesn't want the bot to do. Changed in erratic-no-reroll (#210); record in `docs/hypotheses-cplusplus.md`. |
-| judged-004 | `cplus3-judge-v1.1` | playing (started 2026-12-25) | |
+| judged-004 | `cplus3-judge-v1.1`, `--fast` | stopped by chud in run 3,326 (3,325 runs logged, 378 boxes) | **judge fault**: its release (v1.1, `--fast`) has fault 2, the art box (fixed in v1.2). Its log was not verified. |
 
 So the attempts played through the judge are 4, judged-004 included. Cplus3's entry for the bot gives that number and links here.
 
@@ -208,5 +215,7 @@ So the attempts played through the judge are 4, judged-004 included. Cplus3's en
 | J2 | Two games equal in the view and different in everything hidden send byte-identical messages: the decision and a fixed conversation of copies. With `H.view_hides` off they differ. |
 | J3 | On 20 runs with test-injected seeds, the agent through the judge makes the in-process bot's moves. |
 | J4 | The judge's log of those runs verifies on the untouched game, with matching boxes. |
-| J5 | Seeds: alphabet and length; the game's own `generate_starting_seed` keeps every Gold seed; injection and `--no-sandbox` are refused outside tests. |
+| J5 | Seeds: alphabet and length; the game's own `generate_starting_seed` keeps every Gold seed; injection, `--no-sandbox` and `--fast` are refused outside tests. |
 | J6 | Time per run through the judge against in-process. |
+| J7 | A judge killed by its PID in run 5 of J8's attempt and started again goes on: restarts 1, the run counts, the profile rebuilt from run 1, all 10 runs played, and the log verifies on the untouched game. |
+| J8 | The art case (`tests/fixtures/judge_art_case.jsonl`: 10 runs, a Charm Tag in run 10), played through the judge by `tests/script_agent.py`: verifies on the untouched game, run 10 ticking `p_arcana_mega_2`. With `--fast` it doesn't verify, at run 10's boxes. |

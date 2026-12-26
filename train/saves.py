@@ -71,6 +71,10 @@ def replay_run(sim, run, watch=None, before=True):
                                                   run.get("challenge"), watch)
     finally:
         sim.build_phi, sim.offer_values, sim.play_values = kept
+    if not problems and "final" not in run:
+        # a run cut short when its player stopped mid-run (the judge's journal: tools/cplus3_judge.py unfinished) has no final state of its own:
+        # it ends where its moves leave it, and that is recorded
+        run["final"] = final
     if not problems:
         saved = run["progress"]
         if steps != run["n"]:

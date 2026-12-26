@@ -3,6 +3,19 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-25: judge v1.2
+### Fixed
+- `train/saves.py`: a run cut short in mid-run (the judge's journal) replays and records where its moves leave it. A judge stopped in a run went
+  no further on restart (`KeyError: 'final'`), v1.1's fault 1.
+- `tools/cplus3_judge.py`: the judge plays the untouched game and refuses `--fast` outside the checks. The game picks the art of three boxes
+  (Charm Tag, Meteor Tag, the first Buffoon Pack) by unseeded `math.random`, right after particle and text draws on its frame clock. The stripped sim
+  could tick the other box of the pair (v1.1's fault 2, a v1.1 `--fast` attempt's run 10). While an art box is open, a restart rebuilds the profile
+  from run 1.
+- `docs/cplus3-judge.md`: release v1.2, judged-004 stopped by chud (v1.1 `--fast` has fault 2, its log not verified), the resume claim corrected.
+### Added
+- `tests/cplus3_judge_check.py` J7 (kill in a run, restart, verify) and J8 (the art case, `tests/fixtures/judge_art_case.jsonl`, played by
+  `tests/script_agent.py`); J5 also checks that `--fast` is refused.
+
 ## 2026-12-25: judged attempts
 ### Added
 - `docs/cplus3-judge.md`, "Releases and judged attempts": the judge releases (`cplus3-judge-v1`, `cplus3-judge-v1.1` at 81252ee) and every
