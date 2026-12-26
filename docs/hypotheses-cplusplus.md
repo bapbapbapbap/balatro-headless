@@ -1534,3 +1534,26 @@ mismatches. For comparison, the reroll gave up 552 runs for Rough Gem and 360 fo
 and not a rate; the profile is a later one than a fresh save's at those goals. E1 hit (Rough Gem and Onyx Agate, the least sure, both opened in each
 copy). E2 hit: `tests/goals_check.py` ALL PASS (26 s; its give-up check now asks that no Erratic program gives a deal up, and three new checks: Strength
 on two Tens and Death from a Jack for Hit the Road, The Moon on 7s for Seeing Double), `tools/check_repo.py` ALL PASS. E3 waits on judged-004.
+
+## Added 2026-12-25: prior art for the fairness audit's leaks (A1 to A4) and the 12-21 peek
+chud asked for this link; the reading of the other projects' code is Claude's, reviewed by chud. Nothing here changes a result above.
+
+The leaks the audit found (Results 2026-12-24) were found here independently: the audit was run under chud's rule B ("only what a player sees")
+and the judge's design, not from these sources. They are not new in Balatro bots, and are reported as the same class of leak:
+
+- **Balatro Lab** ([KvashaIhor/balatro-lab](https://github.com/KvashaIhor/balatro-lab), read at 3e09d47, MIT). `scripts/probe_leaks.py`
+  re-makes every decision on a twin game with the run's random streams reseeded, the game seed's streams reseeded, and each face-down card swapped
+  with a draw-pile card; any change in the decision is a leak (README "How it's measured", CONTRIBUTING). Its BACKLOG (replay review, 29 Oct,
+  item m6) records that the discard sampler read the draw pile in its true order (16% of discards changed when only the pile was shuffled), which
+  the probe had missed because it didn't shuffle the pile; fixed by sorting the pool by uid and shuffling the pile in the probe. That is the same
+  leak as the 12-21 peek (`H.redeal` kept the deck order). The probe covers the classes of A1 (face-down cards), A2 (the random state) and the
+  peek; `tests/fairness_check.py` (F1 to F3, D1, D2) is the same kind of twin test.
+- **AnteZero** ([namecallfilter/antezero](https://github.com/namecallfilter/antezero), read at 4475dad, MIT). `obs_hide_face_down` defaults to
+  False in `agent/src/antezero_agent/config.py` and `sim/src/balatro/bal_config.rs`, so with defaults a face-down card's identity reaches the
+  policy (A1's class); its run95/0098 preset and `agent/configs/baseline_1024x64.yaml` turn it on. Piles are tokenized sorted so their order
+  stays hidden (`sim/src/obs/encode.rs`), `sim/src/run/hidden.rs` re-deals what a player can't know, and move previews use their own untraced
+  random streams (`sim/src/obs/candidates.rs`).
+
+What this project adds over them: the structural fix (play code reads only `harness/view.lua`, enforced by `tools/check_repo.py` check 7, and the
+judge owns the game: `docs/cplus3-judge.md`), and the observation that the step-level checks against the game's own code passed while A1 to A3 were
+in play. Fidelity checks show the moves were the game's; they don't show what play code read.
