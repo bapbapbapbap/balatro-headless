@@ -87,9 +87,10 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 - **AnteZero** ([namecallfilter/antezero](https://github.com/namecallfilter/antezero)): a PPO policy on a Rust
   reimplementation; add7's teacher. Its v0.1.0 (2026-11-12), trained on Red Deck White Stake only, already reported
   1-2% at Gold on six decks; its v0.2.0 (2026-11-20), trained on every deck and stake, reports about 12% at Gold over
-  all 15. Both came before our 15-deck result (2026-11-24).
+  all 15. Both came before our 15-deck result (2026-11-24). Its simulator can hide face-down cards from the policy (`obs_hide_face_down`, off by default, on in its training recipe).
 - **Balatro Lab** ([KvashaIhor/balatro-lab](https://github.com/KvashaIhor/balatro-lab)): the hand-built bot v6g was
-  taught by.
+  taught by. Its `scripts/probe_leaks.py` tested for hidden-information leaks before our fairness audit did, and
+  its record has the draw-pile-order leak we found again on 2026-12-21 (`docs/hypotheses-cplusplus.md`, "prior art for the fairness audit's leaks").
 - **Atol8/balatro-ai** ([Attol8/balatro-ai](https://github.com/Attol8/balatro-ai)): an LLM with exact scoring
   tools; two Black Deck Gold Stake wins in the real game.
 
