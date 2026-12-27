@@ -3,6 +3,15 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-26: release-add7
+### Added
+- GitHub Release `add7-judged-005` (tag at 8437844, `cplus3-judge-v1.2`): `balatro-bot-add7.pt` and `balatro-bot-v7xs-jokerless.pt`, exported by
+  `train/export_weights.py`, MIT, with SHA256SUMS. The teacher cited exactly (AnteZero v0.2.0: model SHA-256, simulator commit).
+- `docs/system_card_add7.md`: the system card of judged-005's agent, the same as Cplus3 entry 003.
+### Changed
+- README, llms.txt, AGENTS, `weights/README.md`, `docs/REPRODUCE.md` section 4: the two networks are released; README's Limits name the step
+  order's wall-second turns.
+
 ## 2026-12-26: cplus3-proven
 - README, llms.txt, AGENTS: C+++ is proven by judged-005 (4,935 runs, self-judged, `verify` valid); its result is in `docs/cplus3-judge.md`, and E3 is graded in `docs/hypotheses-cplusplus.md`.
 
