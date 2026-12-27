@@ -1557,3 +1557,14 @@ and the judge's design, not from these sources. They are not new in Balatro bots
 What this project adds over them: the structural fix (play code reads only `harness/view.lua`, enforced by `tools/check_repo.py` check 7, and the
 judge owns the game: `docs/cplus3-judge.md`), and the observation that the step-level checks against the game's own code passed while A1 to A3 were
 in play. Fidelity checks show the moves were the game's; they don't show what play code read.
+
+## Results 2026-12-26: E3 on judged-005: no run given up at the deal; E3 hit
+E3 (erratic-no-reroll, Claude's): "A new save from run 1 (judged-004, chud's) has 0 runs given up at the deal." judged-004 was stopped by chud in
+run 3,326 for judge v1.1's faults, so E3 is graded on the next new save from run 1, judged-005 (`cplus3-judge-v1.2`, the same lock programs).
+
+- judged-005's `judge.log`: 9 runs cut short, all "its lock opened", none "given up at the deal".
+- Control: judged-003's `judge.log` has 995 "given up at the deal", all `b_erratic`.
+- Counted in the project chat. A give-up is a run "cut short" in `judge.log`; it doesn't show in the log's moves as `abandon`.
+
+**E3 hit, on judged-005, not the judged-004 it named.** judged-005 reached all 525 boxes in 4,935 runs; its other results are in
+`docs/cplus3-judge.md`, "Result 2026-12-26".

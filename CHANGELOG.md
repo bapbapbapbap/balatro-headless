@@ -3,6 +3,9 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2026-12-26: cplus3-proven
+- README, llms.txt, AGENTS: C+++ is proven by judged-005 (4,935 runs, self-judged, `verify` valid); its result is in `docs/cplus3-judge.md`, and E3 is graded in `docs/hypotheses-cplusplus.md`.
+
 ## 2026-12-25: judge v1.2
 ### Fixed
 - `train/saves.py`: a run cut short in mid-run (the judge's journal) replays and records where its moves leave it. A judge stopped in a run went

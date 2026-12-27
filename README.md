@@ -8,21 +8,26 @@ saves, kept as moves that replay on the untouched game.
 
 **C+++: a bot takes a new save to 100% of Balatro.** One save, from its first run, ticks all 525 boxes of the game's own
 profile bar: the whole collection (340), Gold Stake on all 15 decks, a Gold sticker on all 150 jokers, and all 20
-challenges. `fresh-003` did it in **7,365 runs and 2.88 hours of play** (2026-12-24), against 10,487 runs and 18.6 hours
-for the first C+++ the day before. Nothing was trained along the way: the frozen policy plays, and a fixed list decides
-what each run is for ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-24-fresh-003-reaches-c-from-run-1-7365-runs-288-h-of-play-p3-and-p4-hit-p1-and-p2-missed-p5-not-decided)).
+challenges. Through the judge, `judged-005` did it in **4,935 runs** (2026-12-25/26). The earlier, unjudged `fresh-003`
+took 7,365 runs. Nothing was trained along the way: the frozen policy plays, and a fixed list decides what each run is for
+([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-24-fresh-003-reaches-c-from-run-1-7365-runs-288-h-of-play-p3-and-p4-hit-p1-and-p2-missed-p5-not-decided)).
 
-**Status: reached, proof pending.** A save counts as proven when its runs, replayed in order on a new profile with the
-game's code untouched, give 0 mismatches and the full bar. The first C+++ passed that replay with visuals stripped
-(10,487 of 10,487 runs); the untouched replays of fresh-003 and of the first C+++ (copies c07 and c08) run on 2026-12-24/25 ([`docs/cplus3-first.md`](docs/cplus3-first.md)).
+**Status: proven by judged-005** ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass)):
+- **4,935 runs** from a fresh profile to 525 of 525 boxes, 6.809 wall hours, 665,164 sim steps.
+- **The judge played it:** release `cplus3-judge-v1.2`, the untouched game, seeds drawn by the judge, the bot sees only the
+  player view, the judge writes the log.
+- **Self-judged:** chud ran the judge and is the entrant. Listed on Cplus3 (entry 003), not ranked.
+- **verify:** valid, 0 mismatches, all 4,935 runs replayed on the untouched game, bar 100%.
+- **Deal sweep:** every world the bot deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
 own purchased copy. Our [MIT license](LICENSE) covers our tooling only.
 
 ## The C+++ save, step by step
 
-`fresh-003`, played by add7 (below) at temperature 0, with the Jokerless challenge played by `v7xs-jokerless`. Commit
-e5bcd9c, `tools/play_save.py --priced --gold-steer`. The steps run in a fixed order (`train/savelist.py`).
+`fresh-003`, the earlier run: unjudged (played by the bot's own script, before the judge) and never replayed untouched.
+Played by add7 (below) at temperature 0, with the Jokerless challenge played by `v7xs-jokerless`. Commit e5bcd9c,
+`tools/play_save.py --priced --gold-steer`. The steps run in a fixed order (`train/savelist.py`).
 
 | Step | Runs | Hours of play | Wins |
 |---|---|---|---|
@@ -64,6 +69,7 @@ whole save replays the same way, in order from a new profile: `train/verify_game
 | 2026-12-21 | Every challenge won at least once, Jokerless by `v7xs-jokerless` in training (23 wins, replayed) | add7 and v7xs-jokerless |
 | 2026-12-23 | First C+++ on one save: 10,487 runs, 18.6 h; fast replay passed | add7 and v7xs-jokerless |
 | 2026-12-24 | C+++ from run 1 by the final algorithm: 7,365 runs, 2.88 h | add7 and v7xs-jokerless |
+| 2026-12-26 | C+++ proven through the judge (judged-005, self-judged): 4,935 runs, 6.809 wall hours; verify passed on the untouched game | add7 and v7xs-jokerless |
 
 Since 2026-11-01, every design and prediction was committed before its code or data
 ([`docs/hypotheses.md`](docs/hypotheses.md)). The ledger of calls, hits and misses: [`docs/ledger.md`](docs/ledger.md).
@@ -72,15 +78,20 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 
 ## Limits
 
-- **The C+++ evidence isn't public yet.** The save files and add7's weights are on chud's machine, so only he can run
-  the replay until they're released ([`docs/REPRODUCE.md`](docs/REPRODUCE.md#4-the-evidence-what-is-published-and-where)).
+- **Self-judged, not ranked.** chud ran the judge and is the entrant, so judged-005 can't show it wasn't picked from
+  several attempts. It is his 5th attempt through the judge; the 4 before were stopped, 3 for judge faults and 1 for a bot
+  change ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#releases-and-judged-attempts)). Ranked needs a rerun by someone
+  else, which needs add7's weights public.
+- **The weights and save files aren't public yet.** judged-005's log goes with its Cplus3 entry, so anyone with the game
+  can `verify` it; a rerun needs the weights ([`docs/REPRODUCE.md`](docs/REPRODUCE.md#4-the-evidence-what-is-published-and-where)).
 - **Not competitive on win rate.** add7 wins 6.77% at Gold over 15 decks; AnteZero reports about 12%. C+++ is a
   different measure: how fast a whole save gets to 100%, in runs and hours.
 - **add7 learned from AnteZero.** It was trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on
   with more decks. The C+++ machinery around it (the list, its order, the programs for each goal) is this project's.
 - Simulator runs of the game's own code, replayed. Saves are simulated profiles, not a Steam profile, so no Steam
   achievement.
-- One save so far reached C+++ from run 1 by the final algorithm. Two earlier fresh saves stopped at 522 and 524 of 525.
+- Two attempts reached C+++ from run 1 by the final algorithm: fresh-003 (unjudged) and judged-005. Two earlier fresh
+  saves stopped at 522 and 524 of 525.
 
 ## Related work
 
@@ -97,6 +108,7 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 ## More
 
 - [`docs/REPRODUCE.md`](docs/REPRODUCE.md): the one guide: setup, the evidence, one command per result.
+- [`docs/cplus3-judge.md`](docs/cplus3-judge.md): the judge and every attempt played through it, judged-005 included.
 - [`docs/cplus3-first.md`](docs/cplus3-first.md): the first C+++, its fingerprints and its replays.
 - [`wins/`](wins/README.md): every beaten seed (all models, all stakes) and the route format.
 - [`docs/hypotheses.md`](docs/hypotheses.md): every design and prediction since 2026-11-01, committed before its data.
