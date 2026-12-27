@@ -30,7 +30,7 @@ attempt's 665,164 sim steps equal its 665,164 moves; the judge counts every step
 |---|---|---|
 | Parameters | 559,300 | 559,300 (same architecture) |
 | Architecture | transformer, width 96, 2 layers, 4 heads; separate table and shop heads (`phase_split`); scores the legal moves (`ordered-capped` action set, encoding 4, `offer_values`, `play_values`, growth table `az-gold-a`) | the same |
-| Inputs | the player view only: cards face up, the deck as a set, the HUD, the run's and profile's visible state; never draw order or the random state | the same |
+| Inputs | the player view only: cards face up, the deck as a set, the HUD; never draw order or the random state | the same |
 | Lineage | v7xs (imitation from random weights on 18,000 AnteZero v0.2.0 Gold games, Blue/Green/Yellow; 5.70 h) → add7 (12 more passes on those plus 42,000 games on 7 more decks: Magic, Red, Ghost, Checkered, Nebula, Plasma, Black; 8.32 h; kept pass 12 of 12, held-out move loss 0.487, agreement with the teacher 84.2%) | PPO from add7, reward blinds beaten with potential-based shaping, self-imitation buffer of 64; 10.0 h, 1,109 rounds, 106,464 games; kept round 980 (best eval 7.93 blinds a game) |
 | Training hardware | this machine, 12 workers | this machine, 12 workers |
 | Gold win rate, temperature 0 | 1,016/15,000 = 6.77% over all 15 decks (1,000 seeds each); Blue 14.2%, Yellow 13.8%, Black 2.4%, Painted 2.2% | Blue Deck at Gold 3.9% (add7 11.3% on the same seeds); Jokerless 0 wins in 1,000 new seeds, 8.12 blinds a game (add7 4.27) |
@@ -66,8 +66,9 @@ add7 wins less than its teacher: Blue 14.2% against AnteZero v0.2.0's published 
 - **Earlier leaks.** The fairness audit before the judge found three leaks in the bot's harness (A1 to A3: `docs/hypotheses-cplusplus.md`) and one
   in its rehearsal (the peek, 2026-12-21). All were fixed before judged-001; the judge exists so that such a leak can't reach a judged log.
 - **Search.** None (section 1).
-- **Time.** The runs' own seconds sum to 6.737 h of the 6.809 wall hours. Dealing and scoring the view worlds took 2.66 h of that (9,588.5 s,
-  from the agent's notes in `runs.jsonl`). Torch runs on one thread.
+- **Time.** The runs' own seconds sum to 6.737 h of the 6.809 wall hours. The agent's decisions (dealing worlds where something is hidden, and
+  the network's forward passes at every decision) took at least 2.66 h of that: 9,588.5 s from the agent's notes in `runs.jsonl`, which the 13
+  runs cut short when their lock opened don't carry. Torch runs on one thread.
 - **What the agent carries from earlier play.** `train/prices.json` holds, for each joker, how often it was held at a Gold win, measured on
   110,693 Gold runs (13,206 won) of 12 copies of an earlier save (cpp3-006), and win rates by ante from the win-counts test. The order's turn lengths are the means and maxima of 12 earlier
   saves. Nothing about any seed is carried.
@@ -123,8 +124,8 @@ The other 2 of the 525 are on every fresh profile (`collect:b_red`, `collect:j_j
 Yes, shown without a replay (checked 2026-12-26 in the project chat, balatro-headless at 8437844):
 - Each release file (section 7) holds the same tensors (bit for bit), vocabulary and iteration as the checkpoint judged-005 played.
 - Their settings differ only in six local-path entries (`out`, `src`, `imitate`, `warm_start`, `spill_dir`, `mirror_dir`, replaced by
-  `train/export_weights.py`); none of them is read by the play path (`train/agent_main.py`, `train/rollout.py`, `tools/play_save.py`, the model,
-  the sim, `priced`, `goals`), and the agent sets `src` itself.
+  `train/export_weights.py`). The code that reads them (`train/runfolder.py`, `begin.py`, `imitate.py`, `pretrain.py`) is imported along the
+  agent's path but runs only in training; the agent sets `src` itself. A read of one in play would fail on the placeholder, not change a move.
 - The agent loads a release file through `play_save.checkpoint`, which turns it into the same dictionary it reads from a training checkpoint.
 - J3 shows the agent makes the same moves through the judge as in one process; `verify` replays judged-005's log on the untouched game.
 
