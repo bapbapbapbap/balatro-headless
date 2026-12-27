@@ -13,13 +13,18 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 - **Current policy: v7xs-add7 best.pt ("add7").** A student of AnteZero v0.2.0 (MIT, credited as its teacher), trained
   from random weights on AnteZero's Gold games, then 12 more passes with 7 more decks. Gold on all 15 decks:
   1,016/15,000 = 6.77% (`docs/hypotheses-v7.md`, 2026-12-13). Weights not released yet.
-- **The work now is saves, and C+++ is reached.** add7 plays a fresh save through a fixed list (`train/savelist.py`) to C+++:
-  all 525 boxes (collection, Gold on every deck, a Gold sticker on every joker, every challenge). `fresh-003` did it from run 1
-  in 7,365 runs, 2.88 h of play (commit e5bcd9c, `--priced --gold-steer`; `docs/hypotheses-cplusplus.md`, 2026-12-24). Proven only
-  after the untouched replay passes; that replay, and c07/c08's (`docs/cplus3-first.md`), run overnight 2026-12-24/25 beside new saves.
+- **C+++ is proven, by judged-005** (`docs/cplus3-judge.md`, "Result 2026-12-26"). C+++ is all 525 boxes (collection, Gold on every
+  deck, a Gold sticker on every joker, every challenge); add7 plays a fresh profile to it through a fixed list (`train/savelist.py`).
+  - judged-005: 4,935 runs to 525/525, 6.809 wall hours, 665,164 sim steps, judge release `cplus3-judge-v1.2` (untouched game,
+    judge-drawn seeds, player view only, the judge writes the log).
+  - Self-judged: chud ran the judge. Cplus3 entry 003, listed, not ranked.
+  - `verify`: valid, 0 mismatches. Deal sweep: 271,020 dealt worlds, 0 mismatches.
+  - The earlier, unjudged run: `fresh-003`, 7,365 runs (commit e5bcd9c, `--priced --gold-steer`; `docs/hypotheses-cplusplus.md`,
+    2026-12-24). Its untouched replay, and c07/c08's (`docs/cplus3-first.md`), were never recorded.
   Tests are experiment forms (`experiments/*.toml`); current registrations: `docs/hypotheses-cplusplus.md` (and `docs/hypotheses-v7.md`).
 - **Saves not to write to** (work folder `saves/`): `fresh/fresh-001` to `fresh-003` (fresh-001 stopped at 522, fresh-002 at 524), the
-  cplus3 saves and copies behind the first C+++, and whatever tonight's overnight run writes.
+  cplus3 saves and copies behind the first C+++, and whatever tonight's overnight run writes. The judged attempts' folders (`judged/`)
+  are read only.
 - **v6g** (round 660): the earlier lineage. Its Gold routes stand (`gold/README.md`) and its weights are released
   (`v6g-r660`); it isn't built on (it learned on inputs the 11-27 fixes changed).
 - Prior art to cite wherever results are stated: Balatro Lab, AnteZero, Atol8/balatro-ai. See README "Related work".
@@ -36,7 +41,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | C+++ (100% of the game) and the algorithm for each of its goals | `docs/hypotheses-cplusplus.md` (2026-12-22, the cplus3-machine task), `train/goals.py`, `tests/goals_check.py`; tried on copies of saves: `tools/goal_programs.py` |
 | The first full C+++ (replay pending): record, fingerprints, scripts, what is next | `docs/cplus3-first.md`, `analysis/cplus3_first/` |
 | C+++ as a benchmark: the attempt log, its plain moves, the verifier, a run list to a log; the fairness audit's test | `docs/cplus3-log.md`, `train/cplus3log.py`, `tools/cplus3_verify.py`, `tools/cplus3_log.py`, `tests/cplus3_verify_check.py`, `tests/fairness_check.py` |
-| A judged C+++ attempt: the judge owns the game and deals the seeds, the agent plays in a sandbox through the protocol; chud's bot as the agent | `docs/cplus3-judge.md`, `tools/cplus3_judge.py`, `tools/sandbox.py`, `train/agent_main.py`, `tests/cplus3_judge_check.py` |
+| A judged C+++ attempt: the judge owns the game and deals the seeds, the agent plays in a sandbox through the protocol; chud's bot as the agent; judged-005, the proven C+++ | `docs/cplus3-judge.md`, `tools/cplus3_judge.py`, `tools/sandbox.py`, `train/agent_main.py`, `tests/cplus3_judge_check.py` |
 | The trainer | `train/train.py` = main loop; its docstring maps the parts (`options.py` = every setting, `rollout.py`, `ppo.py`, `credit.py`, `rewards.py`, `model.py`, `sim.py`, `imitate.py`, ...) |
 | The game runtime | `harness/`: `boot.lua`, `env.lua` (legal actions), `view.lua` (the player view: observations, the dealer from it, every read play makes; `tools/check_repo.py` check 7), `encode.lua`, `replay.py`, `diff_check.py` |
 | Eval any deck and stake | `tools/eval_ladder.py` (resumes; larger `--games` extends the eval seed list); wins to routes: `tools/ladder_to_routes.py` |

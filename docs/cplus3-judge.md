@@ -204,7 +204,7 @@ stopped and it is never resumed on other code. The exact judge commit of each is
 | judged-002 | after #207 | stopped at run 1,630 (Cerulean Bell), after 258 moves of that run | **judge fault**: a dealt copy moved the forced card out of the hand, the agent sent `play 2,8`, the judge refused it. Fixed in deal-sweep (#208); record in `docs/hypotheses-cplusplus.md`. |
 | judged-003 | after #208 | stopped by chud at run 1,371 | **agent changed**: 995 of its 1,371 runs were Erratic deals given up at the deal, which chud doesn't want the bot to do. Changed in erratic-no-reroll (#210); record in `docs/hypotheses-cplusplus.md`. |
 | judged-004 | `cplus3-judge-v1.1`, `--fast` | stopped by chud in run 3,326 (3,325 runs logged, 378 boxes) | **judge fault**: its release (v1.1, `--fast`) has fault 2, the art box (fixed in v1.2). Its log was not verified. |
-| judged-005 | `cplus3-judge-v1.2` | playing | the first attempt on v1.2: the untouched game, no `--fast`. |
+| judged-005 | `cplus3-judge-v1.2` | **C+++: all 525 boxes in 4,935 runs**; `verify` valid | the first attempt on v1.2: the untouched game, no `--fast`. [Its result](#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass). |
 
 So the attempts played through the judge are 5, judged-005 included. Cplus3's entry for the bot gives that number and links here.
 
@@ -220,3 +220,52 @@ So the attempts played through the judge are 5, judged-005 included. Cplus3's en
 | J6 | Time per run through the judge against in-process. |
 | J7 | A judge killed by its PID in run 5 of J8's attempt and started again goes on: restarts 1, the run counts, the profile rebuilt from run 1, all 10 runs played, and the log verifies on the untouched game. |
 | J8 | The art case (`tests/fixtures/judge_art_case.jsonl`: 10 runs, a Charm Tag in run 10), played through the judge by `tests/script_agent.py`: verifies on the untouched game, run 10 ticking `p_arcana_mega_2`. With `--fast` it doesn't verify, at run 10's boxes. |
+
+## Result 2026-12-26: judged-005 reaches C+++ in 4,935 runs; verify and the deal sweep pass
+
+judged-005 is the 5th attempt of chud's bot through the judge, and the first to reach 525. chud ran the judge and is the entrant, so it is
+self-judged: Cplus3 lists it (entry 003) and doesn't rank it. Written by Claude, reviewed by chud.
+
+**The attempt.** From the log header and `judge.json` (work folder `judged/judged-005/`), the launch script `cplus3-judge/judged-005.sh` and its
+progress `cplus3-judge/judged-005.out`.
+
+| Field | Value |
+|---|---|
+| Judge | `cplus3-judge-v1.2` (8437844), listed in Cplus3's `judges.txt` |
+| Game | untouched, no `--fast`; 1.0.1o-FULL, build `7d4896cbb715478c823bdaad99dbcfa8e4153f713c92d5407d05bb93a8c463ae` |
+| Seeds | drawn by the judge, never sent to the agent |
+| What the agent saw | the player view only, in the sandbox |
+| Log | written by the judge |
+| Agent | add7 at `--temp 0 --priced`; `v7xs-jokerless` for `c_jokerless_1` (the header's `agent_command`) |
+| Started, ended | 2026-12-25 18:47:24 CST, 2026-12-26 01:36:20 CST |
+| Restarts | 0 |
+| Attempts on the machine | 1 |
+| Runs | 4,935; runs to 525: 4,935 |
+| Boxes | 525 of 525 |
+| Sim steps | 665,164 |
+| Wall hours | 6.809 |
+| Hardware | Intel(R) Core(TM) Ultra 9 285H, 16 logical CPUs, 13.6 GB RAM (Linux 6.6.87.2-microsoft-standard-WSL2) |
+| Workers | 1 |
+
+**verify** (`cplus3-judge/judged-005.verify.json`: `tools/cplus3_verify.py` at v1.2, the untouched game, one core, 3 h 23 min):
+- valid: true; first mismatch: none;
+- runs 4,935, runs to 525 4,935, bar 100.0;
+- game untouched, version 1.0.1o-FULL, build `7d4896cb...`.
+
+**Deal sweep** (`deal-sweep/j005/sweep.out` and `summary.json`; `tests/deal_sweep.py`, 20 dealt worlds at every decision with something hidden,
+12 workers):
+- 4,935 runs replayed, 0 replay problems;
+- 13,551 decisions with something hidden, 271,020 dealt worlds;
+- 0 mismatches, 6,382.5 s.
+
+What it shows: every world the agent deals from the player view offers the real game's move list. It is not a check that decisions don't depend
+on hidden cards.
+
+**Erratic give-ups (#210): 0.** judged-005's `judge.log` has 9 runs cut short, all "its lock opened", none "given up at the deal". Control:
+judged-003's `judge.log` has 995 "given up at the deal", all `b_erratic`, as the erratic-no-reroll record says. A give-up doesn't show in the log's
+moves as `abandon`; it is a run "cut short" in `judge.log`. Counted in the project chat. E3 is graded in `docs/hypotheses-cplusplus.md`.
+
+**Against fresh-003.** 4,935 runs against 7,365: 33% fewer. Hours aren't compared: fresh-003's are hours of play (the sum of its runs' own seconds),
+judged-005's are wall time. fresh-003 is unjudged and its untouched replay was never recorded, so it isn't proven.
+
+**Predictions.** None were registered for judged-005. E3 (erratic-no-reroll) named judged-004 and is graded on judged-005.
