@@ -12,7 +12,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 ## Now
 - **Current policy: v7xs-add7 best.pt ("add7").** A student of AnteZero v0.2.0 (MIT, credited as its teacher), trained
   from random weights on AnteZero's Gold games, then 12 more passes with 7 more decks. Gold on all 15 decks:
-  1,016/15,000 = 6.77% (`docs/hypotheses-v7.md`, 2026-12-13). Weights not released yet.
+  1,016/15,000 = 6.77% (`docs/hypotheses-v7.md`, 2026-12-13). Released with v7xs-jokerless as `add7-judged-005` (MIT; `docs/system_card_add7.md`).
 - **C+++ is proven, by judged-005** (`docs/cplus3-judge.md`, "Result 2026-12-26"). C+++ is all 525 boxes (collection, Gold on every
   deck, a Gold sticker on every joker, every challenge); add7 plays a fresh profile to it through a fixed list (`train/savelist.py`).
   - judged-005: 4,935 runs to 525/525, 6.809 wall hours, 665,164 sim steps, judge release `cplus3-judge-v1.2` (untouched game,
@@ -49,7 +49,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | The teacher | `reproduce/balatro_lab/README.md`; registrations `docs/hypotheses-reproduce.md` |
 | Hypotheses / results | `docs/hypotheses.md` (index); current files `docs/hypotheses-v7.md`, `docs/hypotheses-cplusplus.md` |
 | Every call made and how it came out; deviations | `docs/ledger.csv` (summary `docs/ledger.md`, check `tools/ledger_check.py`), `docs/transparent-changes.md` |
-| Findings so far | `docs/system_card_v6g.md` (v6g); v7 and the saves: the results sections of the current files |
+| Findings so far | `docs/system_card_add7.md` (add7, v7xs-jokerless, judged-005); `docs/system_card_v6g.md` (v6g); the results sections of the current files |
 | How the repo is organized, and why | `docs/decisions/` |
 | Reproduce anything | `docs/REPRODUCE.md` (the one guide: setup, evidence, one command per result) |
 | Everything past | `ARCHIVE.md` |

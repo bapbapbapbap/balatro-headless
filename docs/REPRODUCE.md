@@ -184,10 +184,10 @@ bash train/launch.sh <run> --work ~/balatro-work           # the run
 | v6g best.pt r660 and v6dt weights | GitHub Release `v6g-r660` (with SHA256SUMS) | yes |
 | The game's code | your own copy, through the bundle (section 1) | never: it isn't ours |
 | Registrations, results, closures | `docs/hypotheses*.md`, `docs/closed_hypotheses.md`, index `docs/hypotheses.md` | yes |
-| add7's weights (the policy every save is played by) | chud's work folder, `runs/v7xs-add7/best.pt` | **not yet** |
+| add7's weights (the policy every save is played by) | GitHub Release `add7-judged-005` (with SHA256SUMS; system card `docs/system_card_add7.md`) | yes |
 | The saves: `cplus1`, `cplus2`, `cplus2u` and the 36 `base-*` saves | chud's work folder, `saves/` | **not yet** |
 | The C+++ saves: `fresh/fresh-003` (from run 1), and `cplus3/cpp3-006` with its copies c07 and c08 (fingerprints in `docs/cplus3-first.md` and `docs/hypotheses-cplusplus.md`) | chud's work folder, `saves/` | **not yet** |
-| `v7xs-jokerless` best.pt (plays the Jokerless challenge in every save) | chud's work folder, `runs/v7xs-jokerless/best.pt` | **not yet** |
+| `v7xs-jokerless` best.pt (plays the Jokerless challenge in every save) | GitHub Release `add7-judged-005` | yes |
 | Gold eval files behind the rate tables | chud's work folder, `gold/` and `runs/v6g/` | **not yet** |
 | Experiment outputs (reports, `result.json`) | chud's work folder, `experiments/<name>/` | **not yet** |
 | Teacher games (Balatro Lab, AnteZero) | chud's work folder; regenerable by the commands in `reproduce/` | no (regenerable) |

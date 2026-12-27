@@ -21,7 +21,7 @@ took 7,365 runs. Nothing was trained along the way: the frozen policy plays, and
 - **Deal sweep:** every world the bot deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
-own purchased copy. Our [MIT license](LICENSE) covers our tooling only.
+own purchased copy. Our [MIT license](LICENSE) covers our tooling and our released weights.
 
 ## The C+++ save, step by step
 
@@ -81,9 +81,12 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 - **Self-judged, not ranked.** chud ran the judge and is the entrant, so judged-005 can't show it wasn't picked from
   several attempts. It is his 5th attempt through the judge; the 4 before were stopped, 3 for judge faults and 1 for a bot
   change ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#releases-and-judged-attempts)). Ranked needs a rerun by someone
-  else, which needs add7's weights public.
-- **The weights and save files aren't public yet.** judged-005's log goes with its Cplus3 entry, so anyone with the game
-  can `verify` it; a rerun needs the weights ([`docs/REPRODUCE.md`](docs/REPRODUCE.md#4-the-evidence-what-is-published-and-where)).
+  else; the weights are public, so anyone with the game can rerun it.
+- **The weights are released, the save files aren't yet.** add7 and v7xs-jokerless are the GitHub Release
+  [`add7-judged-005`](https://github.com/bapbapbapbap/balatro-headless/releases/tag/add7-judged-005) (MIT; system card [`docs/system_card_add7.md`](docs/system_card_add7.md)). judged-005's log goes with
+  its Cplus3 entry, so anyone with the game can `verify` it, and rerun the bot through the judge.
+- **The step order budgets some turns by wall seconds** (`train/savelist.py`), so the same bot on other hardware plays a different
+  attempt; in judged-005 Gold's first turn ended at run 903 with 6 of 15 decks done (system card, section 4).
 - **Not competitive on win rate.** add7 wins 6.77% at Gold over 15 decks; AnteZero reports about 12%. C+++ is a
   different measure: how fast a whole save gets to 100%, in runs and hours.
 - **add7 learned from AnteZero.** It was trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on
