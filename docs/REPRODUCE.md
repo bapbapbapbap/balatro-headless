@@ -8,6 +8,13 @@ the command that checks it (5). Other READMEs link here for setup instead of rep
 It covers what chud's machine actually ran. Where a version wasn't pinned, it says so. Where evidence isn't published
 yet, section 4 says so plainly.
 
+## Checking a result, not training
+
+To check the C+++ result from public files only (your own Balatro on Steam, GitHub, the release downloads), on a fresh Linux or WSL
+distro, follow Cplus3's [`REPRODUCE.md`](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md): getting 1.0.1o from Steam, the game's source and its build hash without Windows tools,
+verifying entry 003 (judged-005's log), rerunning the released bot through the judge, and which results here need files that aren't public
+yet. None of the controller below is needed for it.
+
 ## The short version: one controller
 
 Get this repository onto Windows (GitHub's **Code → Download ZIP**, or `git clone`), open
@@ -207,9 +214,9 @@ Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro
 | v6g wins Gold on all 15 decks (114 routes; rates in `gold/results/gold_rates.md`) | `python3 gold/verify_gold.py --workers 12` | the game, release `v6g-r660`, the Gold eval files |
 | add7: Gold on all 15 decks, 1,016/15,000 = 6.77% | `python3 tools/eval_ladder.py --src $SRC --weights ~/balatro-work/runs/v7xs-add7/best.pt --back b_<deck> --stake 8 --temp 0 --games 1000 --seed-set v7-add7 --workers 12 --out <file>`, once per deck; then `python3 analysis/v7_add7_report.py <folder>` (as `train/v7_add7.sh` ran it) | the game, add7's weights |
 | Completionist+ from a fresh save (`cplus2`, 626 runs, 0 mismatches) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/cplus2.jsonl` | the game, the save |
-| C+++ proven through the judge (`judged-005`, 4,935 runs to 525 boxes): its log replays on the untouched game, `valid`, 0 mismatches, bar 100% (`docs/cplus3-judge.md`, Result 2026-12-26) | from a checkout of the tag `cplus3-judge-v1.2`: `python3 tools/cplus3_verify.py --src $SRC --log log.cplus3.jsonl` (3 h 23 min on one core for judged-005's run) | the game, the log (Cplus3 `entries/003-balatro-headless-judged-005/log.cplus3.jsonl.gz`, unzipped) |
-| judged-005's deal sweep: every world the agent deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches) | at `cplus3-judge-v1.2`: `python3 tests/deal_sweep.py --src $SRC --attempt <judged-005's folder> --out <dir> --workers 12` | the game, judged-005's judge folder (chud's work folder `judged/judged-005/`, not published) |
-| Rerun judged-005's agent through the judge with the released weights (a new attempt: new seeds, its own count) | at `cplus3-judge-v1.2`: `python3 tools/cplus3_judge.py --src $SRC --attempt <name> --agent "python3 train/agent_main.py --weights <balatro-bot-add7.pt> --temp 0 --priced --challenge-weights c_jokerless_1=<balatro-bot-v7xs-jokerless.pt>"`. Not yet done by anyone. | the game, release `add7-judged-005` |
+| C+++ proven through the judge (`judged-005`, 4,935 runs to 525 boxes): its log replays on the untouched game, `valid`, 0 mismatches, bar 100% (`docs/cplus3-judge.md`, Result 2026-12-26) | from a checkout of the tag `cplus3-judge-v1.2`: `python3 tools/cplus3_verify.py --src $SRC --log log.cplus3.jsonl` (3 h 23 min on one core for judged-005's run) | the game, the log (Cplus3 `entries/003-balatro-headless-judged-005/log.cplus3.jsonl.gz`, unzipped). Step by step from Steam: [Cplus3 REPRODUCE](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md), L1 |
+| judged-005's deal sweep: every world the agent deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches) | at `cplus3-judge-v1.2`: `python3 tests/deal_sweep.py --src $SRC --attempt <judged-005's folder> --out <dir> --workers 12` | the game, judged-005's judge folder (chud's work folder `judged/judged-005/`, 51 MB, not published; [Cplus3 REPRODUCE](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md) section 8 lists every such input) |
+| Rerun judged-005's agent through the judge with the released weights (a new attempt: new seeds, its own count) | at `cplus3-judge-v1.2`: `python3 tools/cplus3_judge.py --src $SRC --attempt <name> --agent "python3 train/agent_main.py --weights <balatro-bot-add7.pt> --temp 0 --priced --challenge-weights c_jokerless_1=<balatro-bot-v7xs-jokerless.pt>"`. Not yet done by anyone. | the game, release `add7-judged-005`. Step by step from Steam, with the release files' paths: [Cplus3 REPRODUCE](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md), L2 |
 | C+++ from a fresh save (`fresh-003`, 7,365 runs, all 525 boxes): the untouched replay PASSED, 0 mismatches, `SAVE 100% PROVEN` (2026-12-24/25, work folder `overnight/proof-fresh-003.out`) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/fresh/fresh-003.jsonl --full` | the game, the save |
 | The first C+++ (cpp3-006 then copy c08, 10,487 runs; c07, 11,563): fast and untouched replays PASS, 0 mismatches (`docs/cplus3-first.md`, Result 2026-12-24/25) | `bash analysis/cplus3_first/replay_full.sh full` (`fast` for the stripped replay) | the game, the saves and `replay_full.py` in the work folder's `cplus3-proof/` |
 | Each finished experiment's predictions, scored (save-baseline, cplusplus-baseline, rehearsal-test, unlock-run) | `python3 tools/experiment.py score <name> --work ~/balatro-work` (or `run`, to play it again from the start) | the game, the experiment's outputs |
@@ -218,6 +225,7 @@ Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro
 | The record's calls: 372 made, 173 hit and 64 missed of 237 graded, Brier 0.1897 over the 183 with a probability (`docs/ledger.md`, to 2026-12-24) | `python3 tools/ledger_check.py` (checks every quote against the record, then prints the counts) | this repository; `git fetch origin tag archive-branch-growth-options` for v6 V1-V4 |
 
 Each result's numbers, its registration and its prediction scores are in the record (`docs/hypotheses.md`).
+Which of these rows a stranger can run from public files, and the size of each input that isn't public: [Cplus3 REPRODUCE](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md), section 8.
 
 
 ## 6. Checking and publishing new wins
