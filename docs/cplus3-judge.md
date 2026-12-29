@@ -266,6 +266,8 @@ judged-003's `judge.log` has 995 "given up at the deal", all `b_erratic`, as the
 moves as `abandon`; it is a run "cut short" in `judge.log`. Counted in the project chat. E3 is graded in `docs/hypotheses-cplusplus.md`.
 
 **Against fresh-003.** 4,935 runs against 7,365: 33% fewer. Hours aren't compared: fresh-003's are hours of play (the sum of its runs' own seconds),
-judged-005's are wall time. fresh-003 is unjudged and its untouched replay was never recorded, so it isn't proven.
+judged-005's are wall time. fresh-003 is unjudged and its untouched replay was never recorded, so it isn't proven. (Corrected 2026-12-29:
+that replay had passed on 2026-12-25, `SAVE 100% PROVEN`, and was recorded late: `docs/hypotheses-cplusplus.md`, Results 2026-12-29. fresh-003
+is proven as a save; it is still unjudged.)
 
 **Predictions.** None were registered for judged-005. E3 (erratic-no-reroll) named judged-004 and is graded on judged-005.

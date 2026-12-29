@@ -5,7 +5,8 @@
 passes (patience 3). Registered in [docs/hypotheses-v7.md](../hypotheses-v7.md) (2026-12-02, after chud's 09:22 CST
 message), with the size rule, the conditional large arm and the predictions.
 
-**Status:** registered; not started.
+**Status:** done; scored 2026-12-04 ([docs/hypotheses-v7.md](../hypotheses-v7.md), "Results 2026-12-04 (size pilot)"). All 24
+passes ran, pass 23 kept; held-out move loss / agreement 0.524 / 82.0%. Gold on Blue, Green and Yellow pooled: 273/3000 = 9.10% [8.12, 10.18]; not picked: the size rule picked xs.
 
 **Eval (registered):** Gold, temperature 0, seed set v7-size, 1,000 seeds on each of Blue, Green and Yellow, by
 `tools/eval_ladder.py`; scored by `analysis/v7_size_report.py`. The run's own 60-game eval after imitation plays the
