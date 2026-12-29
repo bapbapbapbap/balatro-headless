@@ -1568,3 +1568,119 @@ run 3,326 for judge v1.1's faults, so E3 is graded on the next new save from run
 
 **E3 hit, on judged-005, not the judged-004 it named.** judged-005 reached all 525 boxes in 4,935 runs; its other results are in
 `docs/cplus3-judge.md`, "Result 2026-12-26".
+
+## Results 2026-12-29: the overnight saves of 2026-12-24/25, 18 new saves from run 1 and three untouched replays; 15 saves reached C+++, 3 stopped on crashes
+
+Not in the record until now. Run by chud from 2026-12-24 19:11 to 12-25 about 08:00 (`balatro-work/overnight/run.sh`, commit e5bcd9c, fresh-003's
+code, `tools/play_saves.py --priced --gold-steer --challenge-weights c_jokerless_1=<v7xs-jokerless>`, 9 saves side by side, unjudged), beside two
+untouched replays. Counted from `overnight/saves.out` and each save's run list (`tools/turns_in_games.py`, section 3).
+
+- **18 saves (`saves/night/night-001` to `-018`): 15 reached all 525 boxes** in 4,508, 5,337, 5,859, 6,031, 6,373, 6,767, 7,447, 7,671, 9,316,
+  9,708, 9,919, 14,677, 16,237, 17,183 and 17,432 runs (median 7,671). 268 to 1,981 runs of each were given up at the deal (the Erratic
+  reroll, removed on 12-25 by the erratic-no-reroll task); without them, 3,601 to 17,064.
+- **3 stopped on a crash, cut short and not low.** night-004 (2,351 runs) and night-018 (2,545) on a Lua error in the game's own code, both in
+  run 1 of the challenge step's Fragile (`c_fragile_1`, the only challenge left but Jokerless) at the Cerulean Bell:
+  `Blind:drawn_to_hand` (`blind.lua` 583) picks a card from an empty hand (`pseudorandom_element`, `misc_functions.lua` 266) when the hand
+  is drawn with no cards left, inside the harness's `settle` after a move. night-014 (6,309) on a `StopIteration` in `train/priced.py`
+  (`deviation`, line 214 at e5bcd9c, the same line at 171 on main at 882e22c), where every move add7 ranks would sell a joker the rule keeps. Each crashed again
+  on each of the loop's restarts, which replay the same seed.
+- **The untouched replays passed.** fresh-003: `SAVE 100% PROVEN`, all 525 boxes, the game's profile bar at 100%
+  (`overnight/proof-fresh-003.out`, ended 12-25 01:51). c07 and c08 (`overnight/replay-c07-c08.out`): 11,563 and 10,487 runs, 0 mismatches,
+  bar 100%, `PASS`. The README, the system card and other pages still say these were never replayed untouched; correcting them is the
+  record-current task, not this one.
+- These saves aren't the judged bot: they had the give-ups at the deal, turns in wall seconds under a 9-way load, and the harness dealt the seeds.
+  They are the only spread of the final algorithm on record, which is why the next section rests on them.
+
+## Added 2026-12-29, the turns-in-games task: the order's turns counted in games, not wall seconds, so the C+++ game count belongs to the bot and not to the machine; registered before the code
+
+**Whose.** chud's design: the turns are in games, because the score is games. The rest (the numbers below, the resume count, the check, the
+`StopIteration` fallback and the predictions) is Claude's, reviewed by chud.
+
+**Already seen, so not predictions.**
+- **The single issue.** `train/savelist.py` `next_run` spends a step's turn by summing each run's wall `seconds` and comparing it with
+  `3600 * turn`; every turn in `ORDER` is in hours (gold 0.53, challenges 0.45, jokerless 1.30, collection 6.75/60, stickers 16.8). C+++ scores
+  games (Cplus3 `SPEC.md` section 2), so the order budgeted in a unit the benchmark doesn't score. The design was Claude's.
+- **The benchmark's unit never changed.** The hour turns were registered on 2026-12-23 (ed98740, 13:56, "the turns of the order from the
+  record", after chud's 13:43 "gotta be nonarbitrary numbers"; code 455123a, 14:10), while the goal was still worded "runs and hours". chud fixed
+  the score as games in one attempt on 2026-12-24, 19:33 to 19:46 in chat (Cplus3 9f3c206 at 19:37, 9c4dccb at 20:44); the rules were frozen as
+  v1.0 on 12-25 (6bc89f4 at 15:58, tag `v1.0`), and that commit's SUBMIT says "Budget any search in sim steps, not seconds". Claude never
+  carried the unit into the bot's own turns, and the reference bot didn't do what SUBMIT asks of entrants. That gap is Claude's.
+  judged-006 changes the bot, not the benchmark.
+- **What it did to judged-005** (`docs/system_card_add7.md` section 4): Gold's first turn passed 0.53 h in run 901 and ended after run 903 with 6 of
+  15 decks at Gold; the other 9 came in a second Gold turn, runs 4,740 to 4,935, after all the stickers. Collection's turn (405 s) ran out at run
+  1,816. The same bot on other hardware plays a different attempt. How much this moved 4,935 isn't measured.
+- **On resume** (`train/agent_main.py` line 429), a run the judge has no note for (the one a stopped judge was in) is rebuilt with
+  `"phase": None, "seconds": 0.0`, so it counts toward no step's turn, in seconds or in games. judged-005 had 0 restarts.
+- **Where the hour turns came from:** the 12-23 section above. Each step's turn is its own mean over the record; Gold and the challenges take the
+  longest any of the 12 cplus3 saves took. The locks have had no turn since 12-24 (`needs` and `fewest`, the lock-turns task), so nothing about
+  them changes. The sticker turn was an estimate from the 12 copies, not a measured mean.
+- **Give-ups in the old record.** Saves played before #210 (2026-12-25) gave runs up at the deal. In the runs these turns are computed from there
+  are none: 0 in the 12 saves' Gold, challenge and Jokerless runs, 0 in the copies' collection and sticker runs (the copies' give-ups, 222 to 1,556
+  each, are all lock runs). The working leaves give-ups out anyway.
+- **judged-005's games a step:** climb 359, locks 119, gold 425 + 196, challenges 286, jokerless 585, collection 42, stickers 2,923; 4,935.
+  fresh-003's: climb 466, locks 299 (and 1,303 given up), gold 1,124, challenges 255, jokerless 1,442, collection 35, stickers 2,441.
+- **The overnight spread**, in the results section above.
+- **Nothing else in the play path reads the clock** (checked in the chat and again in this task's PR).
+
+**The new turns: the same record and the same statistic, in games.** `tools/turns_in_games.py` prints the working from the run lists; it gives
+back every registered hour turn (0.527, 0.451, 1.295 h; 6.75 min; 16.78 h, median 14.8, DNA slowest), which shows it is the same method.
+
+| Step | Turn in games | The same statistic in hours | From | judged-005 | fresh-003 |
+|---|---|---|---|---|---|
+| gold | **552** | 0.527 h | the most any of the 12 saves took to win all 15 decks (mean 379) | 621 (425 + 196) | 1,124 |
+| challenges | **776** | 0.451 h | the most any took to win the first 19 (mean 372) | 286 | 255 |
+| jokerless | **2,197** | 1.295 h | 10,986 games for 5 wins over the 12 saves | 585 | 1,442 |
+| collection | **67** | 6.75 min | the mean of the 12 copies (27 to 153) | 42 | 35 |
+| stickers | **15,088** | 16.78 h | the same simulation with each joker's rate per game it was open (median 13,256) | 2,923 | 2,441 |
+
+**Flagged to chud, not picked: two turns disagree a lot with the final algorithm's own attempts.**
+- **Gold: 552 is fewer games than every priced attempt took.** judged-005 needed 621, fresh-003 1,124, and each of the 18 overnight saves had
+  615 to 817 Gold games in round 1. The record's 12 saves were played before priced, whose takes trade Gold wins for stickers. With 552, Gold will
+  almost surely need a second turn, as judged-005's did.
+- **Stickers: 15,088 is 5 to 6 times what the priced attempts used** (2,923, 2,441), for the same reason the other way. It binds only if stickers
+  can't finish, and then the decks left at Gold wait that long.
+- The registered method stands here, as the task asks; changing the statistic to the priced attempts' own counts is chud's call and a new section
+  before its code.
+
+**How the turns are counted.** A turn is the number of runs a step has played in the round, every run counted (won, lost or cut short), the
+needed runs included as before. A step may play while its count is below its turn, so a turn of N is exactly N runs. `seconds` stays in
+every run's record (the judge reports wall hours) and decides nothing.
+
+**Resume.** A run with no note gets the step and round that the order names for it, `ps.pick` on the profile at the first menu after the
+restart with the runs before it, and that attribution goes back to the judge in the next run's note (`"restored"`), so a later restart reads it
+from the notes. It matches an unbroken attempt unless the cut run changed something the order reads (ticked a box, opened a lock, a stake or a
+challenge). The agent then sees only the profile after the run, and the protocol gives it nothing else about that run (its deck or challenge
+isn't in the notes, and the judge isn't changed here), so the run can be counted to the step that follows it in the same round: one run off in
+two steps' counts, at most once a restart. That is why the resume count can't be exact in every case.
+
+**`StopIteration` (`train/priced.py` line 171).** When every move add7 ranks would let go of a joker the rule keeps, the rule plays add7's own
+move (no keep) instead of raising. A check builds that case and fails before the fix.
+
+**The `settle` crash.** It is the game's own code (`blind.lua` 583, the Cerulean Bell with an empty hand) and the judge plays the untouched game, so
+judged-006 can meet it in a Fragile run: 2 of the 1,526 Fragile runs on record crashed (18 overnight saves, fresh-003, judged-005), and an attempt
+plays about 76 of them, so about a 10% chance an attempt meets it. Read from the code, not tried: the judge journals the move before it plays it,
+the Lua error ends the judge with the move in the journal, and a restart replays that run's moves, the last one included, so it crashes again and
+the attempt can't go on without a change to the judge or the agent. Not changed here (out of this task: the judge isn't touched, and avoiding it
+would change the play).
+
+**Machine independence, defined.** The sequence of (step, deck, stake, challenge) chosen for each run is a function of the profile and the played
+runs' steps and outcomes only; changing any run's `seconds` changes nothing. Checked by `tests/turns_games_check.py`: with the profile held
+fixed, played lists whose `seconds` are replaced (all 0, all 10^6, random) give the identical next run as the original at each point where a
+turn is about to run out, one run before, at and after each step's turn. It fails on main and passes on the branch.
+
+**Predictions (Claude's, before the code).** judged-006: chud's run, through the judge, release `cplus3-judge-v1.2` unchanged, a fresh profile,
+judge-drawn seeds, 1 worker, alone on the machine, no run limit.
+- **T1. Games to 525: point 7,179, 80% interval 4,752 to 16,840.** Method: the 18 overnight saves with their give-ups at the deal taken out
+  (they were rerolls with 0 moves and 0 seconds; judged-006 has none), plus judged-005 (no give-ups); a product-limit estimate in which the 3
+  crashed saves are censored at their last run, not counted low. The point is its median, the interval its 10% and 90% points. Turns in games:
+  no shift. They change the order only when a turn runs out, every box still needs the same wins, and judged-005's second Gold turn shows the
+  boxes come in a later round rather than being lost; what it does to the total isn't measured, and the interval is left as the spread gives it.
+  It is conditional on reaching 525 (the crash above: about 10% that judged-006 stops before 525). The odds that judged-006 comes in above
+  judged-005's 4,935: **69%** (the same estimate; 4,935 ranks 5th of these 16 finished attempts without give-ups, 2nd of 16 as played).
+- **T2. Gold on all 15 decks within one Gold turn (552 games): 5%.** Every priced attempt on record took more.
+- **T3. 0 runs given up at the deal (`judge.log`): 97%.** Only the lock programs could give up, and since 12-25 none does.
+- **What would show the change didn't help, and what then.** The change is for machine independence, which the check decides, not for fewer games.
+  On the attempt: a count above 16,840, or Gold coming back after the stickers as in judged-005, would show that counting the turns in games did
+  nothing for the game count. Then the turns aren't retuned on this one attempt; chud decides whether the Gold and sticker turns get the priced
+  attempts' own statistic, registered in a new section before its code.
+- Graded only after `verify` (v1.2) and `tests/deal_sweep.py` over its log have finished.
