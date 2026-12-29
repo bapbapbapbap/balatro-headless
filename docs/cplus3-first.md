@@ -1,7 +1,8 @@
-# The first full C+++ (2026-12-23): record, replay pending
+# The first full C+++ (2026-12-23): record and replays
 
-**Status: not proven yet.** Two copies continued from the save cpp3-006 show a full C+++ bar in the game's own profile. Their full replay,
-from the save's first run on a new profile, has not been done. This page fixes what will be replayed. The result goes in a new section below.
+**Status: proven, 2026-12-25** (the last section). Two copies continued from the save cpp3-006 show a full C+++ bar in the game's own
+profile. Both replayed whole, from the save's first run on a new profile, first with visuals stripped and then with the game's code
+untouched, with 0 mismatches and a full bar. Below as written at the time: what would be replayed, then each result.
 
 ## What the game's profile shows
 | | c08 | c07 |
@@ -72,3 +73,21 @@ The reference is the replay with the game's code untouched (`full`), which is ru
 The untouched replay (`full`) that the section above says is running was lost when chud restarted the laptop at 20:30 on 2026-12-23. Its log ends at c07
 3,900 of 11,563 and c08 2,800 of 10,487, 0 mismatches each. It hasn't been rerun, so this C+++ is still **not proven**; the fast replay's PASS stands.
 At the log's rate (about 19 runs a minute for c07, 14 for c08, side by side) a rerun takes about 10 and 12 hours.
+
+## Result 2026-12-24/25: the untouched replay passed for both copies (recorded 2026-12-29)
+
+Rerun in chud's overnight run (work folder `overnight/run.sh`, started 2026-12-24 19:11 from the clone at e5bcd9c, beside fresh-003's untouched
+replay and 18 new saves): `cplus3-proof/replay_full.sh full`, the same `replay_full.sh` and `replay_full.py` as `analysis/cplus3_first/`. From
+`overnight/replay-c07-c08.out`, which ends `DONE` (file time 2026-12-25 09:11); recorded late, in `docs/hypotheses-cplusplus.md` (Results 2026-12-29)
+and here.
+
+| | c08 | c07 |
+|---|---|---|
+| Runs replayed | 10,487 of 10,487 | 11,563 of 11,563 |
+| Mismatches | 0 | 0 |
+| The game's profile bar | collection 340/340, deck stakes 120/120, joker stickers 1,200/1,200, challenges 20/20, 100% | the same |
+| Minutes | 819.2 | 840.3 |
+| Verdict | PASS | PASS |
+
+So the first C+++ is proven on the untouched game. It stays exploratory (Limits above): not registered before its data, and played by programs
+that changed along the way.

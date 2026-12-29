@@ -20,10 +20,11 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
   - Self-judged: chud ran the judge. Cplus3 entry 003, listed, not ranked.
   - `verify`: valid, 0 mismatches. Deal sweep: 271,020 dealt worlds, 0 mismatches.
   - The earlier, unjudged run: `fresh-003`, 7,365 runs (commit e5bcd9c, `--priced --gold-steer`; `docs/hypotheses-cplusplus.md`,
-    2026-12-24). Its untouched replay, and c07/c08's (`docs/cplus3-first.md`), were never recorded.
+    2026-12-24). Its untouched replay and c07/c08's (`docs/cplus3-first.md`) passed on 2026-12-24/25, and 15 of 18 overnight
+    saves reached C+++ in 4,508 to 17,432 runs (`docs/hypotheses-cplusplus.md`, Results 2026-12-29).
   Tests are experiment forms (`experiments/*.toml`); current registrations: `docs/hypotheses-cplusplus.md` (and `docs/hypotheses-v7.md`).
 - **Saves not to write to** (work folder `saves/`): `fresh/fresh-001` to `fresh-003` (fresh-001 stopped at 522, fresh-002 at 524), the
-  cplus3 saves and copies behind the first C+++, and whatever tonight's overnight run writes. The judged attempts' folders (`judged/`)
+  cplus3 saves and copies behind the first C+++, and the overnight saves of 2026-12-24/25 (`saves/night/`). The judged attempts' folders (`judged/`)
   are read only.
 - **v6g** (round 660): the earlier lineage. Its Gold routes stand (`gold/README.md`) and its weights are released
   (`v6g-r660`); it isn't built on (it learned on inputs the 11-27 fixes changed).
@@ -39,7 +40,7 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
 | Play save after save, and measure what one takes | `tools/play_saves.py`, `tools/measure_saves.py` |
 | Play on to C+++ in its fixed order, and see what is open | `train/savelist.py`, `tools/play_save.py`, `docs/hypotheses-cplusplus.md` |
 | C+++ (100% of the game) and the algorithm for each of its goals | `docs/hypotheses-cplusplus.md` (2026-12-22, the cplus3-machine task), `train/goals.py`, `tests/goals_check.py`; tried on copies of saves: `tools/goal_programs.py` |
-| The first full C+++ (replay pending): record, fingerprints, scripts, what is next | `docs/cplus3-first.md`, `analysis/cplus3_first/` |
+| The first full C+++ (replayed untouched, PASS): record, fingerprints, scripts, what is next | `docs/cplus3-first.md`, `analysis/cplus3_first/` |
 | C+++ as a benchmark: the attempt log, its plain moves, the verifier, a run list to a log; the fairness audit's test | `docs/cplus3-log.md`, `train/cplus3log.py`, `tools/cplus3_verify.py`, `tools/cplus3_log.py`, `tests/cplus3_verify_check.py`, `tests/fairness_check.py` |
 | A judged C+++ attempt: the judge owns the game and deals the seeds, the agent plays in a sandbox through the protocol; chud's bot as the agent; judged-005, the proven C+++ | `docs/cplus3-judge.md`, `tools/cplus3_judge.py`, `tools/sandbox.py`, `train/agent_main.py`, `tests/cplus3_judge_check.py` |
 | The trainer | `train/train.py` = main loop; its docstring maps the parts (`options.py` = every setting, `rollout.py`, `ppo.py`, `credit.py`, `rewards.py`, `model.py`, `sim.py`, `imitate.py`, ...) |

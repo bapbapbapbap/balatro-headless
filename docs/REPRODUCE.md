@@ -207,8 +207,11 @@ Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro
 | v6g wins Gold on all 15 decks (114 routes; rates in `gold/results/gold_rates.md`) | `python3 gold/verify_gold.py --workers 12` | the game, release `v6g-r660`, the Gold eval files |
 | add7: Gold on all 15 decks, 1,016/15,000 = 6.77% | `python3 tools/eval_ladder.py --src $SRC --weights ~/balatro-work/runs/v7xs-add7/best.pt --back b_<deck> --stake 8 --temp 0 --games 1000 --seed-set v7-add7 --workers 12 --out <file>`, once per deck; then `python3 analysis/v7_add7_report.py <folder>` (as `train/v7_add7.sh` ran it) | the game, add7's weights |
 | Completionist+ from a fresh save (`cplus2`, 626 runs, 0 mismatches) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/cplus2.jsonl` | the game, the save |
-| C+++ from a fresh save (`fresh-003`, 7,365 runs, all 525 boxes): proof pending, the untouched replay runs 2026-12-24/25 | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/fresh/fresh-003.jsonl --full` | the game, the save |
-| The first C+++ (cpp3-006 then copy c08, 10,487 runs; c07, 11,563): fast replay PASS, untouched pending | `bash analysis/cplus3_first/replay_full.sh full` (`fast` for the stripped replay) | the game, the saves and `replay_full.py` in the work folder's `cplus3-proof/` |
+| C+++ proven through the judge (`judged-005`, 4,935 runs to 525 boxes): its log replays on the untouched game, `valid`, 0 mismatches, bar 100% (`docs/cplus3-judge.md`, Result 2026-12-26) | from a checkout of the tag `cplus3-judge-v1.2`: `python3 tools/cplus3_verify.py --src $SRC --log log.cplus3.jsonl` (3 h 23 min on one core for judged-005's run) | the game, the log (Cplus3 `entries/003-balatro-headless-judged-005/log.cplus3.jsonl.gz`, unzipped) |
+| judged-005's deal sweep: every world the agent deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches) | at `cplus3-judge-v1.2`: `python3 tests/deal_sweep.py --src $SRC --attempt <judged-005's folder> --out <dir> --workers 12` | the game, judged-005's judge folder (chud's work folder `judged/judged-005/`, not published) |
+| Rerun judged-005's agent through the judge with the released weights (a new attempt: new seeds, its own count) | at `cplus3-judge-v1.2`: `python3 tools/cplus3_judge.py --src $SRC --attempt <name> --agent "python3 train/agent_main.py --weights <balatro-bot-add7.pt> --temp 0 --priced --challenge-weights c_jokerless_1=<balatro-bot-v7xs-jokerless.pt>"`. Not yet done by anyone. | the game, release `add7-judged-005` |
+| C+++ from a fresh save (`fresh-003`, 7,365 runs, all 525 boxes): the untouched replay PASSED, 0 mismatches, `SAVE 100% PROVEN` (2026-12-24/25, work folder `overnight/proof-fresh-003.out`) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/fresh/fresh-003.jsonl --full` | the game, the save |
+| The first C+++ (cpp3-006 then copy c08, 10,487 runs; c07, 11,563): fast and untouched replays PASS, 0 mismatches (`docs/cplus3-first.md`, Result 2026-12-24/25) | `bash analysis/cplus3_first/replay_full.sh full` (`fast` for the stripped replay) | the game, the saves and `replay_full.py` in the work folder's `cplus3-proof/` |
 | Each finished experiment's predictions, scored (save-baseline, cplusplus-baseline, rehearsal-test, unlock-run) | `python3 tools/experiment.py score <name> --work ~/balatro-work` (or `run`, to play it again from the start) | the game, the experiment's outputs |
 | Balatro Lab reproduced on the game's own code (70.8% on its own seeds; scoring 4,143/4,143) | [`reproduce/balatro_lab/README.md`](../reproduce/balatro_lab/README.md) | Balatro Lab's code, pinned |
 | AnteZero's sim matches the game (600/600 bot games move for move) | [`reproduce/antezero/README.md`](../reproduce/antezero/README.md), Z3 | AnteZero's code and weights, pinned |
@@ -264,7 +267,8 @@ To record the exact Python packages of your own run: `~/balatro/venv/bin/pip fre
 
 ## The training machine
 
-Every model and run in this repository (v1 through moe2) was trained on one laptop. Recorded
+Every model and run in this repository (v1 through moe2, then v6, v7, add7 and v7xs-jokerless) was trained on one laptop
+(for the last two: `docs/system_card_add7.md`, section 2, "Training hardware"; v7's sizes were timed on its GPU: `docs/hypotheses-v7.md`). Recorded
 2026-11-04 with `tools/sysinfo.ps1`; the raw record is
 `docs/machines/2026-11-04-training-laptop.txt` (at the tag `archive-2026-11-25`).
 
@@ -308,7 +312,10 @@ Changes to this machine that bear on runs, dated:
   26.1002.0 and Antelytics 1.3.0-alpha, with **0 mismatches**:
   - Tutorial run, Red Deck, White Stake: all 322 decisions. Covers packs, Death, Hanged Man, Cryptid copies, DNA, Sixth Sense, Buy & Use, vouchers, rerolls and selling. The sim wins at ante 9, same as the real run.
   - Ghost Deck, Purple Stake: 10 decisions, including Steamodded's own RNG streams.
-- Not yet covered: challenges, Erratic Deck, seeded runs, quit-and-continue runs, Mac/mobile.
+- Not yet covered by a logged real run: challenges, Erratic Deck, seeded runs, quit-and-continue runs, Mac/mobile. Challenges
+  and Erratic Deck are covered against the untouched game's code instead: `tests/run_coverage_checks.sh` (section 5) plays every
+  challenge, and every deck the game has but the challenge deck (`H.deck_keys` in `harness/boot.lua`, so Erratic Deck too) at White
+  and Gold Stake.
 - Speed: ~12 ms per step (controls mode) to ~35 ms per move (ordered moves, with the encoder),
   visuals stripped. Training runs 14 sims in parallel.
 - **Playable from code** (`harness/env.lua`): legal actions and

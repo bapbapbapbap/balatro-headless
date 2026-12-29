@@ -3,6 +3,10 @@
 [![seeds proven beatable](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge.json&cacheSeconds=3600)](wins/README.md)
 [![highest stake beaten](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge_stake.json&cacheSeconds=3600)](wins/README.md)
 
+The two badges count [`wins/`](wins/README.md): seeds won by models 0.1 to v6g (0.1, 0.2, 0.3, moe2, v6dt, v6g), on a profile with
+everything unlocked. add7's and judged-005's wins aren't in them: adding a win means replaying it (`train/publish_wins.py`), and
+judged-005's were played on a profile still unlocking, which a route in `wins/` doesn't describe.
+
 Balatro's own game code, run headless; a learned bot that plays it seeing only what a player sees; and its wins and whole
 saves, kept as moves that replay on the untouched game.
 
@@ -25,23 +29,31 @@ own purchased copy. Our [MIT license](LICENSE) covers our tooling and our releas
 
 ## The C+++ save, step by step
 
-`fresh-003`, the earlier run: unjudged (played by the bot's own script, before the judge) and never replayed untouched.
-Played by add7 (below) at temperature 0, with the Jokerless challenge played by `v7xs-jokerless`. Commit e5bcd9c,
-`tools/play_save.py --priced --gold-steer`. The steps run in a fixed order (`train/savelist.py`).
+`judged-005`, through the judge (release `cplus3-judge-v1.2`). Played by add7 (below) at temperature 0 with `--priced`,
+with the Jokerless challenge played by `v7xs-jokerless`. The steps run in a fixed order (`train/savelist.py`); Gold took two
+turns. From the system card, [section 5](docs/system_card_add7.md#5-inside-the-attempt), counted from the judge files.
 
-| Step | Runs | Hours of play | Wins |
-|---|---|---|---|
-| Climb (open the decks and stakes) | 466 | 0.31 | 105 |
-| Locks (what unlocks only by a feat, each by its own program) | 1,602 | 0.33 | 195 |
-| Gold Stake on every deck | 1,124 | 0.48 | 15 |
-| 19 challenges | 255 | 0.09 | 19 |
-| Jokerless | 1,442 | 0.36 | 1 |
-| Collection | 35 | 0.03 | 25 |
-| A Gold sticker on every joker | 2,441 | 1.27 | 102 |
-| **All** | **7,365** | **2.88** | **462** |
+| Step (turn) | Runs | Run numbers | Won | Hours of play | Boxes ticked |
+|---|---|---|---|---|---|
+| Climb: open the decks and stakes (1) | 359 | 1-359 | 106 (29.5%) | 0.725 | 269 |
+| Locks: what unlocks only by a feat, each by its own program (1) | 119 | 360-478 | 47 (39.5%) | 0.266 | 40 |
+| Gold Stake on every deck (1) | 425 | 479-903 | 6 | 0.532 | 39 |
+| Challenges (1) | 286 | 904-1,189 | 19 (6.6%) | 0.374 | 19 |
+| Jokerless (1) | 585 | 1,190-1,774 | 1 (0.2%) | 0.427 | 1 |
+| Collection (1) | 42 | 1,775-1,816 | 33 (78.6%) | 0.115 | 19 |
+| A Gold sticker on every joker (1) | 2,923 | 1,817-4,739 | 89 (3.0%) | 4.055 | 127 |
+| Gold Stake on every deck (2) | 196 | 4,740-4,935 | 9 | 0.243 | 9 |
+| **All** | **4,935** | | **310** | **6.737** | **523** |
 
-Hours of play are the sum of each run's own seconds, on one laptop. Runs don't depend on what else the machine was
-doing; hours do. Every prediction made for this save before it was played, hits and misses, is graded in the record.
+The other 2 of the 525 boxes are on every fresh profile. Hours of play are the sum of each run's own seconds; the attempt's
+wall time was 6.809 h. In judged-005 the order ended some turns by those seconds, so the run count depended on the machine
+(Limits). No predictions were registered for judged-005 ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass)).
+
+`fresh-003`, the earlier unjudged save (7,365 runs, played by the bot's own script before the judge; its steps and graded
+predictions are in [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-24-fresh-003-reaches-c-from-run-1-7365-runs-288-h-of-play-p3-and-p4-hit-p1-and-p2-missed-p5-not-decided)),
+replayed whole on the untouched game on 2026-12-24/25: 0 mismatches, `SAVE 100% PROVEN`. The spread, unjudged: that night 15
+of 18 new saves played by fresh-003's code reached C+++ in 4,508 to 17,432 runs (median 7,671), and 3 stopped on crashes
+([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-29-the-overnight-saves-of-2026-122425-18-new-saves-from-run-1-and-three-untouched-replays-15-saves-reached-c-3-stopped-on-crashes)).
 
 ## Replay a win
 
@@ -68,7 +80,8 @@ whole save replays the same way, in order from a new profile: `train/verify_game
 | 2026-12-14 | Completionist+ (Gold on every deck) from a new save, proven: 626 runs, 0 mismatches | add7 |
 | 2026-12-21 | Every challenge won at least once, Jokerless by `v7xs-jokerless` in training (23 wins, replayed) | add7 and v7xs-jokerless |
 | 2026-12-23 | First C+++ on one save: 10,487 runs, 18.6 h; fast replay passed | add7 and v7xs-jokerless |
-| 2026-12-24 | C+++ from run 1 by the final algorithm: 7,365 runs, 2.88 h | add7 and v7xs-jokerless |
+| 2026-12-24 | C+++ from run 1 (fresh-003, unjudged, with give-ups at the deal): 7,365 runs, 2.88 h | add7 and v7xs-jokerless |
+| 2026-12-25 | fresh-003, c07 and c08 replayed whole on the untouched game: 0 mismatches, bar 100% | add7 and v7xs-jokerless |
 | 2026-12-26 | C+++ proven through the judge (judged-005, self-judged): 4,935 runs, 6.809 wall hours; verify passed on the untouched game | add7 and v7xs-jokerless |
 
 Since 2026-11-01, every design and prediction was committed before its code or data
@@ -94,8 +107,9 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
   with more decks. The C+++ machinery around it (the list, its order, the programs for each goal) is this project's.
 - Simulator runs of the game's own code, replayed. Saves are simulated profiles, not a Steam profile, so no Steam
   achievement.
-- Two attempts reached C+++ from run 1 by the final algorithm: fresh-003 (unjudged) and judged-005. Two earlier fresh
-  saves stopped at 522 and 524 of 525.
+- One attempt reached C+++ from run 1 with no run given up at the deal: judged-005. fresh-003 and the overnight saves
+  played the code before #210 (2026-12-25), which gave up Erratic deals (1,303 of fresh-003's runs; Cplus3 entry 001). Two
+  earlier fresh saves stopped at 522 and 524 of 525.
 
 ## Related work
 
