@@ -104,8 +104,9 @@ def put(sim, open_boxes):
 # ---------------- the order (chud's; docs/hypotheses-cplusplus.md, 2026-12-23, "the turns of the order from the record") ----------------
 # The next run belongs to the first step that has something to play. Inside a step, what an open box still needs (needs) goes first and has no
 # turn; the boxes nothing needs share the step's turn, so an impossible one can't hide the rest (2026-12-24, the lock-turns task). When every
-# open step has had its turn, a new round starts from the top. Turns are play time, read from the save's own run list ("round", "phase",
-# "goal", "seconds" of each run), so a stopped save goes on.
+# open step has had its turn, a new round starts from the top. A turn is a number of games, the score's unit (2026-12-29, the turns-in-games task):
+# the runs a step has played in the round, read from the save's own run list ("round", "phase" of each run), so a stopped save goes on and the
+# order is the same on any machine. A run's "seconds" are recorded and decide nothing.
 
 JOKERLESS = "c_jokerless_1"
 STICKER_DECK = "b_blue"
@@ -209,16 +210,17 @@ def stickers(sim, played, names, programs):
         return Run("stickers", STICKER_DECK)
 
 
-# Turns, from the record (the registration has the working): each step's own mean, so an impossible box can't hide the rest. Gold and
-# the challenges have the longest time any of the 12 cplus3 saves took, so that an ordinary save isn't cut short.
-ORDER = (                           # step, its turn in hours for the boxes nothing needs (None: until it is done)
+# Turns in games, from the record by the statistic of the 12-23 hour turns (tools/turns_in_games.py prints the working; the registration of
+# 2026-12-29 has the table): each step's own mean, so an impossible box can't hide the rest. Gold and the challenges have the most games any
+# of the 12 cplus3 saves took, so that an ordinary save isn't cut short.
+ORDER = (                           # step, its turn in games for the boxes nothing needs (None: until it is done)
     (climb, None),                  # done when all 15 decks can be picked at Gold
     (locks, None),                  # done when nothing with a program is locked
-    (gold, 0.53),                   # 15 boxes; mean 0.31
-    (challenges, 0.45),             # 19 boxes; mean 0.26
-    (jokerless, 1.30),              # 1 box
-    (collection, 6.75 / 60),        # 340 boxes, most of them ticked by the other runs
-    (stickers, 16.8),               # 150 boxes
+    (gold, 552),                    # 15 boxes; mean 379 (0.53 h, mean 0.31 h, until 2026-12-29)
+    (challenges, 776),              # 19 boxes; mean 372 (0.45 h)
+    (jokerless, 2197),              # 1 box: 10,986 games for 5 wins (1.30 h)
+    (collection, 67),               # 340 boxes, most of them ticked by the other runs (6.75 min)
+    (stickers, 15088),              # 150 boxes; simulated from the 12 copies (16.8 h)
 )
 FINISH = ("jokerless", "stickers")  # the steps the finishing network plays (tools/play_save.py --finish-weights)
 
@@ -233,13 +235,10 @@ def next_run(sim, played):
     free = {b for b, n in waits.items() if not n} - needed
     now = (played[-1].get("round") or 1) if played else 1
     for turn in (now, now + 1):
-        spent = Counter()
-        for r in played:
-            if r.get("round") == turn:
-                spent[r["phase"]] += r["seconds"]
-        for step, longest in ORDER:
+        spent = Counter(r["phase"] for r in played if r.get("round") == turn)        # games, never seconds
+        for step, games in ORDER:
             run = step(sim, played, needed, programs)
-            if not run and (longest is None or spent[step.__name__] < 3600 * longest):
+            if not run and (games is None or spent[step.__name__] < games):
                 run = step(sim, played, free, programs)
             if run:
                 return run, turn

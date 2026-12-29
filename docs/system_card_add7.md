@@ -83,8 +83,13 @@ collection 6.75 min, stickers 16.8 h; climb and locks run until done). In judged
 - Collection's turn (405 s) ran out at run 1,816 (412.6 s); the boxes left were ticked by sticker runs.
 
 So the order of runs, and with it the run count, can change with the machine's speed: on slower hardware a turn ends after fewer runs. Cplus3's
-SUBMIT asks entrants to budget search in sim steps, not seconds, for this reason; the bot's order doesn't yet. How much it moves the score is not
+SUBMIT asks entrants to budget search in sim steps, not seconds, for this reason; judged-005's order didn't. How much it moved the score is not
 measured.
+
+**Removed for the next attempt (2026-12-29, the turns-in-games task; `docs/hypotheses-cplusplus.md`).** From that commit on, each turn is a
+number of games, from the same record by the same statistic: Gold 552, challenges 776, Jokerless 2,197, collection 67, stickers 15,088. The
+order is a function of the profile and the played runs' steps and outcomes only; a run's seconds are still recorded and decide nothing
+(`tests/turns_games_check.py`). judged-005 was played with the hour turns above and stays as played; this card describes its agent.
 
 ## 5. Inside the attempt
 

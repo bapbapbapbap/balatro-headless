@@ -168,9 +168,10 @@ class Priced:
         if any(self.keeps(ante, held, k) for k in lost):
             key = min(lost)
             ranked = policy.ranked(o)
-            move = next(i for i in ranked if not any(self.keeps(ante, held, k) for k in held - leads(moves[i])[0]))
-            now = self.worth(held - lost, lost)
-            keep, own = (move, "keep", key, self.gain(ante, self.worth(held, lost), now), self.v[key], now), moves[move]
+            move = next((i for i in ranked if not any(self.keeps(ante, held, k) for k in held - leads(moves[i])[0])), None)
+            if move is not None:            # else every move lets one go (2026-12-29, night-014's StopIteration): add7's own move stands
+                now = self.worth(held - lost, lost)
+                keep, own = (move, "keep", key, self.gain(ante, self.worth(held, lost), now), self.v[key], now), moves[move]
         mine, soul = leads(own)
 
         found = []

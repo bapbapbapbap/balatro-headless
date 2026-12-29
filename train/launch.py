@@ -102,6 +102,9 @@ CHECKS = {
                  ["tests/savelist_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt", "--profiles", "{work}/saves/cplus2u_profile.json", "{work}/cplus3-machine/cpp3-006.json", "{work}/cplus3-machine/finish/c07.json",
                   "{work}/cplus3-machine/finish/c08.json", "{work}/cplus3-machine/finish/c10.json", "--save",
                   "{work}/saves/cplus3/cpp3-006.jsonl"], "", "ALL PASS"),
+    "turns-in-games": ("the order's turns are games: scrambled seconds give the same next run at every turn's end; a resumed run gets the "
+                       "unbroken attempt's step; priced plays add7's move when every ranked move sells a kept joker",
+                       ["tests/turns_games_check.py", "{src}"], "", "ALL PASS"),
     "save-snapshot": ("a save goes on from its snapshot as if it had been replayed: the same bytes, the same next runs; another file's isn't used",
                       ["tests/snapshot_check.py", "{src}", "{work}/runs/v7xs-add7/best.pt"], "", "ALL PASS"),
     "hand-limit": ("a hand of more than 24 cards: its moves are built within memory, from the first 24 and any forced card; up to 24, as before",

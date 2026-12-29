@@ -2,7 +2,8 @@
 L. on a new profile and on each save profile given: done + open = 525, and "all done" agrees with the game's own profile bar, also with
    every box ticked and with any one kind's box open;
 O. the order: a new profile starts at the climb; on each save profile, and at different points of a save, the table names the right step;
-   with any one box made impossible, every other open box still gets its turns; turns are kept over a stop; each step's turn is the registered one;
+   with any one box made impossible, every other open box still gets its turns; turns are kept over a stop; each step's turn is the registered one,
+   in games (2026-12-29), and a turn of N is N runs;
 N. what a box needs (2026-12-24, the lock-turns task): a lock past its old turn still gets the next run; a box whose need isn't met isn't
    offered; a needed box goes first in its step, past the step's turn; a step whose open boxes nothing needs yields at its turn;
 Q. on a recorded save, at different runs of it, the table names the right step (--save);
@@ -80,10 +81,11 @@ def part_l(a):
 
 # ---------------- the order ----------------
 
-def turns(sim, played, hours, blocked=()):
-    """The table played on the profile as it stands, every run 90 s and winning nothing: {step: runs}. What stands on it is only the turns."""
+def turns(sim, played, games, blocked=()):
+    """The table played on the profile as it stands, every run winning nothing: {step: runs}. What stands on it is only the turns (in games,
+    2026-12-29; each run's 90 s decides nothing)."""
     got = {}
-    while sum(r["seconds"] for r in played) < hours * 3600:
+    while len(played) < games:
         run, note = savelist.next_run(sim, played)
         if run is None:
             break
@@ -151,56 +153,60 @@ def part_o(a):
           first[0] and (first[0].step, first[0].program and first[0].program.goal) == ("locks", sd)
           and again[0] and (again[0].step, again[0].program and again[0].program.goal, again[1]) == ("locks", sd, 1)
           and opened[0] and opened[0].step in ("collection", "stickers"))
-    # nothing can be won: every open box still gets its turns
+    # nothing can be won: every open box still gets its turns. The registered turns (18,680 games a round) are checked as numbers; the rounds are
+    # played with turns cut to a few games, the same code
+    longest = {f.__name__: g for f, g in savelist.ORDER if g}
+    check(f"O each turn is the registered one, in games: {longest}",
+          longest == {"gold": 552, "challenges": 776, "jokerless": 2197, "collection": 67, "stickers": 15088})
+    registered, short = savelist.ORDER, {"gold": 5, "challenges": 4, "jokerless": 3, "collection": 2, "stickers": 6}
+    savelist.ORDER = tuple((f, short.get(f.__name__, g)) for f, g in registered)
     set_list(s, {"deck:b_red", "deck:b_black", "challenge:" + C[0], "challenge:" + C[1], last, "collect:c_ankh", "joker:" + J[0]})
     played = []
-    t = turns(s, played, 21)
+    t = turns(s, played, 2 * sum(short.values()) + 3)
     check(f"O with every box impossible, each still gets its turns: {', '.join(f'{k} {len(v)} runs' for k, v in t.items())}",
           set(t) == {"gold", "challenges", "jokerless", "collection", "stickers"} and set(t["gold"]) == {"b_red", "b_black"} and len(set(t["challenges"])) == 2
-          and played[-1]["round"] >= 2)
-    hours = lambda step: sum(r["seconds"] for r in played if r["phase"] == step and r["round"] == 1) / 3600
-    longest = {f.__name__: h for f, h in savelist.ORDER if h}
-    check("O each turn is the registered one: " + ", ".join(f"{k} {hours(k):.2f} h" for k in longest),
-          longest == {"gold": 0.53, "challenges": 0.45, "jokerless": 1.30, "collection": 6.75 / 60, "stickers": 16.8}
-          and all(h <= hours(k) < h + 90 / 3600 for k, h in longest.items()))
+          and played[-1]["round"] >= 3)
+    games = lambda step: sum(r["phase"] == step and r["round"] == 1 for r in played)      # noqa: E731
+    check("O a turn of N games is N runs in the round: " + ", ".join(f"{k} {games(k)}" for k in short), all(games(k) == n for k, n in short.items()))
     at = len(played) // 2
     again = json.loads(json.dumps(played[:at]))
-    turns(s, again, 21)
+    turns(s, again, len(played))
     check("O a stopped save goes on with the same turns", again == played)
+    savelist.ORDER = registered
 
 
 def part_n(a):
-    """Each list is on a profile with everything unlocked but the locks named; `hours`: what the steps have had in this round."""
+    """Each list is on a profile with everything unlocked but the locks named; `games`: the runs the steps have had in this round."""
     s = new_save(a)
     s.reset("SAVELIST", "b_red", 1)
     p = s.env.lua.globals().G
     p = p.PROFILES[p.SETTINGS.profile]
     J, menu, last = "joker:j_joker", s.env.challenge_ids(), "challenge:" + savelist.JOKERLESS
 
-    def nxt(still, locked=(), offered=20, **hours):
+    def nxt(still, locked=(), offered=20, **games):
         s.H.apply_locked(s.env.lua.table_from(list(locked)))
         set_list(s, still)
         p.challenges_unlocked = offered
-        played = [{"phase": step, "round": 1, "goal": locked[0] if locked else None, "seconds": 3600 * h, "back": "b_red", "stake": 8,
-                   "challenge": None, "progress": {"won": False}} for step, h in hours.items()]
+        played = [{"phase": step, "round": 1, "goal": locked[0] if locked else None, "seconds": 90, "back": "b_red", "stake": 8,
+                   "challenge": None, "progress": {"won": False}} for step, n in games.items() for _ in range(n)]
         run, turn = savelist.next_run(s, played)
         return run and (run.step, run.program.goal if run.program else run.challenge or run.back, turn)
 
     def says(name, got, want):
         check(f"N {name}: {got}", got == want, f"should be {want}")
     sd = "j_seeing_double"
-    says("a lock past its old turn still gets the next run", nxt({"joker:" + sd, "collect:" + sd, last}, [sd], locks=1), ("locks", sd, 1))
-    says("a voucher's lock too", nxt({"collect:v_petroglyph", last}, ["v_petroglyph"], locks=1), ("locks", "v_petroglyph", 1))
-    says("a sticker isn't offered before Blue's Gold win, whatever Gold has had", nxt({J, "deck:b_blue"}, gold=1), ("gold", "b_blue", 1))
+    says("a lock past its old turn still gets the next run", nxt({"joker:" + sd, "collect:" + sd, last}, [sd], locks=60), ("locks", sd, 1))
+    says("a voucher's lock too", nxt({"collect:v_petroglyph", last}, ["v_petroglyph"], locks=60), ("locks", "v_petroglyph", 1))
+    says("a sticker isn't offered before Blue's Gold win, whatever Gold has had", nxt({J, "deck:b_blue"}, gold=600), ("gold", "b_blue", 1))
     says("Blue goes first at Gold while a sticker is open", nxt({J, "deck:b_blue", "deck:b_abandoned"}), ("gold", "b_blue", 1))
     says("nothing needs Blue with no sticker open", nxt({"deck:b_blue", "deck:b_abandoned"}), ("gold", "b_abandoned", 1))
-    says("another deck yields at the step's turn", [nxt({J, "deck:b_red"}, gold=h) for h in (0.5, 0.54)], [("gold", "b_red", 1), ("stickers", "b_blue", 1)])
-    says("a challenge that opens others has no turn", nxt({"challenge:" + c for c in menu} | {"collect:c_ankh"}, offered=5, challenges=1),
+    says("another deck yields at the step's turn", [nxt({J, "deck:b_red"}, gold=n) for n in (551, 552)], [("gold", "b_red", 1), ("stickers", "b_blue", 1)])
+    says("a challenge that opens others has no turn", nxt({"challenge:" + c for c in menu} | {"collect:c_ankh"}, offered=5, challenges=800),
          ("challenges", min(menu[:5]), 1))
-    says("one that opens none yields", nxt({"challenge:" + menu[0], last}, challenges=1), ("jokerless", savelist.JOKERLESS, 1))
-    says("Jokerless yields at its turn", [nxt({J, last}, jokerless=h) for h in (1.2, 1.4)], [("jokerless", savelist.JOKERLESS, 1), ("stickers", "b_blue", 1)])
+    says("one that opens none yields", nxt({"challenge:" + menu[0], last}, challenges=776), ("jokerless", savelist.JOKERLESS, 1))
+    says("Jokerless yields at its turn", [nxt({J, last}, jokerless=n) for n in (2196, 2197)], [("jokerless", savelist.JOKERLESS, 1), ("stickers", "b_blue", 1)])
     says("a Legendary, unlocked as it is picked up, is played for while locked", nxt({"joker:j_perkeo"}, ["j_perkeo"]), ("stickers", "b_blue", 1))
-    says("so is a joker that a career count unlocks", nxt({"joker:j_mr_bones", "collect:j_mr_bones"}, ["j_mr_bones"], collection=1), ("stickers", "b_blue", 1))
+    says("so is a joker that a career count unlocks", nxt({"joker:j_mr_bones", "collect:j_mr_bones"}, ["j_mr_bones"], collection=67), ("stickers", "b_blue", 1))
 
 
 def part_q(a):

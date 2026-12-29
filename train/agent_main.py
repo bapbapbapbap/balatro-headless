@@ -361,6 +361,28 @@ def load(a, sim, others):
     return args, model, ck.get("iteration", 0)
 
 
+def restore(played, pick):
+    """The runs the judge has no note for (the run a stopped judge was in) get the step and round of the order (docs/hypotheses-cplusplus.md,
+    2026-12-29, the turns-in-games task), so a resumed attempt counts its turns as an unbroken one: what a later note's "restored" says, else
+    pick(the runs before it) on the profile as it stands. That is the unbroken attempt's unless the run changed what the order reads (the protocol
+    gives the agent nothing else about it). Returns {run: [step, round]} of each run so given, to send back in the next run's note."""
+    told = {}
+    for r in played:
+        told.update(r.get("restored") or {})
+    out = {}
+    for i, r in enumerate(played):
+        if r.get("phase") is not None:
+            continue
+        got = told.get(str(r["run"]))
+        if got is None:
+            nxt, _, note = pick(played[:i])
+            got = [nxt.step, note] if nxt else None
+        if got:
+            r["phase"], r["round"] = got
+            out[str(r["run"])] = list(got)
+    return out
+
+
 def main():
     global SIM
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -428,7 +450,7 @@ def main():
     reads = {w: bool(ps.checkpoint(w)["provenance"]["config"].get("sticker_input")) for w in {main_weights[0], finish[0]}}
     played = [r or {"run": i + 1, "back": None, "stake": 0, "challenge": None, "progress": {"won": False}, "round": None, "phase": None,
                     "seconds": 0.0, "goal": None} for i, r in enumerate(ready.get("notes") or [])]
-    need, step = lambda: savelist.left(sim, "joker"), None
+    need, step, restored = lambda: savelist.left(sim, "joker"), None, None
     print(f"agent: {len(played)} runs already played; name {name}", file=sys.stderr, flush=True)
 
     while True:
@@ -439,6 +461,10 @@ def main():
         if msg.get("type") != "menu":
             raise SystemExit(f"expected the menu, got {msg.get('type')}")
         sim.where = "menu"
+        if restored is None:                # the first menu: the profile can be read now
+            restored = restore(played, lambda runs: ps.pick(sim, runs))
+            if restored:
+                print(f"agent: runs with no note given their step and round: {restored}", file=sys.stderr, flush=True)
         if a.to_cplus and not savelist.left(sim, "deck"):
             link.send({"stop": "Completionist+ (--to-cplus)"})
             continue
@@ -478,6 +504,8 @@ def main():
         r = {"run": len(played) + 1, "back": nxt.back, "stake": nxt.stake, "challenge": challenge, "progress": end["progress"], "round": note,
              "phase": step, "goal": program.goal if program else None, "seconds": round(time.time() - t0, 1), "reopen_before": reopen,
              "abandoned": cut, "view_stats": ep.get("view")}
+        if restored:                        # kept in the judge's notes, so a later restart reads it (restore)
+            r["restored"] = restored
         if args.chooser:
             r["search"] = {k: v for k, v in args.chooser.log.items() if v and not (boss and k == boss.name)}
         link.send({"notes": r})

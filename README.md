@@ -85,8 +85,9 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 - **The weights are released, the save files aren't yet.** add7 and v7xs-jokerless are the GitHub Release
   [`add7-judged-005`](https://github.com/bapbapbapbap/balatro-headless/releases/tag/add7-judged-005) (MIT; system card [`docs/system_card_add7.md`](docs/system_card_add7.md)). judged-005's log goes with
   its Cplus3 entry, so anyone with the game can `verify` it, and rerun the bot through the judge.
-- **The step order budgets some turns by wall seconds** (`train/savelist.py`), so the same bot on other hardware plays a different
-  attempt; in judged-005 Gold's first turn ended at run 903 with 6 of 15 decks done (system card, section 4).
+- **judged-005's step order budgeted some turns by wall seconds**, so the same bot on other hardware would have played a different
+  attempt; Gold's first turn ended at run 903 with 6 of 15 decks done (system card, section 4). Since 2026-12-29 the turns are in games
+  (`train/savelist.py`), so the order no longer depends on the machine; judged-005 stays as played.
 - **Not competitive on win rate.** add7 wins 6.77% at Gold over 15 decks; AnteZero reports about 12%. C+++ is a
   different measure: how fast a whole save gets to 100%, in runs and hours.
 - **add7 learned from AnteZero.** It was trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on
