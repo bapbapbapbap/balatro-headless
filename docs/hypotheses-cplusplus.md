@@ -1765,3 +1765,24 @@ and only public inputs. It is not an independent replication: the same person ru
 - **What would show the guide fails, and what then.** A step no fix to the guide can mend without chud's setup (a file only he has, a tool not
   public) means the result isn't reproducible from public artifacts at that step; the guide then says so at that step, and the table of what is
   public (G5) gets the row.
+
+## Changed 2026-12-29, cleanroom: an agent walks the guide for the person; registered before the change
+
+**Whose.** chud's idea (12-29: "shouldn't there be a llmtxt to do the walk for a person?"), reviewed by Claude; the agent's rules below are
+Claude's, reviewed by chud. The section above stands as committed; this changes only who types the commands.
+
+**The change.** The guide (Cplus3 `REPRODUCE.md`) gets a section "For an agent": the rules an agent follows to walk the guide for a person, and
+the one line the person gives it. The walk rules above become:
+- chud makes `balatro-clean` (guide section 3), installs Claude Code inside it from its public installer, and gives it the one line. Claude Code
+  in the new distro has none of chud's setup: no memory files, no AGENTS.md, no clone. A Claude Code session on Windows would carry chud's
+  memory files, so it isn't used for the walk.
+- The agent runs the guide's commands exactly as written, compares each output with what the guide says it prints, and stops at the first
+  difference without working around it; that difference is the doc bug. It doesn't read the repositories to fill a gap the page leaves.
+- It asks the person for what only the person can do: Steam (section 2), the sudo password.
+- Its log, every command and its output, goes to `balatro-work/cleanroom/walk-<n>.log` (in place of `script -f`).
+- The long steps (L1's full replay, L2's attempt and its verify) run in the background with their output in files; AGENTS.md's "long runs go back
+  to chud" binds chud's own sessions, and this one is the walk itself, run at chud's request.
+
+**Predictions.** C1 to C9 stand. One more: **C10. The agent stops at least once at a step where a person would have gone on without noticing**
+(a difference in output that doesn't break the next step, such as a different stderr line): **50%**. Those stops are counted with C1's fixes,
+marked as such.
