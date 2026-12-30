@@ -1786,3 +1786,28 @@ the one line the person gives it. The walk rules above become:
 **Predictions.** C1 to C9 stand. One more: **C10. The agent stops at least once at a step where a person would have gone on without noticing**
 (a difference in output that doesn't break the next step, such as a different stderr line): **50%**. Those stops are counted with C1's fixes,
 marked as such.
+
+## Changed 2026-12-29, cleanroom-walk: what counts toward C10, the page read from a curl copy, and the walk's set-up; registered before the walk
+
+**Whose.** From the chat review of the two cleanroom PRs (12-29, 18:30) between chud and Claude; the wording below is Claude's, reviewed by chud.
+The sections above stand as committed. Written before `balatro-clean` exists and before any walk.
+
+**C10, made measurable.** A stop counts toward C10 when the difference the agent stopped at is only in stderr or in output formatting
+(spacing, line wrapping, order of lines, a progress or warning line), and the next command's output, once the person tells the agent to go on,
+still matches the page. Any other stop is a doc fix under C1. C10's 50% stands.
+
+**The page is read from a local copy.** The agent fetches the guide with `curl` into `~/repro` and walks that file; it never reads the page
+through a web-fetch tool. Seen 12-29: Claude's web fetch passes a page through a summarizing model, and one changed a claim in the paper. The
+guide's "Let an agent walk it" line and its "For an agent" rule 1 say so (Cplus3 #10).
+
+**The walk's set-up** (in place of the walk rules' "chud makes `balatro-clean`"):
+- Claude Code on Windows makes `balatro-clean` with the guide's section 3 command plus `--no-launch`, creates the Linux user `walker` as root
+  without a password prompt (the default user in `/etc/wsl.conf`), and mounts the Windows drives read-only in that distro, so the walk can read
+  `Balatro.exe` but can't write to Windows.
+- It runs section 3 exactly as the guide writes it: the apt line as root (so the walker never needs a password), then `mkdir -p ~/repro` as
+  walker. Nothing from section 4 on, and nothing copied in from Ubuntu-24.04, `~/.claude` or Windows. It installs Claude Code inside the distro
+  with the guide's install line; chud logs in himself.
+- The walking agent runs L1 and L2 itself (AGENTS.md's 5-minute rule is for development sessions; running the page's long commands is what is
+  under test).
+- The log is `~/repro/walk-1.log` inside the distro (the drives are read-only), copied out to `balatro-work/cleanroom/walk-1/` after the walk with
+  `l1-20.json`, `l1-verify.json`, `l2-verify.json` and `judged/l2/`; never `game/` or `Balatro.exe`.
