@@ -1,0 +1,4 @@
+# Files the trace table names that are not there, or not the file the record names.
+work:paired_moe2.jsonl  (rows 38,39,40,41,42): not in the work folder
+work:runs/v4b/best.pt  (rows 55,56,57): round 1840 here, the record names round 240: overwritten
+work:runs/v5/train.log  (rows 80,81,87,88,89): not in the work folder
