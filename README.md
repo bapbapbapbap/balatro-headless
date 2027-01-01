@@ -4,9 +4,9 @@
 [![highest stake beaten](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge_stake.json&cacheSeconds=3600)](wins/README.md)
 
 The two badges count [`wins/`](wins/README.md): every training win on the laptop's record from model 0.1 to v7 played on a profile with
-everything unlocked (the 23 Jokerless wins included), and the evals published earlier, each replayed on the untouched game. Not
-in them yet: the v7 evals (add7's 15-deck Gold eval among them), and wins played from a save's profile (judged-005's among them),
-which a route in `wins/` doesn't describe.
+everything unlocked (the 23 Jokerless wins included), the evals published earlier, and add7's 15-deck Gold eval (1,016), each replayed on the
+untouched game. Not in them yet: wins played from a save's profile (judged-005's among them), which a route in `wins/` doesn't
+describe.
 
 Balatro's own game code, run headless; a learned bot that plays it seeing only what a player sees; and its wins and whole
 saves, kept as moves that replay on the untouched game.

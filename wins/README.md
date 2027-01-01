@@ -1,7 +1,7 @@
 # Beaten seeds
 
 <!-- tally:start -->
-**Seeds proven beatable: 3,906** (24 by model 0.1, 179 by model 0.2, 232 by model 0.3, 113 by model moe, 790 by model moe2, 51 by model resolve, 2 by model v4, 1,616 by model v4b, 1 by model v4c, 263 by model v5, 47 by model v6, 3 by model v6c900, 93 by model v6d-r1, 158 by model v6dt, 22 by model v6e, 11 by model v6eb, 181 by model v6g, 73 by model v6gd, 9 by model v6m2, 7 by model v7m, 2 by model v7s, 3 by model v7xs, 1 by model v7xs-add7, 2 by model v7xs-ctl, 23 by model v7xs-jokerless; 7 on Abandoned Deck, Gold Stake, 3 on Anaglyph Deck, Gold Stake, 3 on Black Deck, Gold Stake, 46 on Blue Deck, Gold Stake, 5 on Checkered Deck, Gold Stake, 6 on Erratic Deck, Gold Stake, 19 on Ghost Deck, Gold Stake, 45 on Green Deck, Gold Stake, 23 on Jokerless, challenge, 11 on Magic Deck, Gold Stake, 7 on Nebula Deck, Gold Stake, 3 on Painted Deck, Gold Stake, 1 on Plasma Deck, Gold Stake, 30 on Red Deck, Black Stake, 18 on Red Deck, Blue Stake, 72 on Red Deck, Gold Stake, 46 on Red Deck, Green Stake, 4 on Red Deck, Purple Stake, 3,516 on Red Deck, White Stake, 30 on Yellow Deck, Gold Stake, 11 on Zodiac Deck, Gold Stake). Each one is a route in [`routes.jsonl`](routes.jsonl) that was replayed move for move to the same win before it was listed. This is the project's production count, updated each time wins are published.
+**Seeds proven beatable: 4,922** (24 by model 0.1, 179 by model 0.2, 232 by model 0.3, 1,016 by model add7, 113 by model moe, 790 by model moe2, 51 by model resolve, 2 by model v4, 1,616 by model v4b, 1 by model v4c, 263 by model v5, 47 by model v6, 3 by model v6c900, 93 by model v6d-r1, 158 by model v6dt, 22 by model v6e, 11 by model v6eb, 181 by model v6g, 73 by model v6gd, 9 by model v6m2, 7 by model v7m, 2 by model v7s, 3 by model v7xs, 1 by model v7xs-add7, 2 by model v7xs-ctl, 23 by model v7xs-jokerless; 60 on Abandoned Deck, Gold Stake, 46 on Anaglyph Deck, Gold Stake, 27 on Black Deck, Gold Stake, 188 on Blue Deck, Gold Stake, 68 on Checkered Deck, Gold Stake, 61 on Erratic Deck, Gold Stake, 82 on Ghost Deck, Gold Stake, 127 on Green Deck, Gold Stake, 23 on Jokerless, challenge, 95 on Magic Deck, Gold Stake, 65 on Nebula Deck, Gold Stake, 25 on Painted Deck, Gold Stake, 46 on Plasma Deck, Gold Stake, 30 on Red Deck, Black Stake, 18 on Red Deck, Blue Stake, 127 on Red Deck, Gold Stake, 46 on Red Deck, Green Stake, 4 on Red Deck, Purple Stake, 3,516 on Red Deck, White Stake, 168 on Yellow Deck, Gold Stake, 100 on Zodiac Deck, Gold Stake). Each one is a route in [`routes.jsonl`](routes.jsonl) that was replayed move for move to the same win before it was listed. This is the project's production count, updated each time wins are published.
 
 **naneinf seeds proven: 0.** A seed counts once its route in [`../naneinf/proven.jsonl`](../naneinf/proven.jsonl) replays move for move to a played hand with non-finite chips (see `naneinf/README.md`).
 
@@ -42,7 +42,12 @@ win check (`train/publish_wins.py --replay --full`): 2,690 tried, 2,402 kept. No
 today's action list (the saved move isn't the one offered at that step), and 135 of the pre-2026-11-03 `resolve` lines, which
 replay exactly but lose to the Ante 8 boss. 110 near misses left `near_misses.jsonl` because their seeds are now won. Not on
 this page yet: about 15,000 wins played from a save's profile (the v7xs unlock, fresh, noent, winonly and stickers runs), the
-judged attempts and saves, since a route here assumes everything unlocked; and add7's 15-deck Gold eval (`tools/add7_wins.sh`).
+judged attempts and saves, since a route here assumes everything unlocked.
+
+**Published 2027-01-01: add7's 15-deck Gold eval, 1,016 more.** Every win of add7's eval of 2026-12-06/07 (1,000 Gold seeds on
+each of the 15 decks, everything unlocked, temperature 0; `docs/hypotheses-v7.md`, Results 2026-12-13), turned into routes by
+`tools/add7_wins.sh` (`tools/ladder_to_routes.py`: the fast sim and the untouched game both win with the same final state): 1,016
+of 1,016 kept, 0 mismatches. Played before the 2026-12-24 player-view fix, so the A1 note above applies.
 
 A win is the game's own: the Ante 8 Boss Blind beaten, so the game runs `win_game()` and records
 the win. In code, `G.GAME.won` and not `GAME_OVER`. `G.GAME.won` alone is not enough: the game sets
