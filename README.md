@@ -1,7 +1,7 @@
 # balatro-headless
 
 **A bot took a brand-new Balatro save to 100% of the game in 4,935 runs, on one laptop.** The project simulated about 2.5 million
-games to get here. Every move replays on the game's own, untouched code.
+games to get here. Every move of that attempt replays on the game's own, untouched code.
 
 [![C+++](https://img.shields.io/badge/C%2B%2B%2B-525%2F525_in_4%2C935_runs-brightgreen)](docs/cplus3-judge.md)
 [![verify](https://img.shields.io/badge/verify-passed-brightgreen)](https://github.com/bapbapbapbap/Cplus3/blob/main/LEADERBOARD.md)
@@ -26,7 +26,7 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
   A deal sweep found every world the bot deals from the player view offers the real game's moves (271,020 worlds, 0 mismatches).
 - **Self-judged, not ranked:** chud ran the judge and is the entrant (Cplus3 entry 003, listed). Ranked needs a rerun by someone else;
   the weights are public.
-- **Reproduced from public files (2027-01-01):** a fresh Linux, only Steam, GitHub and the release downloads: `verify` passed, and the
+- **Reproduced from public files (2026-12-30/31):** a fresh Linux, only Steam, GitHub and the release downloads: `verify` passed, and the
   released weights took a new save to 525 in 5,053 runs. Not independent: same person, same laptop
   ([results](docs/hypotheses-cplusplus.md)).
 - Nothing was trained during the attempt: the frozen policy plays, and a fixed list decides what each run is for (`train/savelist.py`).
@@ -123,8 +123,9 @@ whole save replays the same way, in order from a new profile: `train/verify_game
 | 2026-12-25 | fresh-003, c07 and c08 replayed whole on the untouched game: 0 mismatches, bar 100% | add7 and v7xs-jokerless |
 | 2026-12-26 | C+++ proven through the judge (judged-005, self-judged): 4,935 runs, 6.809 wall hours; verify passed on the untouched game | add7 and v7xs-jokerless |
 
-Since 2026-11-01, every design and prediction was committed before its code or data
-([`docs/hypotheses.md`](docs/hypotheses.md)). The ledger of calls, hits and misses: [`docs/ledger.md`](docs/ledger.md).
+Since 2026-11-01, designs and predictions have been committed before their code or data
+([`docs/hypotheses.md`](docs/hypotheses.md)); every exception found, such as a call first made in chat or a rule changed after
+its data, is logged in [`docs/transparent-changes.md`](docs/transparent-changes.md). The ledger of calls, hits and misses: [`docs/ledger.md`](docs/ledger.md).
 Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/README.md),
 [`docs/system_card_v6g.md`](docs/system_card_v6g.md).
 
@@ -195,7 +196,8 @@ speed. Where a limit can be removed, it says how.
 - [`docs/cplus3-judge.md`](docs/cplus3-judge.md): the judge and every attempt played through it, judged-005 included.
 - [`docs/cplus3-first.md`](docs/cplus3-first.md): the first C+++, its fingerprints and its replays.
 - [`wins/`](wins/README.md): every beaten seed (all models, all stakes) and the route format.
-- [`docs/hypotheses.md`](docs/hypotheses.md): every design and prediction since 2026-11-01, committed before its data.
+- [`docs/hypotheses.md`](docs/hypotheses.md): every registration since 2026-11-01, with its results; the exceptions are in
+  [`docs/transparent-changes.md`](docs/transparent-changes.md).
 - [`docs/decisions/`](docs/decisions/README.md): how the repo is organized, and why.
 - [`reproduce/`](reproduce/balatro_lab/README.md): the teachers, Balatro Lab and AnteZero, reproduced on the game's own code.
 - [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
