@@ -1811,3 +1811,53 @@ guide's "Let an agent walk it" line and its "For an agent" rule 1 say so (Cplus3
   under test).
 - The log is `~/repro/walk-1.log` inside the distro (the drives are read-only), copied out to `balatro-work/cleanroom/walk-1/` after the walk with
   `l1-20.json`, `l1-verify.json`, `l2-verify.json` and `judged/l2/`; never `game/` or `Balatro.exe`.
+
+## Results 2027-01-01, cleanroom-walk: L1 and L2 pass with no doc fixes; C2, C3, C4, C6, C7, C8, C9 hit; C10 missed; C1 hit but tests only sections 4 to 6; C5 not tested
+
+**Source.** The walk's files, copied out by chud to the work folder's `cleanroom/walk-1/`: `walk-1.log`, `l1-20.json`, `l1-verify.json`,
+`l2-verify.json`, `l2/` (the judge's folder of the attempt) and `transcript/` (the walking agent's session). Numbers below were read from those
+files in the project chat on 2027-01-01; the files themselves are not in this repo. Graded against the registration of 2026-12-29 and its two
+changes above, which stand as committed. Written by Claude, reviewed by chud.
+
+**What was walked.** The agent started at the guide's section 4. Sections 2 and 3 (Steam, the distro and its packages) were done by the
+set-up session of 12-29, which ran with chud's context, so they were not walked clean. They need no second walk: section 4's `sha256sum`
+checks the `Balatro.exe` section 2 gives, and section 5's build exercises the packages section 3 installs. The page was read from the
+`cleanroom` branch and `git clone` took Cplus3 main; the two differed in docs only (REPRODUCE, README, LEADERBOARD, llms.txt, entry 001), none
+of them read by a command.
+
+**L1: PASS.** `verify` on entry 003's log: valid, and runs, runs_to_525, bar and first_mismatch equal entry 003's `verify.json`. The replay took
+13,863 s (3 h 51 min), run alone.
+
+**L2: PASS.** The released weights (`add7-judged-005`) through judge `cplus3-judge-v1.2` on fresh seeds, started 2026-12-30 22:27 UTC after L1
+ended: 525 of 525 boxes in **5,053 runs**, 734,998 sim steps, 7.539 wall hours, 0 restarts. `verify` on its log: valid True, 5,053 runs,
+runs_to_525 5,053, bar 100.0, first mismatch none (13,717 s). judged-005, for comparison: 4,935 runs, 6.809 h. L2 is a self-judged attempt by
+chud, the same person on the same machine; judged-005 stays the headline.
+
+**Audit of the transcript, by hand** (the automatic check planned as F4 was never built). Every command in the log is verbatim on the page
+except the launch line's `curl`. The transcript's other 15 tool calls only wrap, log or read outputs (`cat`, `tail`, `ls`, `sleep`, `uptime`).
+No workaround.
+
+**Graded.**
+| | Prediction | Result | Grade |
+|---|---|---|---|
+| C1 | doc fixes before L1 passes: point 2, 80% [0, 5]; P(0) = 25% | 0 | HIT (inside the interval; the 25% case). Tests sections 4 to 6 only |
+| C2 | L1 passes: 95% | passed | HIT |
+| C3 | L1's replay: point 3.5 h, 80% [3.1, 4.5] | 3.85 h | HIT |
+| C4 | walks: point 1; P(a restart from zero) = 20% | 1, no restart | HIT |
+| C5 | Steam's depot download gives the pinned exe: 85% | not tried | not tested |
+| C6 | `sandbox.py --check` passes on `balatro-clean`: 95% | passed | HIT |
+| C7 | L2 ends: 80%; `verify` valid given it ends: 95%; both 76% | ended at 525; valid | HIT (both) |
+| C8 | L2's runs given 525: point 7,200, 80% [4,750, 16,800]; P(above 4,935) = 69% | 5,053, above 4,935 | HIT |
+| C9 | L2's wall time: point 9 h, 80% [6, 25] | 7.54 h | HIT |
+| C10 | the agent stops at least once at a stderr or formatting difference: 50% | no stop | MISS |
+
+**Gaps the walk showed in the guide, not counted as fixes** (it passed through them): section 3 printed nothing to check, the agent's line
+started after it, and the depot branch (G1) didn't say it had never been walked. Fixed in Cplus3 `cleanroom` 1528887 (merged with Cplus3 #10):
+a section 3 check (`python3 --version` and a `dpkg-query` count of 5; on Ubuntu 24.04.5 it prints 5, and 4 with a package missing), the agent's
+line starts from it, and the depot branch says "Not walked yet".
+
+**Caveat.** The log header's `attempts_on_machine` counts other play and replay processes in `/proc`, and a second WSL distro can't see the
+default distro's processes, so on `balatro-clean` it could undercount.
+
+**Owed.** L2 as a Cplus3 self-judged entry (its log and `verify.json` from `cleanroom/walk-1/`). C5 stays untested until someone downloads the
+depot once.

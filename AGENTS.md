@@ -19,6 +19,8 @@ of beaten seeds whose routes replay exactly. chud's goals, in order: the stronge
     judge-drawn seeds, player view only, the judge writes the log).
   - Self-judged: chud ran the judge. Cplus3 entry 003, listed, not ranked.
   - `verify`: valid, 0 mismatches. Deal sweep: 271,020 dealt worlds, 0 mismatches.
+  - Clean-room reproduction from public artifacts (2027-01-01): L1 `verify` on entry 003 passed; L2, the released weights through the
+    judge on fresh seeds, 5,053 runs to 525, `verify` valid (`docs/hypotheses-cplusplus.md`, Results 2027-01-01). Not independent.
   - The earlier, unjudged run: `fresh-003`, 7,365 runs (commit e5bcd9c, `--priced --gold-steer`; `docs/hypotheses-cplusplus.md`,
     2026-12-24). Its untouched replay and c07/c08's (`docs/cplus3-first.md`) passed on 2026-12-24/25, and 15 of 18 overnight
     saves reached C+++ in 4,508 to 17,432 runs (`docs/hypotheses-cplusplus.md`, Results 2026-12-29).

@@ -23,9 +23,14 @@ took 7,365 runs. Nothing was trained along the way: the frozen policy plays, and
 - **Self-judged:** chud ran the judge and is the entrant. Listed on Cplus3 (entry 003), not ranked.
 - **verify:** valid, 0 mismatches, all 4,935 runs replayed on the untouched game, bar 100%.
 - **Deal sweep:** every world the bot deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches).
+- **Clean-room reproduction from public artifacts (2027-01-01):** a fresh Linux on the same laptop, only Steam, GitHub and the
+  release downloads, walked by an agent from Cplus3 [`REPRODUCE.md`](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md):
+  `verify` on entry 003 passed, and the released weights through the judge on fresh seeds took 525 boxes in 5,053 runs (`verify` valid).
+  Not independent: same person, same machine ([results](docs/hypotheses-cplusplus.md)).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
-own purchased copy. Our [MIT license](LICENSE) covers our tooling and our released weights.
+own purchased copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs to
+LocalThunk and Playstack and is not included or licensed here.
 
 ## The C+++ save, step by step
 
@@ -122,6 +127,12 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
   its record has the draw-pile-order leak we found again on 2026-12-21 (`docs/hypotheses-cplusplus.md`, "prior art for the fairness audit's leaks").
 - **Atol8/balatro-ai** ([Attol8/balatro-ai](https://github.com/Attol8/balatro-ai)): an LLM with exact scoring
   tools; two Black Deck Gold Stake wins in the real game.
+- **Periasami, Gupta, Cheng and Rosales (2026)**, "Reinforcement Learning for the Game of Balatro: A Fast Simulator and
+  Two-Policy Training Approach" ([arXiv 2610.39049](https://arxiv.org/abs/2610.39049), posted 2026-10-30, before this
+  repo's first commit): separate policies for the round and the shop, with the round's cash and round-won rewards credited
+  to the shop, and a shop entropy schedule. v4 took the routed credit and the entropy schedule from it (2026-11-09,
+  `docs/hypotheses-v4.md`), and the round/shop split (`phase_split`) is in every policy since, v6g and add7 included. Its
+  own agent never won a run (mean max ante about 3).
 
 ## More
 
