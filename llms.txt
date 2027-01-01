@@ -2,11 +2,11 @@
 
 > Balatro 1.0.1o's own game code, run headless from your own copy, and a bot that took a brand-new save to 100% of the game (all 525 boxes of the profile bar) in 4,935 runs on one laptop. Every move replays on the game's untouched code.
 
-- Contains none of the game. The harness boots the game's own Lua from your purchased install (LuaJIT 2.0.5 via lupa, LÖVE stubbed); nothing is reimplemented. MIT covers this project's tooling and weights only. Balatro belongs to LocalThunk and Playstack.
-- **Result:** `judged-005` (2026-12-26), 525/525 in 4,935 runs, 665,164 decisions, 6.809 wall hours. A judge played it (release `cplus3-judge-v1.2`): untouched game, judge-drawn seeds, the bot sees only the player view. `verify` valid, 0 mismatches. Self-judged, so listed, not ranked (Cplus3 entry 003). Reproduced from public files on 2027-01-01 in 5,053 runs, by the same person on the same laptop, so not independent.
-- **Current policy:** add7, a student of AnteZero v0.2.0, with `v7xs-jokerless` for the Jokerless challenge. Both released under MIT as `add7-judged-005`. Nothing was trained during the attempt; a fixed list decides what each run is for (`train/savelist.py`).
-- **Weakest limit:** both finished attempts ran on one laptop, with some turns budgeted in wall seconds. The rest are in README, Limits.
-- Every design and prediction since 2026-11-01 was committed before its code or data.
+- Contains none of the game. The harness boots the game's own Lua from your purchased install (LuaJIT 2.0.5 via lupa, LÖVE stubbed); nothing is reimplemented. MIT covers this project's tooling and weights only. Balatro belongs to LocalThunk and Playstack ([README](README.md)).
+- **Result:** [judged-005](docs/cplus3-judge.md#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass) (2026-12-25/26), 525/525 in 4,935 runs, 665,164 decisions, 6.809 wall hours. A judge played it (release `cplus3-judge-v1.2`): untouched game, judge-drawn seeds, the bot sees only the player view. `verify` valid, 0 mismatches. Self-judged, so listed, not ranked ([Cplus3 entry 003](https://github.com/bapbapbapbap/Cplus3/blob/main/LEADERBOARD.md)). [Reproduced from public files](docs/hypotheses-cplusplus.md#results-2027-01-01-cleanroom-walk-l1-and-l2-pass-with-no-doc-fixes-c2-c3-c4-c6-c7-c8-c9-hit-c10-missed-c1-hit-but-tests-only-sections-4-to-6-c5-not-tested) on 2026-12-30/31 in 5,053 runs, by the same person on the same laptop, so not independent.
+- **Current policy:** add7, a student of AnteZero v0.2.0, with `v7xs-jokerless` for the Jokerless challenge. Both released under MIT as [`add7-judged-005`](https://github.com/bapbapbapbap/balatro-headless/releases/tag/add7-judged-005) ([system card](docs/system_card_add7.md)). Nothing was trained during the attempt; a fixed list decides what each run is for (`train/savelist.py`).
+- **Weakest limit:** both finished attempts ran on one laptop, with some turns budgeted in wall seconds. The rest: [README, Limits](README.md#limits).
+- Every design and prediction since 2026-11-01 was committed before its code or data ([index](docs/hypotheses.md)).
 
 ## Start here
 
