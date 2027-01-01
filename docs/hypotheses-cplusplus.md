@@ -1928,3 +1928,29 @@ chud runs it.
 - **What follows from P3 (Claude's reading of the task).** A route that replays to its win with no setup is an ordinary unlocked route: each such
   practice-lists route goes into `wins/routes.jsonl` like any other (with a note in `wins/README.md`), unless its seed, deck and stake are there
   already. A practice-lists route that replays only with its list goes into `wins/setups/practice-lists.routes.jsonl.gz`.
+
+## Correction 2027-01-01, wins-profiles: the cplus2 setup is its locks with everything discovered, since the runs trained with the discovery leak; written after a 52-replay probe, before the run
+
+**Whose.** Claude's, found while building, before chud's run; for chud's review.
+
+**What the section above missed.** `docs/hypotheses-v7.md` (Added 2026-12-18, part 1) says v7xs-unlock, -fresh, -noent and -winonly **trained
+with the discovery leak**: a game on a profile got the profile's locks put back and nothing else, so it kept what the worker's earlier games had
+discovered. "Replay from a setup is deterministic per game" is true of today's code (the 12-18 snapshot), not of how those games were played.
+
+**Seen before this correction (fast sim, `balatro-work/wins-profiles/probe2.py`, `probe3.py`; not the registered test):**
+- The fixture route (v7xs-unlock MSGUIDTN, Red, White), untouched game: from `saves/cplus2_profile.json` as is, every move and the win are the
+  same but the final state's hash differs; with no setup it replays exactly.
+- 20 cplus2 wins drawn with `random.Random("probe2")` (8 unlock, 4 each of fresh, noent, winonly), from the profile as is: **14 exact, 6 with
+  every move and the win the same and the final hash different**, none diverging in moves. With no setup: 6 exact, 3 final differs, 11 diverge.
+- The same 20 from cplus2's locks **with everything discovered** (every center, blind and tag, as `Sim()` has them): **20 of 20 exact.**
+- 12 practice-lists wins (same draw): 12 of 12 exact with their list, and 12 of 12 with no setup.
+
+**The change.** `wins/setups/cplus2.json` is `saves/cplus2_profile.json` (`save` cut to `saves/cplus2.jsonl`) plus a `discovered` field with
+every center, blind and tag: what a worker's profile held after a few games, and where the probe says these games were played from. Nothing
+else changes: same test, same keep rule (every move, the move count, the final state, the game's own win), P1 to P3 graded as registered above.
+A route that replays only from the profile as is, not from this one, isn't kept; the run log counts them.
+
+**An added prediction, made after the probe (so weaker than P1):**
+- **P1b.** At least 99% of the 15,016 are kept with this setup: **90%**. The miss I'd expect: games played early in a worker's life, before it
+  had discovered everything.
+- The probe already speaks against **P2** (14 of 20 cplus2 routes fail with no setup, 70%, under its 90%): it is graded as registered anyway.
