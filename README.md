@@ -55,7 +55,7 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
 | Predictions registered before their data | 372 to 2026-12-24: 173 hit, 64 missed, the rest ungraded | [`docs/ledger.md`](docs/ledger.md) |
 
 The seed badge counts [`wins/`](wins/README.md): training and eval wins on profiles with everything unlocked, each replayed on the
-untouched game. Those games were played with the sim's fair mode off (see the note there); the judged attempts are the fair-play results.
+untouched game. They aren't fair-play results ([Limits](#limits)).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your own purchased
 copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs
@@ -130,25 +130,46 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 
 ## Limits
 
+The weakest point: 4,935 comes from one machine. Both finished attempts ran on the same laptop, with turns that depend on its
+speed. Where a limit can be removed, it says how.
+
+- **Turns in wall seconds.** judged-005's step order budgeted some turns by wall seconds, so the same bot on other hardware
+  plays a different attempt: Gold's first turn ended at run 903 with 6 of 15 decks done, and the other 9 came in runs 4,740
+  to 4,935 (system card, section 4). How much this moves the count isn't measured; the clean-room rerun used the same turns
+  on the same laptop. The fix: since 2026-12-29 the turns are counted in games (`train/savelist.py`), and the next attempt
+  uses them. judged-005 stays as played.
 - **Self-judged, not ranked.** chud ran the judge and is the entrant, so judged-005 can't show it wasn't picked from
-  several attempts. It is his 5th attempt through the judge; the 4 before were stopped, 3 for judge faults and 1 for a bot
-  change ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#releases-and-judged-attempts)). Ranked needs a rerun by someone
-  else; the weights are public, so anyone with the game can rerun it.
-- **The weights are released, the save files aren't yet.** add7 and v7xs-jokerless are the GitHub Release
-  [`add7-judged-005`](https://github.com/bapbapbapbap/balatro-headless/releases/tag/add7-judged-005) (MIT; system card [`docs/system_card_add7.md`](docs/system_card_add7.md)). judged-005's log goes with
-  its Cplus3 entry, so anyone with the game can `verify` it, and rerun the bot through the judge.
-- **judged-005's step order budgeted some turns by wall seconds**, so the same bot on other hardware would have played a different
-  attempt; Gold's first turn ended at run 903 with 6 of 15 decks done (system card, section 4). Since 2026-12-29 the turns are in games
-  (`train/savelist.py`), so the order no longer depends on the machine; judged-005 stays as played.
-- **Not competitive on win rate.** add7 wins 6.77% at Gold over 15 decks; AnteZero reports about 12%. C+++ is a
-  different measure: how fast a whole save gets to 100%, in runs and hours.
-- **add7 learned from AnteZero.** It was trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on
-  with more decks. The C+++ machinery around it (the list, its order, the programs for each goal) is this project's.
-- Simulator runs of the game's own code, replayed. Saves are simulated profiles, not a Steam profile, so no Steam
-  achievement.
-- One attempt reached C+++ from run 1 with no run given up at the deal: judged-005. fresh-003 and the overnight saves
-  played the code before #210 (2026-12-25), which gave up Erratic deals (1,303 of fresh-003's runs; Cplus3 entry 001). Two
-  earlier fresh saves stopped at 522 and 524 of 525.
+  several. It is his 5th attempt through the judge; the 4 before were stopped short of 525, 3 for judge faults and 1 for a
+  bot change ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#releases-and-judged-attempts)), so no finished attempt was set
+  aside, and the one finished since, the clean-room rerun, is reported above. The fix: a rerun by someone else; the weights
+  are public.
+- **Two finished attempts.** judged-005 (4,935 runs) and the clean-room rerun (5,053 runs, its log not published yet) are
+  the only attempts of this bot that reached 525, both on one laptop. The rerun came in under the 7,200 registered for it;
+  none was registered for judged-005 ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), Results 2027-01-01).
+  The overnight saves ran older code and don't give this bot's spread. The fix: more attempts, with turns in games, judged
+  by someone else.
+- **The 6.77% predates the fairness fix.** add7's Gold win rate over 15 decks (2026-12-13) was measured before the audit
+  of 2026-12-24 found plays with a face-down card encoded from the card's real face (leak A1,
+  [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), Results 2026-12-24), so it may overstate the policy. It
+  hasn't been measured since. AnteZero reports about 12%. The judged attempts are unaffected: the bot sees only the player
+  view. The fix: a 15-deck Gold eval played through the player view.
+- **The seed badge isn't fair play.** It counts training and eval wins, played with the same leak. Each replays to a win on
+  the untouched game, so the seeds are beatable; the fair-play results are the judged attempts ([`wins/`](wins/README.md)).
+- **A crash in the game's own code can end an attempt.** Balatro 1.0.1o crashes when the Cerulean Bell meets an empty
+  hand. The judge journals each move before playing it, so a restart replays the crashing move and crashes again, though
+  C+++ says an attempt resumes after a crash (read from the judge's code, not tried). 2 of the 1,526 Fragile runs on record
+  crashed and an attempt plays about 76, so about 1 attempt in 10 would meet it; neither finished attempt did
+  ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), "The `settle` crash"). The fix: a rule for crashes in
+  the game itself, in a new version of the C+++ rules.
+- **The joker rule's prices come from earlier play** of the same bot on 12 copies of an earlier save. No seed carries over,
+  but the bot didn't start knowing nothing.
+- **add7 is a student of AnteZero.** Trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on more decks.
+  The C+++ machinery around it (the list, its order, a program for each goal) is this project's.
+- **Simulated profiles.** The game's own code runs headless and every run replays on the untouched game, but the saves are
+  simulated profiles, not a Steam profile, so no Steam achievements.
+- **Earlier saves gave up deals.** fresh-003 (Cplus3 entry 001) and the overnight saves ran code that gave up Erratic deals
+  (1,303 of fresh-003's runs), removed in #210 (2026-12-25). Two earlier fresh saves stopped at 522 and 524 of 525. Only
+  judged-005 and the clean-room rerun reached 525 from run 1 with no deal given up.
 
 ## Related work
 
