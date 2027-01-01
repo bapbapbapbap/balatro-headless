@@ -1,39 +1,70 @@
 # balatro-headless
 
+**A bot took a brand-new Balatro save to 100% of the game in 4,935 runs, on one laptop.** The project simulated about 2.5 million
+games to get here. Every move replays on the game's own, untouched code.
+
+[![C+++](https://img.shields.io/badge/C%2B%2B%2B-525%2F525_in_4%2C935_runs-brightgreen)](docs/cplus3-judge.md)
+[![verify](https://img.shields.io/badge/verify-passed-brightgreen)](https://github.com/bapbapbapbap/Cplus3/blob/main/LEADERBOARD.md)
+[![clean-room reproduction](https://img.shields.io/badge/clean--room_reproduction-passed-brightgreen)](docs/hypotheses-cplusplus.md)
+[![games simulated](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fdocs%2Fcensus%2Fbadge.json&cacheSeconds=3600)](docs/census/README.md)
 [![seeds proven beatable](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge.json&cacheSeconds=3600)](wins/README.md)
-[![highest stake beaten](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge_stake.json&cacheSeconds=3600)](wins/README.md)
+[![weights](https://img.shields.io/badge/weights-MIT-blue)](https://github.com/bapbapbapbap/balatro-headless/releases/tag/add7-judged-005)
+[![C+++ rules](https://img.shields.io/badge/C%2B%2B%2B_rules-10.5281%2Fzenodo.25642114-blue)](https://doi.org/10.5281/zenodo.25642114)
 
-The two badges count [`wins/`](wins/README.md): every training win on the laptop's record from model 0.1 to v7 played on a profile with
-everything unlocked (the 23 Jokerless wins included), the evals published earlier, and add7's 15-deck Gold eval (1,016), each replayed on the
-untouched game. Not in them yet: wins played from a save's profile (judged-005's among them), which a route in `wins/` doesn't
-describe.
+## What 100% means
 
-Balatro's own game code, run headless; a learned bot that plays it seeing only what a player sees; and its wins and whole
-saves, kept as moves that replay on the untouched game.
+Balatro's profile screen has a completion bar of **525 boxes**: the whole collection (340), a win at Gold Stake, the hardest
+difficulty, on each of the 15 decks, a Gold sticker on each of the 150 jokers, and all 20 challenges. A joker's sticker needs a
+Gold Stake win while holding that joker, and this bot wins at Gold about 7% of the time. We call the full bar **C+++** and made it
+a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs from a fresh save to all 525.
 
-**C+++: a bot takes a new save to 100% of Balatro.** One save, from its first run, ticks all 525 boxes of the game's own
-profile bar: the whole collection (340), Gold Stake on all 15 decks, a Gold sticker on all 150 jokers, and all 20
-challenges. Through the judge, `judged-005` did it in **4,935 runs** (2026-12-25/26). The earlier, unjudged `fresh-003`
-took 7,365 runs. Nothing was trained along the way: the frozen policy plays, and a fixed list decides what each run is for
-([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-24-fresh-003-reaches-c-from-run-1-7365-runs-288-h-of-play-p3-and-p4-hit-p1-and-p2-missed-p5-not-decided)).
+## The result
 
-**Status: proven by judged-005** ([`docs/cplus3-judge.md`](docs/cplus3-judge.md#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass)):
-- **4,935 runs** from a fresh profile to 525 of 525 boxes, 6.809 wall hours, 665,164 sim steps.
-- **The judge played it:** release `cplus3-judge-v1.2`, the untouched game, seeds drawn by the judge, the bot sees only the
-  player view, the judge writes the log.
-- **Self-judged:** chud ran the judge and is the entrant. Listed on Cplus3 (entry 003), not ranked.
-- **verify:** valid, 0 mismatches, all 4,935 runs replayed on the untouched game, bar 100%.
-- **Deal sweep:** every world the bot deals from the player view offers the real game's move list (271,020 worlds, 0 mismatches).
-- **Clean-room reproduction from public artifacts (2027-01-01):** a fresh Linux on the same laptop, only Steam, GitHub and the
-  release downloads, walked by an agent from Cplus3 [`REPRODUCE.md`](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md):
-  `verify` on entry 003 passed, and the released weights through the judge on fresh seeds took 525 boxes in 5,053 runs (`verify` valid).
-  Not independent: same person, same machine ([results](docs/hypotheses-cplusplus.md)).
+- **4,935 runs** from a fresh profile to 525 of 525 (`judged-005`, 2026-12-25/26): 665,164 decisions, 6.809 wall hours.
+- **A judge played it** (release `cplus3-judge-v1.2`): the untouched game, seeds drawn by the judge, the bot sees only what a
+  player sees, the judge writes the log. `verify` replayed all 4,935 runs on the untouched game: valid, 0 mismatches, bar 100%.
+  A deal sweep found every world the bot deals from the player view offers the real game's moves (271,020 worlds, 0 mismatches).
+- **Self-judged, not ranked:** chud ran the judge and is the entrant (Cplus3 entry 003, listed). Ranked needs a rerun by someone else;
+  the weights are public.
+- **Reproduced from public files (2027-01-01):** a fresh Linux, only Steam, GitHub and the release downloads: `verify` passed, and the
+  released weights took a new save to 525 in 5,053 runs. Not independent: same person, same laptop
+  ([results](docs/hypotheses-cplusplus.md)).
+- Nothing was trained during the attempt: the frozen policy plays, and a fixed list decides what each run is for (`train/savelist.py`).
 
-Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your
-own purchased copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs to
-LocalThunk and Playstack and is not included or licensed here.
+## Check it yourself
+
+1. **Verify the log** (no weights, about 3.5 hours on one core): Cplus3's
+   [`REPRODUCE.md`](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md), from owning Balatro on Steam to `verify`'s verdict.
+2. **Rerun the bot through the judge** on fresh seeds: the same guide, with the released weights.
+3. **Replay one win** in a minute: [below](#replay-a-win).
+
+## Bests
+
+| Best | Value | Source |
+|---|---|---|
+| Fewest runs to 100%, judged | 4,935 | [`docs/cplus3-judge.md`](docs/cplus3-judge.md) |
+| Fewest decisions to 100%, judged | 665,164 | the same |
+| Wall time to 100%, judged | 6.809 h | the same |
+| Fresh saves taken to 100% | 18: judged-005, the clean-room rerun, fresh-003 and 15 overnight saves; the 16 played before 2026-12-25 gave up some Erratic deals | [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md) |
+| Training behind the policies that played | 24.0 h on one laptop (5.70 + 8.32 + 10.0) | [`docs/system_card_add7.md`](docs/system_card_add7.md), section 2 |
+| First commit to judged 100% | 55 days (2026-11-01 to 12-26) | [How it got here](#how-it-got-here) |
+| Games simulated | about 2.5 million, a lower bound | [`docs/census/`](docs/census/README.md) |
+| Seeds proven beatable | the badge: every route replays to the game's own win | [`wins/`](wins/README.md) |
+| Gold win rate, 15 decks | 6.77%, measured before the 2026-12-24 player-view fix; AnteZero reports about 12% | [`docs/hypotheses-v7.md`](docs/hypotheses-v7.md) |
+| Bugs found in Balatro's own code | 2, reproduced on the untouched game: Cerulean Bell with an empty hand crashes; an unlock check can skip a locked item until the game is reopened | [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md) (2026-12-29), [`docs/hypotheses-v7.md`](docs/hypotheses-v7.md) (2026-12-17) |
+| Predictions registered before their data | 372 to 2026-12-24: 173 hit, 64 missed, the rest ungraded | [`docs/ledger.md`](docs/ledger.md) |
+
+The seed badge counts [`wins/`](wins/README.md): training and eval wins on profiles with everything unlocked, each replayed on the
+untouched game. Those games were played with the sim's fair mode off (see the note there); the judged attempts are the fair-play results.
+
+Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your own purchased
+copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs
+to LocalThunk and Playstack and is not included or licensed here.
 
 ## The C+++ save, step by step
+
+<details>
+<summary>judged-005 run by run: 8 steps, 4,935 runs, 310 wins</summary>
 
 `judged-005`, through the judge (release `cplus3-judge-v1.2`). Played by add7 (below) at temperature 0 with `--priced`,
 with the Jokerless challenge played by `v7xs-jokerless`. The steps run in a fixed order (`train/savelist.py`); Gold took two
@@ -60,6 +91,8 @@ predictions are in [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md
 replayed whole on the untouched game on 2026-12-24/25: 0 mismatches, `SAVE 100% PROVEN`. The spread, unjudged: that night 15
 of 18 new saves played by fresh-003's code reached C+++ in 4,508 to 17,432 runs (median 7,671), and 3 stopped on crashes
 ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-29-the-overnight-saves-of-2026-122425-18-new-saves-from-run-1-and-three-untouched-replays-15-saves-reached-c-3-stopped-on-crashes)).
+
+</details>
 
 ## Replay a win
 
@@ -146,6 +179,6 @@ Earlier results, v6g's per-deck Gold table among them: [`gold/README.md`](gold/R
 - [`reproduce/`](reproduce/balatro_lab/README.md): the teachers, Balatro Lab and AnteZero, reproduced on the game's own code.
 - [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
 
-Made by chud ([bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code. chud is the
-author and answers for errors. Who decided, asked, designed, predicted and reviewed each test: [`docs/ledger.md`](docs/ledger.md)
+Made by Jacob Hadjiyanis (chud, [bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code.
+chud is the author and answers for errors. Who decided, asked, designed, predicted and reviewed each test: [`docs/ledger.md`](docs/ledger.md)
 (to 2026-12-24). Contact: jacobhadji05@gmail.com
