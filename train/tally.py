@@ -3,7 +3,8 @@ written everywhere it is shown.
 
     python3 tally.py [--wins ../wins] [--readme ../README.md]
 
-Counts the published, replayed routes in wins/routes.jsonl (one per seed) and in
+Counts the published, replayed routes in wins/routes.jsonl (one per seed) and wins/setups/*.routes.jsonl.gz (routes won
+from a set profile; a seed won both ways counts once), and in
 naneinf/proven.jsonl (one per seed, each replayed to a hand with non-finite chips), so the numbers
 shown are always the numbers anyone can check. Writes:
   wins/badge.json          shields.io endpoints for the badges at the top of README.md:
@@ -52,6 +53,43 @@ def count(routes_path):
     return total, by_model, by_setup, top_stake
 
 
+def count_all(wins):
+    """Every route in <wins>: routes.jsonl (everything unlocked) and setups/<name>.routes.jsonl.gz (won from a setup; the
+    wins-profiles task, docs/hypotheses-cplusplus.md 2027-01-01). A seed counts once, by (seed, deck, stake, challenge), however
+    many setups it was won from: the model and deck it is listed under are those of its first route, routes.jsonl first."""
+    import glob
+    import gzip
+    paths = [(None, os.path.join(wins, "routes.jsonl"))] + [
+        (os.path.basename(p)[:-len(".routes.jsonl.gz")], p) for p in sorted(glob.glob(os.path.join(wins, "setups", "*.routes.jsonl.gz")))]
+    seen, setups = set(), collections.Counter()
+    by_model, by_setup, top_stake = collections.Counter(), collections.Counter(), 0
+    for name, p in paths:
+        if not os.path.exists(p):
+            continue
+        with (gzip.open(p, "rt") if p.endswith(".gz") else open(p)) as f:
+            for line in f:
+                if not line.strip():
+                    continue
+                r = json.loads(line)
+                if name:
+                    setups[name] += 1
+                k = (r["seed"], r["back"], r["stake"], r.get("challenge"))
+                if k in seen:
+                    continue
+                seen.add(k)
+                top_stake = max(top_stake, r["stake"])
+                run = r.get("source", "").split("/")[0]
+                by_model[MODEL.get(run, run or "unknown")] += 1
+                if r.get("challenge"):
+                    by_setup[(CHALLENGE.get(r["challenge"], r["challenge"]), "challenge")] += 1
+                else:
+                    by_setup[(DECK.get(r["back"], r["back"]), STAKE.get(r["stake"], f"stake {r['stake']}"))] += 1
+    return {"total": len(seen), "by_model": by_model, "by_setup": by_setup, "top_stake": top_stake, "setups": dict(setups)}
+
+
+SETUP_TEXT = {"cplus2": "the cplus2 profile", "practice-lists": "practice lists"}
+
+
 def count_lines(path):
     """Routes in a .jsonl file; a missing file counts 0."""
     if not os.path.exists(path):
@@ -80,11 +118,17 @@ def stake_text(top_stake):
     return f"{top_stake} of 8 ({STAKE.get(top_stake, f'stake {top_stake}')})"
 
 
-def block(total, by_model, by_setup, top_stake, naneinf, wins_link, naneinf_link, near=(0, 0.0, 0), near_link=""):
+def block(total, by_model, by_setup, top_stake, naneinf, wins_link, naneinf_link, near=(0, 0.0, 0), near_link="", profiles=None,
+          setups_link=""):
     models = ", ".join(f"{by_model[m]:,} by model {m}" for m in sorted(by_model))
     setups = ", ".join(f"{n:,} on {d}, {s}" for (d, s), n in sorted(by_setup.items()))
+    where = f"[`{wins_link}`]({wins_link})"
+    if profiles:
+        where += (f" or, won from a set profile, in [`{setups_link}`]({setups_link}) ("
+                  + ", ".join(f"{n:,} on {SETUP_TEXT.get(s, s)}" for s, n in sorted(profiles.items()))
+                  + "; a seed won both ways counts once)")
     return (f"**Seeds proven beatable: {total:,}** ({models}; {setups}). Each one is a route in "
-            f"[`{wins_link}`]({wins_link}) that was replayed move for move to the same win before it was "
+            f"{where} that was replayed move for move to the same win before it was "
             "listed. This is the project's production count, updated each time wins are published.\n\n"
             f"**naneinf seeds proven: {naneinf:,}.** A seed counts once its route in "
             f"[`{naneinf_link}`]({naneinf_link}) replays move for move to a played hand with non-finite "
@@ -111,7 +155,8 @@ def main():
     ap.add_argument("--readme", default=os.path.join(ROOT, "README.md"))
     ap.add_argument("--naneinf", default=os.path.join(ROOT, "naneinf", "proven.jsonl"))
     args = ap.parse_args()
-    total, by_model, by_setup, top_stake = count(os.path.join(args.wins, "routes.jsonl"))
+    c = count_all(args.wins)
+    total, by_model, by_setup, top_stake, profiles = c["total"], c["by_model"], c["by_setup"], c["top_stake"], c["setups"]
     naneinf = count_lines(args.naneinf)
     near = near_misses(os.path.join(args.wins, "near_misses.jsonl"))
     badges = {
@@ -126,11 +171,11 @@ def main():
             f.write("\n")
     if BLOCK.search(open(args.readme, encoding="utf-8").read()):   # the front page keeps only the badges
         put(args.readme, block(total, by_model, by_setup, top_stake, naneinf, "wins/", "naneinf/proven.jsonl",
-                                   near, "wins/near_misses.jsonl"))
+                                   near, "wins/near_misses.jsonl", profiles, "wins/setups/"))
     put(os.path.join(args.wins, "README.md"),
         block(total, by_model, by_setup, top_stake, naneinf, "routes.jsonl", "../naneinf/proven.jsonl",
-              near, "near_misses.jsonl"))
-    print(f"tally: {total:,} seeds proven beatable ({dict(sorted(by_model.items()))}); "
+              near, "near_misses.jsonl", profiles, "setups/"))
+    print(f"tally: {total:,} seeds proven beatable ({dict(sorted(by_model.items()))}; setups {profiles}); "
           f"{naneinf:,} naneinf seeds proven; highest stake beaten {stake_text(top_stake)}; "
           f"{near[0]:,} final-boss near misses")
 

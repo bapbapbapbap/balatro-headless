@@ -5,6 +5,8 @@ at every step (index and text), the same number of steps, the same final state a
 
 --full runs the untouched game (no visual stripping), the reference the --fast sim is checked
 against. --fresh-each boots a new runtime for every game (default: one per file, reset between).
+Files may be gzipped (.gz). A route with a `setup` field replays from that setup (wins/setups/<name>.json: a save's
+profile, or {"lists": ...}; docs/hypotheses-cplusplus.md 2027-01-01, the wins-profiles task); without one, everything unlocked.
 --save checks a whole save (tools/play_save.py): one new profile, every run in file order, each
 one selectable on the profile as it stood then, and at the end the game's own record against 100%
 (a Gold Stake win with every joker, Gold Stake on every deck, every challenge), with Completionist+ (Gold on
@@ -22,6 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import savelist  # noqa: E402
 import saves  # noqa: E402
+from publish_wins import SETUPS, load_setups, sim_setup  # noqa: E402
 from saves import NOT_REPLAYED  # noqa: E402
 from sim import Sim  # noqa: E402
 
@@ -54,14 +57,17 @@ def main():
     ap.add_argument("--fresh-each", action="store_true")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--save", action="store_true", help="the file is one save, played in order from a new profile")
+    ap.add_argument("--setups", default=SETUPS, help="where a route's <setup>.json is (default: the repo's wins/setups)")
     args = ap.parse_args()
     if args.save:
         return check_save(args)
+    setups = load_setups(args.setups)
     sim, cur, n, bad, wins = None, None, 0, 0, 0
     for f, r in records(args.paths, args.wins_only):
-        kind = (f, r.get("actions", "subsets"), r.get("enc", 1))      # saved games before v2 are subsets/enc 1
+        # saved games before v2 are subsets/enc 1; a route won from a setup (wins/setups/) replays from it
+        kind = (f, r.get("actions", "subsets"), r.get("enc", 1), r.get("setup"))
         if sim is None or args.fresh_each or kind != cur:
-            sim, cur = Sim(args.src, fast=not args.full, mode=kind[1], enc=kind[2]), kind
+            sim, cur = Sim(args.src, fast=not args.full, mode=kind[1], enc=kind[2], **sim_setup(setups, kind[3])), kind
         prog, steps, final, problems = sim.replay(r["seed"], r["back"], r["stake"], r["acts"], r["desc"], r.get("challenge"))
         if not problems:
             if steps != r["n"]:
