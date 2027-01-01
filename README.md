@@ -3,9 +3,10 @@
 [![seeds proven beatable](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge.json&cacheSeconds=3600)](wins/README.md)
 [![highest stake beaten](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fbapbapbapbap%2Fbalatro-headless%2Fmain%2Fwins%2Fbadge_stake.json&cacheSeconds=3600)](wins/README.md)
 
-The two badges count [`wins/`](wins/README.md): seeds won by models 0.1 to v6g (0.1, 0.2, 0.3, moe2, v6dt, v6g), on a profile with
-everything unlocked. add7's and judged-005's wins aren't in them: adding a win means replaying it (`train/publish_wins.py`), and
-judged-005's were played on a profile still unlocking, which a route in `wins/` doesn't describe.
+The two badges count [`wins/`](wins/README.md): every training win on the laptop's record from model 0.1 to v7 played on a profile with
+everything unlocked (the 23 Jokerless wins included), and the evals published earlier, each replayed on the untouched game. Not
+in them yet: the v7 evals (add7's 15-deck Gold eval among them), and wins played from a save's profile (judged-005's among them),
+which a route in `wins/` doesn't describe.
 
 Balatro's own game code, run headless; a learned bot that plays it seeing only what a player sees; and its wins and whole
 saves, kept as moves that replay on the untouched game.
