@@ -44,3 +44,15 @@ clean is **not published: identifiers**, and the rows that need it are not cover
   AnteZero's model; or regenerable by a command in `reproduce/`); the row is then not covered, and the reason says why.
 - Faults the result was measured under (the hidden-card leak before 2026-12-25, the 11-27 fixes, the discoveries
   carry-over, the old win test) are on each run's card; they don't change coverage.
+
+## Added before the table was built: two cases the rule above left open
+
+Written after reading the result sections and before `trace.csv` existed; it narrows nothing above.
+- **No policy measured.** Where the result measured no policy of ours (a check of the code, a replay of published
+  routes, a toy), the row's checkpoint is "none" with the reason, and rule 1 asks only for the eval inputs. A
+  teacher's policy (Balatro Lab, AnteZero) is not ours: it counts as a named file that is not published, so those
+  rows are not covered under rule 2, whatever the teacher's own project publishes.
+- **Published in another form.** A checkpoint is published as its export (`train/export_weights.py`: every tensor
+  bit-identical, the optimizer and local paths dropped), and a log or eval file with its local paths replaced (every
+  line kept). The file's bytes change, so the table keeps the source file's SHA-256 and the archive adds the
+  published file's; the export's check proves the tensors equal.
