@@ -1,45 +1,37 @@
 # balatro-headless
 
-> Balatro's own game code (1.0.1o), run headless from the user's own install; a learned policy trained on it that sees only what a player sees; and its wins and whole saves, kept as moves that replay on the untouched game. Headline: C+++, a new save taken to 100% of the game (all 525 boxes of the profile bar) by the bot, measured in runs and hours.
+> Balatro 1.0.1o's own game code, run headless from your own copy, and a bot that took a brand-new save to 100% of the game (all 525 boxes of the profile bar) in 4,935 runs on one laptop. Every move replays on the game's untouched code.
 
-Important for anyone reading or using this repository:
-
-- Balatro was created by LocalThunk and is published by Playstack. This repository contains none of the game. The harness reads the game from the user's own purchased install. The MIT license covers this project's tooling only.
-- Nothing in the game is reimplemented. The harness boots the game's own Lua in LuaJIT 2.0.5 (the game's runtime; some random draws depend on its table order) via lupa, with LÖVE stubbed out, and was checked decision by decision against runs logged in the real game.
-- Results are simulator runs of the game's own code, not real-save achievements.
-- A seed counts as beaten only if its saved route replays move for move to the game's own win (the Ante 8 boss beaten).
-- **Headline: C+++ (100% of the game on one save), proven by judged-005.** All 525 boxes of the game's own profile bar: the collection (340), Gold Stake on all 15 decks, a Gold sticker on all 150 jokers, all 20 challenges. `judged-005` (2026-12-25/26): 4,935 runs from a fresh profile to 525 of 525, 6.809 wall hours, 665,164 sim steps. The judge played it (release `cplus3-judge-v1.2`: the untouched game, judge-drawn seeds, the bot sees only the player view, the judge writes the log). Self-judged: chud ran the judge and is the entrant; Cplus3 lists it (entry 003), not ranked. `verify` on the untouched game: valid, 0 mismatches, bar 100%. Deal sweep: every world dealt from the player view offers the real game's move list (271,020 worlds, 0 mismatches). Record: `docs/cplus3-judge.md`. Earlier and unjudged: `fresh-003` reached it from run 1 in 7,365 runs (2026-12-24, `docs/hypotheses-cplusplus.md`); the first C+++ (save cpp3-006, copy c08, 2026-12-23) took 10,487 runs (`docs/cplus3-first.md`). Both, and copy c07, replayed whole on the untouched game on 2026-12-24/25: 0 mismatches, bar 100%. The same night 15 of 18 new unjudged saves reached C+++ in 4,508 to 17,432 runs (median 7,671); 3 stopped on crashes (`docs/hypotheses-cplusplus.md`, Results 2026-12-29). Nothing was trained during the saves. Save files not released yet.
-- **Current policy: v7xs-add7 best.pt ("add7")**, a student of AnteZero v0.2.0 (MIT) trained from random weights on its Gold games. Gold Stake on all 15 decks: 1,016/15,000 = 6.77% (docs/hypotheses-v7.md). It plays every save; `v7xs-jokerless` plays the Jokerless challenge. Both released (MIT) as the GitHub Release `add7-judged-005`; system card docs/system_card_add7.md.
-- **Earlier: v6g best.pt (round 660)**, sha256 4462f80e4b41fb9e85ec9f69a48dc3bf1ac35099d3c3a6f3213b8535aa909106, released as `v6g-r660`. Trained on the Red Deck only (imitation of Balatro Lab's bot, then PPO at Gold); zero-shot Gold wins on all 15 decks, 0.01-0.32% per deck over 9,000 seeds; 114 routes verified.
-- v6gd (v6g with all 15 decks mixed, equal games): lower than Red-only v6g on 14 of 15 decks at Gold, round 660 (`docs/runs/v6gd.md`). Nothing training. Five PPO runs from add7 for goals beside winning (unlocks, stickers) gave no gain; what reached C+++ is play-time machinery on the frozen add7 (`train/savelist.py`, `train/goals.py`, `train/priced.py`), with the separately trained `v7xs-jokerless` for the Jokerless challenge.
-- Wins cluster on a shared band of about 1% of seeds; deck strength sets the rate inside it.
-- Prior art: AnteZero (namecallfilter/antezero) reports about 12% at Gold over all 15 decks with a policy trained on every deck and stake, released before this result. Atol8/balatro-ai (LLM with tools) won Black Deck Gold Stake in the real game. Balatro Lab (KvashaIhor/balatro-lab) is the teacher.
-- Designs and predictions are committed before their code or data (index: `docs/hypotheses.md`, every run since 2026-11-01); committed sections are never edited; results, including predictions not met, are new sections. How the repo is organized and why: `docs/decisions/`.
-- Earlier runs' code, configs, run pages and weights are kept at git tags listed in `ARCHIVE.md`, the one index of everything past.
+- Contains none of the game. The harness boots the game's own Lua from your purchased install (LuaJIT 2.0.5 via lupa, LÖVE stubbed); nothing is reimplemented. MIT covers this project's tooling and weights only. Balatro belongs to LocalThunk and Playstack ([README](README.md)).
+- **Result:** [judged-005](docs/cplus3-judge.md#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass) (2026-12-25/26), 525/525 in 4,935 runs, 665,164 decisions, 6.809 wall hours. A judge played it (release `cplus3-judge-v1.2`): untouched game, judge-drawn seeds, the bot sees only the player view. `verify` valid, 0 mismatches. Self-judged, so listed, not ranked ([Cplus3 entry 003](https://github.com/bapbapbapbap/Cplus3/blob/main/LEADERBOARD.md)). [Reproduced from public files](docs/hypotheses-cplusplus.md#results-2027-01-01-cleanroom-walk-l1-and-l2-pass-with-no-doc-fixes-c2-c3-c4-c6-c7-c8-c9-hit-c10-missed-c1-hit-but-tests-only-sections-4-to-6-c5-not-tested) on 2026-12-30/31 in 5,053 runs, by the same person on the same laptop, so not independent.
+- **Current policy:** add7, a student of AnteZero v0.2.0, with `v7xs-jokerless` for the Jokerless challenge. Both released under MIT as [`add7-judged-005`](https://github.com/bapbapbapbap/balatro-headless/releases/tag/add7-judged-005) ([system card](docs/system_card_add7.md)). Nothing was trained during the attempt; a fixed list decides what each run is for (`train/savelist.py`).
+- **Weakest limit:** both finished attempts ran on one laptop, with some turns budgeted in wall seconds. The rest: [README, Limits](README.md#limits).
+- Every design and prediction since 2026-11-01 was committed before its code or data ([index](docs/hypotheses.md)).
 
 ## Start here
 
-- [README](README.md): the C+++ result, how it got here, limits, related work.
-- [The judge](docs/cplus3-judge.md): how a judged attempt is played, every attempt through it, and judged-005's result.
-- [The first C+++](docs/cplus3-first.md): record, fingerprints, replays.
-- [System card, v6g](docs/system_card_v6g.md): what the policy is, how it was checked, what was learned, limits.
-- [Gold evaluation](gold/README.md): per-deck rates, verification, seed sharing.
-- [Beaten seeds](wins/README.md): the record and how to replay a route.
-- [Reproduce](docs/REPRODUCE.md): the one guide: setup, the evidence, one command per result.
+- [README](README.md): the result, bests, how it got here, limits, related work.
+- [The judge](docs/cplus3-judge.md): how a judged attempt is played, and every attempt through it.
+- [System card, add7](docs/system_card_add7.md): the policy, its training, inside the attempt.
+- [Check it yourself](https://github.com/bapbapbapbap/Cplus3/blob/main/REPRODUCE.md): from owning Balatro on Steam to `verify`'s verdict.
+- [Beaten seeds](wins/README.md): every route, and how to replay one.
 
 ## Record
 
-- Registrations, current: [v7](docs/hypotheses-v7.md), [Completionist++](docs/hypotheses-cplusplus.md), [the teachers'](docs/hypotheses-reproduce.md); index of all: [docs/hypotheses.md](docs/hypotheses.md).
-- [Run pages](docs/runs/README.md): v6e to the v7 runs. Experiments: [docs/experiments.md](docs/experiments.md).
-- [Teacher reproduction](reproduce/balatro_lab/README.md): Balatro Lab on its own simulator and through the bridge.
-- [Archive](ARCHIVE.md): every earlier run at its launch commit.
+- [Hypotheses](docs/hypotheses.md): every registration, with results as new sections.
+- [Ledger](docs/ledger.md): every call, hit and miss, and who made it.
+- [Archive](ARCHIVE.md): every earlier run, at its launch commit.
+- [Decisions](docs/decisions/README.md): how the repo is organized, and why.
 
 ## Code
 
 - `harness/`: game runtime, legal actions, observations, replay.
-- `train/`: trainer (`train.py`), imitation (`imitate.py`), launcher (`launch.py`), publishing and replay checks (`publish_wins.py`, `verify_games.py`).
-- `tools/eval_ladder.py`: evaluate any checkpoint on any deck and stake; `tools/ladder_to_routes.py`: turn its wins into verified routes.
-- `gold/`: the 15-deck Gold checks.
-- `tools/cplus3_verify.py`: replay a C+++ attempt log (format: [docs/cplus3-log.md](docs/cplus3-log.md)) on the game's own code and read its profile bar; the judge of the Cplus3 benchmark.
+- `train/`: training, imitation, the C+++ save list, replay checks.
+- `tools/cplus3_judge.py`, `tools/cplus3_verify.py`: the judge, and the replay of an attempt's log.
 
-Contact: chud (GitHub bapbapbapbap), jacobhadji05@gmail.com. Code written by Claude (Anthropic) with chud, who is the author.
+## Optional
+
+- [Reproduce](docs/REPRODUCE.md): this repo's setup, with one command per result.
+- [The first C+++](docs/cplus3-first.md), [System card, v6g](docs/system_card_v6g.md), [Gold evaluation](gold/README.md), [Games simulated](docs/census/README.md).
+
+Made by Jacob Hadjiyanis (chud, GitHub bapbapbapbap) with Claude (Anthropic), which wrote the code; chud is the author. Contact: jacobhadji05@gmail.com.
