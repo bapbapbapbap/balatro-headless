@@ -1,13 +1,13 @@
 # Beaten seeds
 
 <!-- tally:start -->
-**Seeds proven beatable: 1,504** (24 by model 0.1, 179 by model 0.2, 232 by model 0.3, 790 by model moe2, 98 by model v6dt, 181 by model v6g; 3 on Abandoned Deck, Gold Stake, 2 on Anaglyph Deck, Gold Stake, 2 on Black Deck, Gold Stake, 22 on Blue Deck, Gold Stake, 3 on Checkered Deck, Gold Stake, 5 on Erratic Deck, Gold Stake, 11 on Ghost Deck, Gold Stake, 29 on Green Deck, Gold Stake, 5 on Magic Deck, Gold Stake, 5 on Nebula Deck, Gold Stake, 1 on Painted Deck, Gold Stake, 1 on Plasma Deck, Gold Stake, 30 on Red Deck, Black Stake, 18 on Red Deck, Blue Stake, 70 on Red Deck, Gold Stake, 46 on Red Deck, Green Stake, 4 on Red Deck, Purple Stake, 1,225 on Red Deck, White Stake, 16 on Yellow Deck, Gold Stake, 6 on Zodiac Deck, Gold Stake). Each one is a route in [`routes.jsonl`](routes.jsonl) that was replayed move for move to the same win before it was listed. This is the project's production count, updated each time wins are published.
+**Seeds proven beatable: 4,922** (24 by model 0.1, 179 by model 0.2, 232 by model 0.3, 1,016 by model add7, 113 by model moe, 790 by model moe2, 51 by model resolve, 2 by model v4, 1,616 by model v4b, 1 by model v4c, 263 by model v5, 47 by model v6, 3 by model v6c900, 93 by model v6d-r1, 158 by model v6dt, 22 by model v6e, 11 by model v6eb, 181 by model v6g, 73 by model v6gd, 9 by model v6m2, 7 by model v7m, 2 by model v7s, 3 by model v7xs, 1 by model v7xs-add7, 2 by model v7xs-ctl, 23 by model v7xs-jokerless; 60 on Abandoned Deck, Gold Stake, 46 on Anaglyph Deck, Gold Stake, 27 on Black Deck, Gold Stake, 188 on Blue Deck, Gold Stake, 68 on Checkered Deck, Gold Stake, 61 on Erratic Deck, Gold Stake, 82 on Ghost Deck, Gold Stake, 127 on Green Deck, Gold Stake, 23 on Jokerless, challenge, 95 on Magic Deck, Gold Stake, 65 on Nebula Deck, Gold Stake, 25 on Painted Deck, Gold Stake, 46 on Plasma Deck, Gold Stake, 30 on Red Deck, Black Stake, 18 on Red Deck, Blue Stake, 127 on Red Deck, Gold Stake, 46 on Red Deck, Green Stake, 4 on Red Deck, Purple Stake, 3,516 on Red Deck, White Stake, 168 on Yellow Deck, Gold Stake, 100 on Zodiac Deck, Gold Stake). Each one is a route in [`routes.jsonl`](routes.jsonl) that was replayed move for move to the same win before it was listed. This is the project's production count, updated each time wins are published.
 
 **naneinf seeds proven: 0.** A seed counts once its route in [`../naneinf/proven.jsonl`](../naneinf/proven.jsonl) replays move for move to a played hand with non-finite chips (see `naneinf/README.md`).
 
 **Highest stake beaten: 8 of 8 (Gold Stake).**
 
-**Final-boss near misses: 1,601.** Seeds where the bot reached the Ante 8 boss and lost it, kept with their routes in [`near_misses.jsonl`](near_misses.jsonl): median 62% of the boss's target scored, 232 at 90% or more. Until 2026-11-03 these were counted as wins (see the CHANGELOG at the tag archive-2026-11-25, 0.13.2).
+**Final-boss near misses: 1,491.** Seeds where the bot reached the Ante 8 boss and lost it, kept with their routes in [`near_misses.jsonl`](near_misses.jsonl): median 61% of the boss's target scored, 209 at 90% or more. Until 2026-11-03 these were counted as wins (see the CHANGELOG at the tag archive-2026-11-25, 0.13.2).
 <!-- tally:end -->
 
 The proof that Balatro can be beaten, from the first of these seeds, and the first seed for each
@@ -16,10 +16,16 @@ part of a full save: [`../docs/proof.md`](../docs/proof.md).
 Each line of `routes.jsonl` is a run of Balatro won by the bot, with everything needed to replay it:
 the seed, the deck and stake, and every move it made. `beaten_seeds.csv` lists the same seeds.
 
-A seed listed here is proven winnable **by fair play**: the bot only ever saw what a player sees
-(cards face up, the deck as a set, never the draw order or the game's random state) and chose each
-move from that. The route is the proof: the game is deterministic, so the same moves from the same
-seed produce the same run, ending in a win.
+A seed listed here is proven winnable: the route is the proof. The game is deterministic, so the
+same moves from the same seed produce the same run, ending in a win, however the moves were chosen.
+
+**What the bot saw (corrected 2027-01-01).** This page used to say every seed here was won by fair
+play, the bot seeing only what a player sees. That isn't shown. Every win here was played in training
+or an eval, where the bot's inputs are read from the real game; the fairness audit of 2026-12-24 found
+that a play involving a face-down card was encoded from the card's real face there (leak A1,
+`docs/hypotheses-cplusplus.md`, on The House, The Wheel, The Mark and The Fish). The bot never saw the
+draw order or the game's random state. The fair-play results are the judged C+++ attempts, where the bot
+plays only from worlds dealt from the player view (`docs/cplus3-judge.md`).
 
 ## Setup the seeds were won on
 - Balatro **1.0.1o-FULL**, `Balatro.exe` SHA-256
@@ -27,6 +33,21 @@ seed produce the same run, ending in a win.
 - A profile with **everything unlocked** (which jokers, tags and vouchers can appear depends on
   unlocks, so a fresh profile plays the same seed differently).
 - The deck and stake on each line (Red Deck at White, Green, Black, Blue, Purple and Gold Stake; all 15 decks at Gold Stake).
+- Or a challenge (`challenge` on the line; the Jokerless wins of v7xs-jokerless): the challenge's own deck and rules at White Stake,
+  started as the game's challenge menu starts it.
+
+**Published 2027-01-01: 2,402 more.** Every training win on the laptop's record that fits this page (everything unlocked, a
+whole run, never published before), picked by `tools/wins_backlog.py` and replayed on the untouched game with the corrected
+win check (`train/publish_wins.py --replay --full`): 2,690 tried, 2,402 kept. Not kept: 153 of v4c's, whose moves don't match
+today's action list (the saved move isn't the one offered at that step), and 135 of the pre-2026-11-03 `resolve` lines, which
+replay exactly but lose to the Ante 8 boss. 110 near misses left `near_misses.jsonl` because their seeds are now won. Not on
+this page yet: about 15,000 wins played from a save's profile (the v7xs unlock, fresh, noent, winonly and stickers runs), the
+judged attempts and saves, since a route here assumes everything unlocked.
+
+**Published 2027-01-01: add7's 15-deck Gold eval, 1,016 more.** Every win of add7's eval of 2026-12-06/07 (1,000 Gold seeds on
+each of the 15 decks, everything unlocked, temperature 0; `docs/hypotheses-v7.md`, Results 2026-12-13), turned into routes by
+`tools/add7_wins.sh` (`tools/ladder_to_routes.py`: the fast sim and the untouched game both win with the same final state): 1,016
+of 1,016 kept, 0 mismatches. Played before the 2026-12-24 player-view fix, so the A1 note above applies.
 
 A win is the game's own: the Ante 8 Boss Blind beaten, so the game runs `win_game()` and records
 the win. In code, `G.GAME.won` and not `GAME_OVER`. `G.GAME.won` alone is not enough: the game sets

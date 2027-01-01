@@ -31,6 +31,7 @@ DECK = {"b_red": "Red Deck", "b_blue": "Blue Deck", "b_yellow": "Yellow Deck", "
         "b_painted": "Painted Deck", "b_anaglyph": "Anaglyph Deck", "b_plasma": "Plasma Deck", "b_erratic": "Erratic Deck"}
 STAKE = {1: "White Stake", 2: "Red Stake", 3: "Green Stake", 4: "Black Stake", 5: "Blue Stake",
          6: "Purple Stake", 7: "Orange Stake", 8: "Gold Stake"}
+CHALLENGE = {"c_jokerless_1": "Jokerless"}
 BLOCK = re.compile(r"(<!-- tally:start -->\n).*?(<!-- tally:end -->)", re.S)
 
 
@@ -44,7 +45,10 @@ def count(routes_path):
         top_stake = max(top_stake, r["stake"])
         run = r.get("source", "").split("/")[0]
         by_model[MODEL.get(run, run or "unknown")] += 1
-        by_setup[(DECK.get(r["back"], r["back"]), STAKE.get(r["stake"], f"stake {r['stake']}"))] += 1
+        if r.get("challenge"):      # a challenge run: its own deck and rules, at White Stake; named by the challenge
+            by_setup[(CHALLENGE.get(r["challenge"], r["challenge"]), "challenge")] += 1
+        else:
+            by_setup[(DECK.get(r["back"], r["back"]), STAKE.get(r["stake"], f"stake {r['stake']}"))] += 1
     return total, by_model, by_setup, top_stake
 
 
