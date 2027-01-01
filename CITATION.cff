@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software or its released weights, please cite it as below."
+title: "balatro-headless: Balatro's own code run headless, a bot trained on it, and the first judged C+++"
+type: software
+authors:
+  - family-names: Hadjiyanis
+    given-names: Jacob
+    orcid: "https://orcid.org/0009-0003-3482-9888"
+license: MIT
+repository-code: "https://github.com/bapbapbapbap/balatro-headless"
+keywords:
+  - balatro
+  - reinforcement-learning
+  - imitation-learning
+  - benchmark
+  - game-ai

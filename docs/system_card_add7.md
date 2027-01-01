@@ -29,7 +29,7 @@ attempt's 665,164 sim steps equal its 665,164 moves; the judge counts every step
 | | add7 | v7xs-jokerless |
 |---|---|---|
 | Parameters | 559,300 | 559,300 (same architecture) |
-| Architecture | transformer, width 96, 2 layers, 4 heads; separate table and shop heads (`phase_split`); scores the legal moves (`ordered-capped` action set, encoding 4, `offer_values`, `play_values`, growth table `az-gold-a`) | the same |
+| Architecture | transformer, width 96, 2 layers, 4 heads; separate table and shop heads (`phase_split`, the two-policy split of Periasami et al., arXiv 2610.39049); scores the legal moves (`ordered-capped` action set, encoding 4, `offer_values`, `play_values`, growth table `az-gold-a`) | the same |
 | Inputs | the player view only: cards face up, the deck as a set, the HUD; never draw order or the random state | the same |
 | Lineage | v7xs (imitation from random weights on 18,000 AnteZero v0.2.0 Gold games, Blue/Green/Yellow; 5.70 h) → add7 (12 more passes on those plus 42,000 games on 7 more decks: Magic, Red, Ghost, Checkered, Nebula, Plasma, Black; 8.32 h; kept pass 12 of 12, held-out move loss 0.487, agreement with the teacher 84.2%) | PPO from add7, reward blinds beaten with potential-based shaping, self-imitation buffer of 64; 10.0 h, 1,109 rounds, 106,464 games; kept round 980 (best eval 7.93 blinds a game) |
 | Training hardware | this machine, 12 workers | this machine, 12 workers |
