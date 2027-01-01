@@ -31,6 +31,9 @@ head = recs[0].get("run", {}) if recs and "run" in recs[0] else {}
 back, stake = head.get("back", "b_red"), head.get("stake", 1)
 wins = [r for r in recs if r.get("won")]
 commit = subprocess.run(["git", "-C", a.repo, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()[:12]
+# The weights as a path inside the work folder (runs/<run>/best.pt), never the local path with a username.
+weights_name = head.get("weights") or ""
+weights_name = weights_name[weights_name.find("runs/"):] if "runs/" in weights_name else os.path.basename(weights_name)
 src_name = os.path.join(os.path.basename(os.path.dirname(os.path.abspath(a.file))), os.path.basename(a.file))
 print(f"{a.file}: {len(wins)} wins, {back}, stake {stake}")
 
@@ -50,7 +53,7 @@ for r in wins:
                 "found_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "actions": a.actions, "enc": a.enc,
                 "acts": list(r["acts"]), "desc": desc, "final": f1, "n": n1, "progress": p1, "mode": "eval",
                 "iteration": None, "commit": commit,
-                "converted_from": f"{src_name} (tools/eval_ladder.py; {head.get('weights')}, temperature {head.get('temp')})"})
+                "converted_from": f"{src_name} (tools/eval_ladder.py; {weights_name}, temperature {head.get('temp')})"})
 with open(a.out, "w") as f:
     for r in out:
         f.write(json.dumps(r) + "\n")
