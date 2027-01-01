@@ -36,6 +36,20 @@ plays only from worlds dealt from the player view (`docs/cplus3-judge.md`).
 - Or a challenge (`challenge` on the line; the Jokerless wins of v7xs-jokerless): the challenge's own deck and rules at White Stake,
   started as the game's challenge menu starts it.
 
+### Setups
+Some wins were played from a set profile instead of everything unlocked (`docs/hypotheses-cplusplus.md`, 2027-01-01, the wins-profiles
+task). A route like that has a `setup` field naming `setups/<name>.json`, and it is stored in `setups/<name>.routes.jsonl.gz`, never in
+`routes.jsonl`. Every game replays from the same setup, whatever was played before it.
+- **`cplus2`**: save cplus2's profile (15 jokers and 4 vouchers locked, everything else unlocked) with every card, blind and tag discovered,
+  in save mode. The v7xs-unlock, -fresh, -noent and -winonly runs trained from it, at White Stake on Checkered, Red, Blue, Erratic and Yellow.
+  Those runs kept what a worker's earlier games had discovered (the leak fixed 2026-12-18, `docs/hypotheses-v7.md`), so their games were
+  played with everything discovered. From the profile's own discoveries some routes end in a different final state.
+- **`practice-lists`** (`{"lists": "practice"}`): everything unlocked, with each game's open C+++ list drawn from its seed and put on the
+  profile (`train/savelist.py`; the v7xs-stickers run).
+
+A route's key is its seed, deck, stake, challenge and setup: a seed won from a setup and the same seed won unlocked are two games, and both
+routes are kept. The tally counts each seed once, however many ways it was won.
+
 **Published 2027-01-01: 2,402 more.** Every training win on the laptop's record that fits this page (everything unlocked, a
 whole run, never published before), picked by `tools/wins_backlog.py` and replayed on the untouched game with the corrected
 win check (`train/publish_wins.py --replay --full`): 2,690 tried, 2,402 kept. Not kept: 153 of v4c's, whose moves don't match
@@ -84,7 +98,8 @@ this repository):
     python3 train/verify_games.py --src <game source> wins/routes.jsonl --wins-only --full
 
 replays every route on the untouched game and checks every move, the number of moves, the final
-state and the win. `--full` runs the game with nothing stripped.
+state and the win. `--full` runs the game with nothing stripped. Pass a setup's file (`wins/setups/cplus2.routes.jsonl.gz`) the same way:
+each route replays from the setup it names.
 
 ## Route format
 - `seed`, `back`, `stake`: the run to start.
@@ -95,6 +110,8 @@ state and the win. `--full` runs the game with nothing stripped.
   e.g. `select_blind`, `play 1,3,5` (hand positions, left to right), `buy 2`, `use_consumable 1 2,4`.
   The replay checks both, so a route can't silently drift.
 - `n` (moves), `final` (hash of the final state), `progress` (blinds, bosses, won).
+- `setup`: the setup every game of it starts from (`setups/<name>.json`, see "Setups"); absent means everything unlocked, as on every line
+  of `routes.jsonl`.
 - How it was found: `mode` (training or eval game), `iteration` (training round), `retry` (a seed
   retried after an earlier loss), `source` (`v1/wins.jsonl` = the main v1 run; `low`/`high` and
   `off`/`on` = the arms of the learning-rate and self-imitation A/B tests, which played from v1's

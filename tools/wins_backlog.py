@@ -4,8 +4,8 @@ train/publish_wins.py --replay --full (every one replayed on the untouched game 
     python3 tools/wins_backlog.py --work ~/balatro-work --out ~/balatro-work/wins-backlog/src
 
 Fits: everything unlocked (no save profile), a whole run from its deal, a deck at a stake or a challenge. Left out:
-- runs trained from a save's profile (v7xs-unlock, -fresh, -noent, -winonly, -stickers): a route in wins/ assumes
-  everything unlocked, so these need a profile field first;
+- runs trained from a save's profile (v7xs-unlock, -fresh, -noent, -winonly, -stickers): tools/wins_profiles.py picks those, each
+  replayed from its setup (wins/setups/);
 - curriculum_wins (games started mid-run), smoke runs, seeds already in wins/routes.jsonl, and old-check lines (before
   2026-11-03) on seeds already posted in wins/near_misses.jsonl as the losses they were.
 Each chunk sits in a folder named for its run, so the tally (train/tally.py) names the model.

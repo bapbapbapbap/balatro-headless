@@ -1861,3 +1861,96 @@ default distro's processes, so on `balatro-clean` it could undercount.
 
 **Owed.** L2 as a Cplus3 self-judged entry (its log and `verify.json` from `cleanroom/walk-1/`). C5 stays untested until someone downloads the
 depot once.
+
+## Added 2027-01-01, the wins-profiles task: the 15,016 training wins played from a set profile become routes that replay on the untouched game from that setup, and count; registered before the code
+
+**Whose.** chud asked for these wins to be counted (2027-01-01). The design below (setups, storage, keys, tally) and P1 to P3 are Claude's,
+reviewed by chud.
+
+**Already seen, so not predictions** (the project chat of 2027-01-01, checked again in this task against main at 3afbff9 and the work folder):
+- **The wins** (run files' lines with `win_check` 2, `verified` true, `progress.won`; recounted in this task, same numbers):
+
+  | Run | Setup every game started from | Checked wins | Distinct (seed, deck, stake) |
+  |---|---|---|---|
+  | `runs/v7xs-unlock/wins.jsonl` | save cplus2's profile (`saves/cplus2_profile.json`), save mode, White Stake, decks Checkered, Red, Blue, Erratic, Yellow (`configs/v7xs-unlock.toml`: `unlock_profile`, `backs`) | 12,322 | 10,050 |
+  | `runs/v7xs-fresh/wins.jsonl` | the same profile (`configs/v7xs-fresh.toml`) | 2,391 | 2,391 |
+  | `runs/v7xs-noent/wins.jsonl` | the same | 2,240 | 2,240 |
+  | `runs/v7xs-winonly/wins.jsonl` | the same | 2,347 | 2,347 |
+  | `runs/v7xs-stickers/wins.jsonl` | `lists = "practice"`: each game's open list drawn from its seed and put on the profile, everything unlocked (`train/sim.py` docstring) | 514 | 496 |
+
+  Distinct across all five with the setup in the key: **15,016** (also 15,016 without it: no seed, deck and stake is in both setups). 115 share
+  seed, deck and stake with a route already in `wins/routes.jsonl` (played on an unlocked profile, so a different game). Every line is
+  `ordered-capped`, encoding 4; one commit per run (unlock f4e348d, fresh 74be4a3, noent and winonly 20c619f, stickers ad59bc8).
+- **Replay from a setup is deterministic per game:** `Sim(unlock_profile=...)` calls `env.set_profile(prof)` with `accrue=False`
+  (`harness/env.py`), so every game starts from the same locks, discoveries and profile pack, whatever was played before. `set_profile` reads
+  only `locked`, `discovered` and `profile_pack`; `saves/cplus2_profile.json` has `locked` only (written before 2026-12-18), so its games start
+  from its locks and a new profile's discoveries.
+- **`saves/cplus2_profile.json`'s `save` field is a local path with the username.** (The chat said it would fail `tools/check_repo.py` check 6;
+  check 6 exempts `wins/` as data, so it wouldn't. It is cut anyway: it names the user.)
+- **Size.** `wins/routes.jsonl` is 31.3 MB with 4,922 routes, about 6.4 KB a route; 15,016 more would make it about 127 MB, over GitHub's
+  100 MB limit (warning at 50 MB). About 20 files read `routes.jsonl`, most as test fixtures; its format stays as it is.
+- **Keys.** A route's key is (seed, back, stake, challenge) (`train/publish_wins.py`, `train/tally.py`). A profile route with an unlocked
+  route's seed, deck and stake would be dropped as already published, though it's a different game.
+- **Replay record of checked training wins** (`wins/README.md`, the backlog and add7 publishes of 2027-01-01): every batch played after the
+  2026-11-27 fixes replayed 100% on the untouched game (v6 line, v7 runs, v7xs-jokerless, add7's 1,016 of 1,016). The one failing batch, v4c
+  (153), predates them. These five runs were played 2026-12-14 to 12-23.
+- **The practice lists replay the same today:** `savelist.draw`, `put`, `sticker_draw`, `moments` are byte-identical between the stickers run's
+  commit (ad59bc8) and main, and `train/copy_lists.json` hasn't changed since bd931c4 (2026-12-23). `harness/env.py` and `boot.lua` have changed
+  since the unlock runs (f4e348d, 2026-12-14): the replay is what tests them (P1).
+- **Fairness:** all were played in training (fair mode off), so `wins/README.md`'s A1 note applies to them as to every route there.
+
+**Design.**
+- **Setups.** `wins/setups/<name>.json` defines one. `cplus2.json` is `saves/cplus2_profile.json` with `save` cut to `saves/cplus2.jsonl` (a
+  profile: replayed with `Sim(unlock_profile=...)`). `practice-lists.json` is `{"lists": "practice"}` (replayed with `Sim(lists="practice")`),
+  made only if some practice-lists route needs it (P3). A route gets a `setup` field naming one; no field means everything unlocked, as every
+  route today.
+- **Storage.** A setup's routes go in `wins/setups/<name>.routes.jsonl.gz` (gzip with a fixed header, so the same routes give the same bytes),
+  each file under 50 MB. `wins/routes.jsonl` is untouched and gets no setup routes.
+- **Keys** are (seed, back, stake, challenge, setup) wherever routes are merged or counted (`publish_wins.py`'s published and near-miss sets,
+  `tally.py`).
+- **Replay with the setup:** `publish_wins.py` and `train/verify_games.py` build one `Sim` per (action list, encoding, setup) and read
+  `.jsonl.gz`.
+- **Tally.** The headline "seeds proven beatable" counts distinct (seed, deck, stake, challenge) over `routes.jsonl` and every setup file (a seed
+  won both ways counts once); the block names each setup with its route count. `beaten_seeds.csv` gets a `setup` column at the end.
+- **Runner:** `tools/wins_profiles.py` (pick, dedupe by the key with the setup, keep the shortest win of a key, chunks of 150) and
+  `tools/wins_profiles.sh` (`publish_wins.py --replay --full` 12 at a time into `$BALATRO_WORK/wins-profiles/`, resumable).
+
+**Test.** No comparison arm: every route is replayed on the untouched game from its setup, move for move, and kept only if it reaches the same
+win (every move's index and text, the move count, the final state, the game's own win). P2: 200 `cplus2` routes drawn with
+`random.Random("wins-profiles-p2")` from the picked ones, replayed with no setup. P3: all picked `practice-lists` routes replayed with no setup.
+chud runs it.
+
+**Predictions (Claude's, before the code).** Graded in a results section below.
+- **P1.** At least 99% of the 15,016 replay on the untouched game from their setup and are kept: **85%**.
+- **P2.** With no setup (everything unlocked), at least 90% of the 200 `cplus2` routes fail to replay to their win: **80%** (locked jokers change
+  the shop from ante 1, so moves diverge early). This is what shows the setup is needed.
+- **P3.** At least 99% of the `practice-lists` routes replay to the same win with no setup (the open list changes stickers, not the deal): **60%**.
+- **What follows from P3 (Claude's reading of the task).** A route that replays to its win with no setup is an ordinary unlocked route: each such
+  practice-lists route goes into `wins/routes.jsonl` like any other (with a note in `wins/README.md`), unless its seed, deck and stake are there
+  already. A practice-lists route that replays only with its list goes into `wins/setups/practice-lists.routes.jsonl.gz`.
+
+## Correction 2027-01-01, wins-profiles: the cplus2 setup is its locks with everything discovered, since the runs trained with the discovery leak; written after a 52-replay probe, before the run
+
+**Whose.** Claude's, found while building, before chud's run; for chud's review.
+
+**What the section above missed.** `docs/hypotheses-v7.md` (Added 2026-12-18, part 1) says v7xs-unlock, -fresh, -noent and -winonly **trained
+with the discovery leak**: a game on a profile got the profile's locks put back and nothing else, so it kept what the worker's earlier games had
+discovered. "Replay from a setup is deterministic per game" is true of today's code (the 12-18 snapshot), not of how those games were played.
+
+**Seen before this correction (fast sim, `balatro-work/wins-profiles/probe2.py`, `probe3.py`; not the registered test):**
+- The fixture route (v7xs-unlock MSGUIDTN, Red, White), untouched game: from `saves/cplus2_profile.json` as is, every move and the win are the
+  same but the final state's hash differs; with no setup it replays exactly.
+- 20 cplus2 wins drawn with `random.Random("probe2")` (8 unlock, 4 each of fresh, noent, winonly), from the profile as is: **14 exact, 6 with
+  every move and the win the same and the final hash different**, none diverging in moves. With no setup: 6 exact, 3 final differs, 11 diverge.
+- The same 20 from cplus2's locks **with everything discovered** (every center, blind and tag, as `Sim()` has them): **20 of 20 exact.**
+- 12 practice-lists wins (same draw): 12 of 12 exact with their list, and 12 of 12 with no setup.
+
+**The change.** `wins/setups/cplus2.json` is `saves/cplus2_profile.json` (`save` cut to `saves/cplus2.jsonl`) plus a `discovered` field with
+every center, blind and tag: what a worker's profile held after a few games, and where the probe says these games were played from. Nothing
+else changes: same test, same keep rule (every move, the move count, the final state, the game's own win), P1 to P3 graded as registered above.
+A route that replays only from the profile as is, not from this one, isn't kept; the run log counts them.
+
+**An added prediction, made after the probe (so weaker than P1):**
+- **P1b.** At least 99% of the 15,016 are kept with this setup: **90%**. The miss I'd expect: games played early in a worker's life, before it
+  had discovered everything.
+- The probe already speaks against **P2** (14 of 20 cplus2 routes fail with no setup, 70%, under its 90%): it is graded as registered anyway.
