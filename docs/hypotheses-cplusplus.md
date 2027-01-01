@@ -1684,3 +1684,130 @@ judge-drawn seeds, 1 worker, alone on the machine, no run limit.
   nothing for the game count. Then the turns aren't retuned on this one attempt; chud decides whether the Gold and sticker turns get the priced
   attempts' own statistic, registered in a new section before its code.
 - Graded only after `verify` (v1.2) and `tests/deal_sweep.py` over its log have finished.
+
+## Added 2026-12-29: cleanroom, a clean-room reproduction from public artifacts: one guide from owning Balatro on Steam to a verified C+++ result, walked on a fresh Linux; registered before the guide
+
+**Whose.** Asked for by chud (12-29, 13:36: the laptop can build another computer; a fresh Linux on it, given only Steam, GitHub and the release
+downloads, follows the docs to the result, and every place the docs lean on chud's own setup shows up as a step that fails). The design below
+(levels, pass rules, walk rules) and every prediction are Claude's, reviewed by chud. Nothing here is chud's number.
+
+**What it is and isn't.** A **clean-room reproduction from public artifacts**: chud's laptop, a new Linux distro that holds nothing of his setup,
+and only public inputs. It is not an independent replication: the same person runs it on the same machine. It doesn't make any entry ranked.
+
+**Already seen, so not predictions** (the chat of 12-29, and this task's reading before any guide text):
+- judged-006 had not started when the task was written (no `judged/judged-006/` in the work folder at 13:37, and still none when this section was
+  written). The walk shares the machine with it.
+- **Where a stranger's path is today.** `docs/REPRODUCE.md` is training-first (the PowerShell controller, a bundle with mods,
+  `setup_linux.sh`); Cplus3's README "Verify a log" is the verifier's path; rerunning the agent is one row of REPRODUCE section 5. No one page
+  goes from Steam to a verdict.
+- **G1, the version.** If Steam has moved past 1.0.1o, the docs dead-end ("the routes won't replay"). The way back is Steam's depot download
+  (`download_depot 2379780 <depot> <manifest>` in the Steam console). chud's `appmanifest_2379780.acf` (InstalledDepots): depot **2379781**,
+  manifest **3512319404653808464**, build id 17459173; the installed `Balatro.exe` has the pinned SHA-256 `0D75FE16…DE93F47` (checked in this
+  task). Whether Steam's current public build is still 1.0.1o isn't checked. The depot download is untested until chud tries it once.
+- **G2, the sandbox.** The judge needs unprivileged user namespaces (`tools/sandbox.py --check`). WSL has them (its kernel has no
+  `kernel.apparmor_restrict_unprivileged_userns`). Native Ubuntu 24.04 is believed to restrict them by default through AppArmor; unverified here,
+  and a WSL walk doesn't test it.
+- **G3, extraction without Windows.** `tools/bundle_balatro.ps1` is PowerShell and also packs mods and logs. The judge and `verify` need only
+  the game's source: `Balatro.exe` unzipped (a zip appended to the LÖVE runtime) minus its top-level `resources/`, checked by the build hash
+  `7d4896cb…a8c463ae`.
+- **G4, the agent's paths.** Entry 003's `agent_command` names `~/balatro-work/runs/...` files, and the judge writes the command with the home
+  folder shortened to `~`, so it can't be pasted: the judge binds a weight file into the sandbox only if `os.path.exists` finds it, and a literal
+  `~` isn't expanded. A stranger has the release files instead (`add7-judged-005`: `balatro-bot-add7.pt`, `balatro-bot-v7xs-jokerless.pt`,
+  `SHA256SUMS`). The judge's `--dir` defaults to `$BALATRO_WORK/judged`, a folder a stranger doesn't have.
+- **G5, unpublished inputs.** Some REPRODUCE section 5 rows need files only in chud's work folder (judged-005's judge folder for the deal sweep;
+  saves; Gold eval files; experiment outputs; overnight outputs). This task publishes none of them; the guide lists each with its size.
+- `verify`'s own header lists python3, python3-venv, git, curl and a C compiler, but its LuaJIT/lupa build (`build_ext`) also needs the Python
+  headers (`python3-dev`), read from `harness/build_lupa_luajit.sh`, not tried on a bare system.
+- There is no release of judged-006's agent (the only weights release after v6g is `add7-judged-005`, tag at 8437844, the `cplus3-judge-v1.2`
+  commit). So L2 runs v1.2's agent, whose turns end by wall seconds.
+- chud's WSL is 2.6.3.0; its `wsl --help` lists `--install [Distro] ... --name <Name>` and `--import`. Not yet run.
+- Free memory in the WSL VM when this was written: 13 GB available of 13.6 (judged-006 not running).
+
+**Levels.**
+- **L1, verify entry 003.** Steam → the game's source → Cplus3 `verify` on `entries/003-balatro-headless-judged-005/log.cplus3.jsonl.gz`.
+  Pass: `valid` true, and `runs`, `runs_to_525`, `bar` and `first_mismatch` equal entry 003's `verify.json` (4,935; 4,935; collection 340/340,
+  deck stakes 120/120, joker stickers 1,200/1,200, challenges 20/20, 100.0; null). About 3.4 h on one core (3 h 23 min for judged-005's log).
+- **L2, rerun the released agent through the judge**: a new attempt (fresh seeds, its own count) with the release weights, at the newest release
+  in Cplus3 `JUDGES.md` (`cplus3-judge-v1.2`). If judged-006's agent has a release by the time of the walk, that one is used instead, since its
+  turns count games. v1.2's agent ends turns by wall seconds, so its count depends on machine load, and the result says so. Pass: the attempt
+  ends (525, or the agent stops) and `verify` on its own log says valid. It is reported as a self-judged attempt by chud; judged-005 stays the
+  headline.
+- **L3, train from scratch.** Documented in the guide (a pointer to REPRODUCE section 3), not walked in this task.
+
+**Walk rules (chud runs the walk).**
+- A new WSL distro, `balatro-clean`, made by the command the guide gives (`wsl --install -d Ubuntu-24.04 --name balatro-clean`, or `wsl
+  --import` of the official Ubuntu 24.04 image if that fails); removed at the end with `wsl --unregister balatro-clean`.
+- Only public inputs: Steam, GitHub clones, the release downloads. Nothing is copied from the Ubuntu-24.04 distro, `~/balatro`, `vendor/`
+  builds or the work folder, except the shared output folder `balatro-work/cleanroom/` (the walk's logs and results go there).
+- Copy and paste from the guide only. The terminal is recorded (`script -f`) to `balatro-work/cleanroom/walk-<n>.log`.
+- Any step that needs something the guide doesn't say is a doc bug. The guide is fixed, then the walk goes on from the step that broke. It starts
+  over from zero (a new `walk-<n>`) only if the fix changes an earlier step.
+- No change to the judge, `verify`, the benchmark's rules or SPEC. A fault found in them stops the walk and goes to chud.
+
+**Predictions (Claude's, before the guide).** Graded after the walk, in a results section below.
+- **C1. Doc fixes before L1 passes** (fixes found by chud's walk, after the guide's short steps have been run in a scratch folder on the
+  Ubuntu-24.04 distro): point **2**, 80% interval 0 to 5. P(0 fixes) = **25%**. Most likely places: the apt package list on a bare image, the
+  Steam console step (G1), and the first-launch user step of the new distro.
+- **C2. L1 passes** (valid and the four fields equal entry 003's), on the walk in this task: **95%**. Given it finishes, the fields equal: **98%**
+  (the replay is deterministic; a miss would be a finding about the replay, not the guide).
+- **C3. L1's replay time on one core** beside judged-006: point **3.5 h**, 80% interval 3.1 to 4.5 h.
+- **C4. Walks** (`walk-<n>` logs, counting the one that passes): point **1**; P(at least one start from zero) = **20%**.
+- **C5. G1: Steam's depot download gives a `Balatro.exe` with the pinned SHA-256 and the source the pinned build hash: 85%.** The likely miss:
+  the installed manifest is a later build whose exe is unchanged (the manifest shows a 6,464-byte update after install), which would still hash
+  right; a real miss is a manifest Steam no longer serves.
+- **C6. `sandbox.py --check` passes on `balatro-clean`: 95%** (a WSL kernel; says nothing about native Ubuntu, G2).
+- **C7. L2 ends (525, or the agent stops): 80%.** The main miss is the `settle` crash in a Fragile run (about 10%, the turns-in-games section
+  above), then setup faults (torch in the sandbox). **`verify` valid on its log, given it ends: 95%.** Both: **76%**.
+- **C8. L2's runs to 525, given 525:** point **7,200**, 80% interval 4,750 to 16,800 (T1's estimate above, made for judged-006; L2 is v1.2's
+  agent with wall-second turns, and the spread T1 used came from wall-second saves). P(above judged-005's 4,935) = **69%**. Load from judged-006
+  can shorten a wall-second turn, which moves the count; which way isn't predicted.
+- **C9. L2's wall time:** point **9 h**, 80% interval 6 to 25 h (judged-005 took 6.8 h for 4,935 runs; more runs, more hours).
+- **What would show the guide fails, and what then.** A step no fix to the guide can mend without chud's setup (a file only he has, a tool not
+  public) means the result isn't reproducible from public artifacts at that step; the guide then says so at that step, and the table of what is
+  public (G5) gets the row.
+
+## Changed 2026-12-29, cleanroom: an agent walks the guide for the person; registered before the change
+
+**Whose.** chud's idea (12-29: "shouldn't there be a llmtxt to do the walk for a person?"), reviewed by Claude; the agent's rules below are
+Claude's, reviewed by chud. The section above stands as committed; this changes only who types the commands.
+
+**The change.** The guide (Cplus3 `REPRODUCE.md`) gets a section "For an agent": the rules an agent follows to walk the guide for a person, and
+the one line the person gives it. The walk rules above become:
+- chud makes `balatro-clean` (guide section 3), installs Claude Code inside it from its public installer, and gives it the one line. Claude Code
+  in the new distro has none of chud's setup: no memory files, no AGENTS.md, no clone. A Claude Code session on Windows would carry chud's
+  memory files, so it isn't used for the walk.
+- The agent runs the guide's commands exactly as written, compares each output with what the guide says it prints, and stops at the first
+  difference without working around it; that difference is the doc bug. It doesn't read the repositories to fill a gap the page leaves.
+- It asks the person for what only the person can do: Steam (section 2), the sudo password.
+- Its log, every command and its output, goes to `balatro-work/cleanroom/walk-<n>.log` (in place of `script -f`).
+- The long steps (L1's full replay, L2's attempt and its verify) run in the background with their output in files; AGENTS.md's "long runs go back
+  to chud" binds chud's own sessions, and this one is the walk itself, run at chud's request.
+
+**Predictions.** C1 to C9 stand. One more: **C10. The agent stops at least once at a step where a person would have gone on without noticing**
+(a difference in output that doesn't break the next step, such as a different stderr line): **50%**. Those stops are counted with C1's fixes,
+marked as such.
+
+## Changed 2026-12-29, cleanroom-walk: what counts toward C10, the page read from a curl copy, and the walk's set-up; registered before the walk
+
+**Whose.** From the chat review of the two cleanroom PRs (12-29, 18:30) between chud and Claude; the wording below is Claude's, reviewed by chud.
+The sections above stand as committed. Written before `balatro-clean` exists and before any walk.
+
+**C10, made measurable.** A stop counts toward C10 when the difference the agent stopped at is only in stderr or in output formatting
+(spacing, line wrapping, order of lines, a progress or warning line), and the next command's output, once the person tells the agent to go on,
+still matches the page. Any other stop is a doc fix under C1. C10's 50% stands.
+
+**The page is read from a local copy.** The agent fetches the guide with `curl` into `~/repro` and walks that file; it never reads the page
+through a web-fetch tool. Seen 12-29: Claude's web fetch passes a page through a summarizing model, and one changed a claim in the paper. The
+guide's "Let an agent walk it" line and its "For an agent" rule 1 say so (Cplus3 #10).
+
+**The walk's set-up** (in place of the walk rules' "chud makes `balatro-clean`"):
+- Claude Code on Windows makes `balatro-clean` with the guide's section 3 command plus `--no-launch`, creates the Linux user `walker` as root
+  without a password prompt (the default user in `/etc/wsl.conf`), and mounts the Windows drives read-only in that distro, so the walk can read
+  `Balatro.exe` but can't write to Windows.
+- It runs section 3 exactly as the guide writes it: the apt line as root (so the walker never needs a password), then `mkdir -p ~/repro` as
+  walker. Nothing from section 4 on, and nothing copied in from Ubuntu-24.04, `~/.claude` or Windows. It installs Claude Code inside the distro
+  with the guide's install line; chud logs in himself.
+- The walking agent runs L1 and L2 itself (AGENTS.md's 5-minute rule is for development sessions; running the page's long commands is what is
+  under test).
+- The log is `~/repro/walk-1.log` inside the distro (the drives are read-only), copied out to `balatro-work/cleanroom/walk-1/` after the walk with
+  `l1-20.json`, `l1-verify.json`, `l2-verify.json` and `judged/l2/`; never `game/` or `Balatro.exe`.
