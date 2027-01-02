@@ -1954,3 +1954,57 @@ A route that replays only from the profile as is, not from this one, isn't kept;
 - **P1b.** At least 99% of the 15,016 are kept with this setup: **90%**. The miss I'd expect: games played early in a worker's life, before it
   had discovered everything.
 - The probe already speaks against **P2** (14 of 20 cplus2 routes fail with no setup, 70%, under its 90%): it is graded as registered anyway.
+
+## Results 2027-01-02: judged-006 reaches C+++ in 4,682 runs; `verify` and the deal sweep pass; T1 missed low, T2 and T3 hit; Gold came back after the stickers
+
+**Source.** The attempt's folder (`judged/judged-006/`: `log.cplus3.jsonl`, `runs.jsonl`, `judge.json`, `judge.log`) and its script's outputs
+(`judged-006/judged-006.out`, `judged-006.verify.json`, `sweep.out`, `verify.err`), read in the project chat on 2027-01-02. Graded against the
+turns-in-games registration of 2026-12-29 (T1 to T3 and its "what would show the change didn't help" line), which stands as committed. Written
+by Claude, reviewed by chud.
+
+**The attempt.** chud's run, alone on the laptop: agent `0fb9266` (turns counted in games), judge `cplus3-judge-v1.2` (`8437844`), the untouched
+game, a fresh profile, judge-drawn seeds, 1 worker, no run limit, 0 restarts. Started 2027-01-01 20:23:55 CST, ended 2027-01-02 02:35:16:
+**525 of 525 boxes in 4,682 runs**, 622,327 sim steps, 6.183 wall hours. The Cerulean Bell crash didn't come up.
+
+**`verify` (v1.2), on its log:** valid True, first mismatch none, runs 4,682, runs_to_525 4,682, bar 100.0 (collection 340/340, deck stakes
+120/120, joker stickers 1,200/1,200, challenges 20/20). 4 h 11 min, one process. **Deal sweep** (`tests/deal_sweep.py` at `0fb9266`, 12
+workers): 12,524 decisions with something hidden, 250,480 dealt worlds, 0 mismatches, 0 replay problems (5,988 s).
+
+**Runs per step** (`runs.jsonl`, each run's `phase` and `round` from the agent's notes):
+
+| Step | judged-006 | judged-005 |
+|---|---|---|
+| climb | 377 | 359 |
+| locks | 198 (11 cut short, all "its lock opened") | 119 (9 cut short, the same) |
+| gold, round 1 | 552: 8 of 15 decks (Blue 599, Ghost 619, Anaglyph 655, Checkered 693, Magic 916, Zodiac 932, Black 979, Green 1,093) | 425: 6 of 15 |
+| challenges | 252 | 286 |
+| jokerless | 668 | 585 |
+| collection | 17 | 42 |
+| stickers | 2,481 | 2,923 |
+| gold, round 2 | 137: the other 7 (Yellow 4,551, Erratic 4,583, Red 4,622, Painted 4,661, Abandoned 4,663, Nebula 4,668, Plasma 4,682) | 196: the other 9 |
+| **total** | **4,682** | **4,935** |
+
+**Graded.**
+
+| | Prediction (Claude's) | Result | Grade |
+|---|---|---|---|
+| T1 | runs to 525: point 7,179, 80% interval 4,752 to 16,840 | 4,682: 70 runs under the interval's 10% point | **MISS** (low) |
+| T1 | P(above judged-005's 4,935) = 69% | below it | **MISS** (Brier 0.4761) |
+| T2 | Gold on all 15 decks within one Gold turn (552 runs): 5% | 8 of 15 in the turn | **HIT** (Brier 0.0025) |
+| T3 | 0 runs given up at the deal in `judge.log`: 97% | 0 | **HIT** (Brier 0.0009) |
+
+T1's 80% interval was drawn from the spread of earlier code's attempts; judged-006 came in under it, so the spread T1 used is wider on the low
+side than it gave. Among the reference network's finished attempts without give-ups (the 15 overnight saves, judged-005, L2 and judged-006),
+4,682 is the 2nd fewest of 18 (the fewest is one overnight save at 3,601).
+
+**The registered line: "Gold coming back after the stickers as in judged-005 would show that counting the turns in games did nothing for the game
+count."** It came back: 7 decks in a second Gold round, 137 runs after the stickers. By that line the change did nothing for the game count. The
+registration's flag stands as written: 552 is fewer Gold runs than any priced attempt needed. As registered, the turns aren't retuned on this one
+attempt; whether the Gold and sticker turns take the priced attempts' own statistic is chud's call, in a new section before its code. The change's
+purpose was machine independence, which `tests/turns_games_check.py` decides and which passed before the attempt.
+
+**4,682 against 4,935 is one attempt against one attempt.** Both fall inside the spread, and the step that moved the most (stickers, 442 fewer)
+isn't one the change touches except through the order, so the 253 fewer runs aren't credited to the change.
+
+**Cplus3:** judged-006 is filed as entry 005 (self-judged) on Cplus3 PR #14, beside L2 as entry 004; it is the reference network's attempt on
+`cplus3-ref-v1`'s same-moves commit and goes into that version's spread.
