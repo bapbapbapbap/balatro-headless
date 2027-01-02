@@ -31,8 +31,11 @@ ARCH = os.path.join(ROOT, "weights", "archive")
 LEDGER = os.path.join(ROOT, "docs", "ledger.csv")
 SPEC = os.path.join(ARCH, "trace_spec.toml")
 TABLE = os.path.join(ARCH, "trace.csv")
-FILES = os.path.join(ARCH, "files.csv")
-MISSING = os.path.join(ARCH, "missing.txt")
+FILES = os.path.join(ARCH, "files_v1.csv")
+MISSING = os.path.join(ARCH, "missing_v1.txt")
+FILES2 = os.path.join(ARCH, "files.csv")
+MISSING2 = os.path.join(ARCH, "missing.txt")
+SPEC2 = os.path.join(ARCH, "trace_spec_v2.toml")
 LEDGER_AT = "5d0ea41"
 
 COLS = ["n", "type", "id", "outcome", "record", "section", "checkpoint", "checkpoint_source", "eval_inputs",
@@ -436,7 +439,273 @@ def check(work, manifest, releases=()):
           f"{len(missing)} missing -> {os.path.relpath(MISSING, ROOT)}")
     for x in fails:
         print("FAIL", x)
-    return 1 if fails else 0
+    fails2 = check_v2(rows, spec, work, rel_idx, refs, online)
+    return 1 if fails or fails2 else 0
+
+
+# ---------------------------------------------------------------- rule v2 (COVERAGE-v2.md)
+V2COLS = ["v2_checkpoint", "v2_eval_inputs", "v2_code_commit", "v2_evidence", "v2_published", "v2_verdict",
+          "v2_why_not", "v2_mtime_only"]
+TEACHER_PINS = {
+    "Balatro Lab": "commit 3e09d47ec3fa, pinned in reproduce/balatro_lab/README.md L4-5",
+    "AnteZero": "commit 4fe07f771104 and model sha256 ea28506d...ffaef8, pinned in reproduce/antezero/README.md L4-6",
+}
+PINNED = ("hash", "round", "git", "teacher pin")
+
+
+def publish_v2(s):
+    kind, path, _, _ = parse_ref(s)
+    if kind == "teacher":
+        return "already public: teacher pinned by commit/hash (mirror in the release: pending chud's go)"
+    if kind == "work" and path.startswith("saves/") and not path.endswith(".jsonl"):
+        return "archive: scrubbed (local paths replaced, every line kept)"
+    return publish_of(s)
+
+
+def resolve_work(work, path):
+    """The file(s) at path, or where they were moved (balatro-work/archive/)."""
+    for p, moved in ((path, False), ("archive/" + path, True)):
+        full = os.path.join(work, p)
+        hits = sorted(glob.glob(full)) if any(c in p for c in "*?[") else ([full] if os.path.exists(full) else [])
+        if hits:
+            return hits, moved
+    return [], False
+
+
+def when(iso):
+    from datetime import datetime
+    return datetime.fromisoformat(iso)
+
+
+def mtime_dt(p):
+    from datetime import datetime, timezone
+    return datetime.fromtimestamp(os.path.getmtime(p), tz=timezone.utc)
+
+
+def load_ck(p, cache):
+    if p not in cache:
+        import torch
+        try:
+            cache[p] = torch.load(p, map_location="cpu", weights_only=False)
+        except Exception:
+            cache[p] = None
+    return cache[p]
+
+
+def ck_round_commit(ck):
+    """(iteration, commit) of a training checkpoint, or of an export (train/export_weights.py keeps them in
+    'trained', where provenance is a string)."""
+    if not isinstance(ck, dict):
+        return None, ""
+    if "trained" in ck and isinstance(ck["trained"], dict):
+        t = ck["trained"]
+        m = re.search(r"'commit': '([0-9a-f]{7,40})'", str(t.get("provenance", "")))
+        return t.get("iteration"), (m.group(1) if m else "")
+    return ck.get("iteration"), (ck.get("provenance") or {}).get("commit") or ""
+
+
+def pin(s, T, work, rel_idx, cache):
+    """One v2 entry -> list of {file, ok, cls, ev, publish, sha256, bytes, commit}."""
+    kind, path, ref, checks = parse_ref(s)
+    if kind == "teacher":
+        key = next((k for k in TEACHER_PINS if path.startswith(k)), None)
+        return [{"file": s, "ok": bool(key), "cls": "teacher pin" if key else "unpinned",
+                 "ev": TEACHER_PINS.get(key, "no pin in the repo"), "publish": publish_v2(s), "sha256": "",
+                 "bytes": "", "commit": ""}]
+    if kind == "repo":
+        blob = subprocess.run(["git", "-C", ROOT, "show", f"{ref}:{path}"], capture_output=True).stdout
+        e = {"file": f"repo:{path}@{ref}", "ok": bool(blob), "cls": "git", "publish": publish_v2(s),
+             "ev": f"in git at {ref}" if blob else f"not in git at {ref}", "sha256": "", "bytes": "", "commit": ""}
+        t = git("cat-file", "-t", f"{ref}:{path}").stdout.strip()
+        if blob and t == "blob":
+            e["sha256"], e["bytes"] = hashlib.sha256(blob).hexdigest(), len(blob)
+            if path.endswith(".pt"):
+                import tempfile
+                tf = tempfile.NamedTemporaryFile(suffix=".pt", delete=False)
+                tf.write(blob); tf.close()
+                ck = load_ck(tf.name, cache)
+                it, e["commit"] = ck_round_commit(ck)
+                if "round" in checks:
+                    if str(it) == checks["round"]:
+                        e["ev"] += f"; iteration {it} (round)"
+                    else:
+                        e["ok"], e["ev"] = False, f"iteration {it}, the measurement gives {checks['round']}"
+        return [e]
+    hits, moved = resolve_work(work, path)
+    if not hits:
+        return [{"file": s.split("#")[0], "ok": False, "cls": "missing", "ev": "not in the work folder (nor archive/)",
+                 "publish": "missing", "sha256": "", "bytes": "", "commit": ""}]
+    out = []
+    for h in hits:
+        rel = "work:" + os.path.relpath(h, work).replace(os.sep, "/")
+        e = {"file": rel, "ok": True, "cls": "", "ev": "", "publish": publish_v2(s), "commit": ""}
+        if os.path.isdir(h):
+            e.update(sha256="(folder)", bytes=sum(os.path.getsize(os.path.join(d, x)) for d, _, fs in os.walk(h)
+                                                   for x in fs))
+        else:
+            e.update(sha256=sha256(h), bytes=os.path.getsize(h))
+        evs, cls = [], []
+        if moved:
+            evs.append("moved to archive/")
+        if "sha256" in checks:
+            if e["sha256"].startswith(checks["sha256"]):
+                cls.append("hash"); evs.append(f"sha256 {checks['sha256'][:16]} as the record gives")
+            else:
+                e["ok"] = False; evs.append(f"sha256 {e['sha256'][:16]} is not the record's {checks['sha256'][:16]}")
+        if h.endswith(".pt"):
+            ck = load_ck(h, cache)
+            if isinstance(ck, dict):
+                it, e["commit"] = ck_round_commit(ck)
+                if "round" in checks:
+                    if str(it) == checks["round"]:
+                        cls.append("round"); evs.append(f"iteration {it} = the measured round")
+                    else:
+                        e["ok"] = False; evs.append(f"iteration {it}, the measurement gives {checks['round']}")
+                if "meta" in checks:
+                    mv = ck.get("model_version")
+                    if mv == checks["meta"]:
+                        cls.append("round"); evs.append(f"model_version {mv} (the export's own field)")
+                    else:
+                        e["ok"] = False; evs.append(f"model_version {mv}, expected {checks['meta']}")
+            if rel_idx:
+                th = tensor_hash(h)
+                if th in rel_idx:
+                    e["publish"] = f"already public: release {rel_idx[th]} (same tensors)"
+                    evs.append(f"same tensors as release {rel_idx[th]}")
+        if "line" in checks:
+            lines = open(h, encoding="utf-8", errors="replace").read().splitlines()
+            for rx in checks["line"].split("&&"):
+                hit = next((i for i, l in enumerate(lines, 1) if re.search(rx, l)), None)
+                if hit:
+                    cls.append("round"); evs.append(f"line {hit} matches /{rx}/")
+                else:
+                    e["ok"] = False; evs.append(f"no line matches /{rx}/")
+        if not checks or not cls:
+            if mtime_dt(h) <= T:
+                cls.append("path+mtime"); evs.append(f"modified {mtime_dt(h):%Y-%m-%d %H:%M}Z, before the result "
+                                                     f"({T:%Y-%m-%d %H:%M})")
+            elif e["ok"]:
+                e["ok"] = False; cls.append("unpinned")
+                evs.append(f"modified {mtime_dt(h):%Y-%m-%d %H:%M}Z, after the result ({T:%Y-%m-%d %H:%M}): "
+                           f"may be overwritten")
+        e["cls"] = "+".join(dict.fromkeys(c for c in cls if c)) or ("unpinned" if not e["ok"] else "")
+        e["ev"] = "; ".join(evs)
+        if not e["ok"]:
+            e["publish"] = "missing: " + e["ev"] if "iteration" in e["ev"] or "sha256" in e["ev"] else e["publish"]
+        out.append(e)
+    return out
+
+
+def check_v2(rows, spec, work, rel_idx, refs, online):
+    led = list(csv.DictReader(open(LEDGER, newline="", encoding="utf-8")))
+    spec2 = {g["first"]: g for g in tomllib.load(open(SPEC2, "rb"))["g"]}
+    by_row = {n: g for g in spec for n in g["rows"]}
+    cache, files, missing, fails = {}, {}, [], []
+    mtime_rows = 0
+    for r in rows:
+        for c in V2COLS:
+            r.setdefault(c, "")
+        if r["type"] != "outcome":
+            r["v2_verdict"] = "n/a"
+            continue
+        n = int(r["n"])
+        g = by_row[n]
+        g2 = spec2.get(g["rows"][0], {})
+        if led[n - 1]["outcome_date"]:
+            T = when(led[n - 1]["outcome_date"])
+        else:  # a form's result: the result is result.json itself, written when it was scored
+            rj = os.path.join(work, parse_ref(next(e for e in g["evals"] if e.endswith("result.json")))[1])
+            T = mtime_dt(rj)
+        why, ents = [], []
+        # checkpoint
+        if "v2_ckpt" in g2:
+            cks = g2["v2_ckpt"]
+        else:
+            cks = g.get("ckpt", [])
+            if g.get("ckpt_unrecorded"):
+                why.append("a checkpoint is unrecorded")
+        # eval inputs
+        if "v2_evals" in g2:
+            evs = g2["v2_evals"]
+            if g2.get("v2_evals_unrecorded"):
+                why.append("an eval input is unrecorded")
+        else:
+            evs = g.get("evals", [])
+            if g.get("evals_unrecorded"):
+                why.append("an eval input is unrecorded")
+        for s in cks + evs:
+            for e in pin(s, T, work, rel_idx, cache):
+                ents.append((s in cks, e))
+        for is_ck, e in ents:
+            if not e["ok"]:
+                why.append(("checkpoint " if is_ck else "eval input ") + e["cls"] + f": {e['file']}")
+                missing.append(f"{e['file']}  (row {n}): {e['ev']}")
+            elif not is_public(e["publish"]):
+                why.append(e["publish"].split(": ", 1)[1].split(" (")[0] + f": {e['file']}")
+            f = files.setdefault(e["file"], dict(e, rows=set()))
+            f["rows"].add(n)
+        # commit
+        mode = g2.get("v2_commit") or g.get("commit", "")
+        if mode == "provenance":
+            mode = "ckpt"
+        commits, cev = [], ""
+        if mode == "ckpt":
+            got = [(e["file"], e["commit"]) for is_ck, e in ents if is_ck and e["file"].endswith(".pt") and e["ok"]]
+            if got and all(c for _, c in got):
+                commits = sorted({c for _, c in got})
+                cev = "inside " + ", ".join(f for f, _ in got) + ": provenance.commit"
+        elif mode.startswith("json:") or mode.startswith("provjson:"):
+            fp = os.path.join(work, parse_ref(mode.split(":", 1)[1])[1])
+            if os.path.isfile(fp) and mtime_dt(fp) <= T:
+                c = json.load(open(fp, encoding="utf-8")).get("commit")
+                if c:
+                    commits, cev = [c], f"{mode.split(':', 1)[1]}: \"commit\" (modified {mtime_dt(fp):%Y-%m-%d}, before the result)"
+        elif mode == "outcome":
+            commits, cev = [led[n - 1]["outcome_commit"]], "the record: \"this commit\""
+        elif re.fullmatch(r"[0-9a-f]{7,40}", mode or ""):
+            commits, cev = [mode], "the record names it"
+        if not commits and "(the commit in " in r["code_commit"]:
+            commits, cev = [r["code_commit"].split()[0]], r["code_commit"].split(" ", 1)[1].strip("()")
+        if not commits:
+            why.append("code commit unrecorded")
+        for c in commits:
+            if online and not ref_public(c, refs):
+                why.append(f"commit {c[:9]} not on the public repo")
+        r["v2_checkpoint"] = " ; ".join(cks) if cks else ("none: " + g["ckpt_none"] if g.get("ckpt_none")
+                                                         else "file unrecorded: " + g.get("ckpt_unrecorded", ""))
+        r["v2_eval_inputs"] = " ; ".join(evs) + ((" ; file unrecorded: " + (g2.get("v2_evals_unrecorded")
+                                                   or g.get("evals_unrecorded", ""))) if (
+            ("v2_evals" in g2 and g2.get("v2_evals_unrecorded")) or ("v2_evals" not in g2 and g.get("evals_unrecorded"))) else "")
+        r["v2_code_commit"] = (", ".join(commits) + f" ({cev})") if commits else "unrecorded"
+        r["v2_evidence"] = " | ".join(f"{e['file']}: {e['cls']} ({e['ev']})" for _, e in ents) + (
+            f" | by: {g2['v2_by']}" if g2.get("v2_by") else "")
+        r["v2_published"] = " | ".join(f"{e['file']} -> {e['publish']}" for _, e in ents)
+        r["v2_verdict"] = "covered" if not why else "not covered"
+        r["v2_why_not"] = " ; ".join(dict.fromkeys(why))
+        mt = [e["file"] for _, e in ents if e["ok"] and e["cls"] == "path+mtime"]
+        r["v2_mtime_only"] = " ; ".join(mt)
+        if r["v2_verdict"] == "covered" and mt:
+            mtime_rows += 1
+    with open(TABLE, "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, COLS + V2COLS)
+        w.writeheader()
+        w.writerows(rows)
+    with open(FILES2, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["file", "publish", "pin", "sha256", "bytes", "rows", "evidence"])
+        for e in sorted(files.values(), key=lambda e: e["file"]):
+            w.writerow([e["file"], e["publish"] if e["ok"] else "missing/unpinned: " + e["publish"], e["cls"],
+                        e["sha256"], e["bytes"], " ".join(map(str, sorted(e["rows"]))), e["ev"]])
+    with open(MISSING2, "w", encoding="utf-8") as f:
+        f.write("# Rule v2: named files that are not there, or not pinned (COVERAGE-v2.md).\n")
+        f.writelines(m + "\n" for m in dict.fromkeys(missing))
+    oc = [r for r in rows if r["type"] == "outcome"]
+    ok = [e for e in files.values() if e["ok"]]
+    print(f"rule v2: outcomes covered {sum(r['v2_verdict'] == 'covered' for r in oc)} of {len(oc)} "
+          f"(v1: {sum(r['verdict'] == 'covered' for r in oc)}); {mtime_rows} covered rows rest on a path+mtime")
+    print("v2 pins of the files matched: " + ", ".join(f"{k} {v}" for k, v in sorted(
+        __import__("collections").Counter(e["cls"] for e in ok).items())))
+    return fails
 
 
 def main():

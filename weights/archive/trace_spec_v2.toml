@@ -1,0 +1,131 @@
+# Rule v2 additions to trace_spec.toml (COVERAGE-v2.md). A group here is matched to trace_spec.toml's by its first
+# row. Fields (any omitted field keeps the v1 reading):
+#   v2_ckpt / v2_evals   the full list under v2 (replaces v1's list and its "unrecorded" note); an entry may carry
+#                        #round=N (the file's iteration must be N), #sha256=<prefix>, #meta=<model_version> (an
+#                        export's own field), #line=<regex>[&&<regex>...] (the file must hold a line matching each)
+#   v2_evals_unrecorded  what is still not pinned, under v2
+#   v2_commit            "ckpt" (the commit inside the pinned checkpoints), "json:<work file>" (its "commit"),
+#                        "provjson:<work file>" (a provenance.json; counts only if not modified after the result)
+#   v2_by                where the path came from (shown in the evidence column)
+
+[[g]]
+first = 31
+v2_commit = "ckpt"
+
+[[g]]
+first = 38
+v2_ckpt = ["repo:weights/balatro-bot-moe2-pins0.pt@archive-2026-11-25#round=1042"]
+v2_evals = ["work:paired_moe2.jsonl#line=\"iteration\": 1042"]
+v2_by = "every line of paired_moe2.jsonl (moved to archive/) says \"iteration\": 1042, the round of pins0.pt"
+
+[[g]]
+first = 55
+v2_ckpt = ["work:runs/v4b/ckpt_00120.pt#round=120", "work:runs/v4b/ckpt_00240.pt#round=240", "work:runs/v4b/ckpt_00280.pt#round=280"]
+v2_evals = ["work:runs/v4b/train.log#line=^\\[eval 120\\].*\"blinds_mean\": 6\\.01&&^\\[eval 240\\].*\"blinds_mean\": 8\\.31&&stopped: eval 280 sold 2\\.56 jokers per game"]
+v2_commit = "ckpt"
+v2_by = "the record's rounds 120, 240, 280 (hypotheses-v4b.md L47-66); train.log's [eval N] lines"
+
+[[g]]
+first = 74
+v2_ckpt = ["teacher:Balatro Lab (hand play, shop, packs, blinds by arm)", "work:v4b_best_weights.pt#meta=v4b-best-r1840"]
+v2_by = "A0 = v4b: the export made for test R (reproduce/balatro_lab/README.md) says model_version v4b-best-r1840; the record's A0 matches v4b's 13.40 (L146)"
+
+[[g]]
+first = 80
+v2_ckpt = ["work:runs/v5/ckpt_00000.pt#round=0", "work:runs/v5/ckpt_00020.pt#round=20", "work:runs/v5/ckpt_00040.pt#round=40", "work:runs/v5/ckpt_00060.pt#round=60", "work:runs/v5/ckpt_00080.pt#round=80", "work:runs/v5/ckpt_00100.pt#round=100", "work:runs/v5/ckpt_00120.pt#round=120", "work:runs/v5/ckpt_00140.pt#round=140", "work:runs/v5/ckpt_00160.pt#round=160", "work:runs/v5/ckpt_00180.pt#round=180", "work:runs/v5/ckpt_00200.pt#round=200", "work:runs/v5/ckpt_00220.pt#round=220", "work:runs/v5/ckpt_00240.pt#round=240", "work:runs/v5/ckpt_00260.pt#round=260"]
+v2_evals = ["work:runs/v5/train.log#line=^\\[eval 0\\].*\"wins\": 16&&^\\[eval 20\\].*\"wins\": 17&&^\\[eval 260\\].*\"wins\": 11"]
+v2_commit = "ckpt"
+v2_by = "the record's in-run evals r0-r260 (hypotheses-v5.md L98-101); train.log's [eval N] lines (folder moved to archive/)"
+
+[[g]]
+first = 83
+v2_ckpt = ["work:v4b_best_weights.pt#meta=v4b-best-r1840"]
+v2_by = "\"v4b's exported best.pt\" (L73): the export's own model_version"
+
+[[g]]
+first = 99
+v2_ckpt = ["work:runs/v6/best.pt"]
+v2_evals = ["work:runs/v6/train.log#line=stopped: stage 1 scored: eval 0 won 78/600"]
+v2_commit = "ckpt"
+v2_by = "runs/v6/ (L329); train.log's stop line"
+
+[[g]]
+first = 122
+v2_ckpt = ["work:runs/v6m2/best.pt"]
+v2_evals = ["work:step1.txt#line=^== v6m2&&agreement 71\\.0%"]
+v2_commit = "ckpt"
+v2_by = "step1.txt line 17 names the run v6m2 (folder moved to archive/)"
+
+[[g]]
+first = 125
+v2_ckpt = ["work:runs/v6c450/best.pt", "work:runs/v6c900/best.pt", "work:runs/v6/best.pt"]
+v2_evals = ["work:step1.txt#line=^== v6c450&&^== v6c900"]
+v2_commit = "ckpt"
+v2_by = "step1.txt lines 21-28 name the runs v6c450, v6c900 (folders moved to archive/); 1,800 = stage 1"
+
+[[g]]
+first = 130
+v2_commit = "ckpt"
+
+[[g]]
+first = 162
+v2_ckpt = ["work:runs/v6g/best.pt#round=660#sha256=4462f80e4b41fb9e", "work:runs/v6dt/best.pt"]
+v2_evals = ["work:gold/v6g_t0_s1.jsonl", "work:gold/v6g_white_gold.txt", "work:dagger/twin_t0.jsonl"]
+v2_by = "v6dt's White t0 file is named at hypotheses-v6.md L670; its line 1 names runs/v6dt/best.pt"
+
+[[g]]
+first = 215
+v2_ckpt = ["work:runs/v7xs/best.pt"]
+v2_evals = ["work:v7_decks/report.txt", "work:v7_decks/v7xs_b_*.jsonl"]
+v2_by = "line 1 of each v7_decks/v7xs_b_*.jsonl names runs/v7xs/best.pt"
+
+[[g]]
+first = 217
+v2_ckpt = ["work:runs/v7xs/best.pt", "work:runs/v7s/best.pt", "work:runs/v7m/best.pt"]
+v2_evals = ["work:gold/v7_pilot.log", "work:v7_eval/report.txt"]
+v2_evals_unrecorded = "the 3,000-game eval files themselves: not found"
+v2_by = "the arms' run folders; v7_eval/report.txt is the size report"
+
+[[g]]
+first = 228
+v2_ckpt = ["work:runs/v7xs-add7/best.pt", "work:runs/v7xs-ctl/best.pt", "work:runs/v7xs/best.pt"]
+v2_evals = ["work:v7_add7/report.txt", "work:gold/v7_add7.log", "work:v7_add7/*_b_*.jsonl"]
+v2_by = "line 1 of each v7_add7/{add7,ctl,base}_b_*.jsonl names its arm's weights"
+
+[[g]]
+first = 248
+v2_evals = ["work:v7_unlock/report.txt"]
+v2_by = "v7_unlock/report.txt names runs/v7xs-unlock/latest.pt and runs/v7xs-add7/best.pt"
+
+[[g]]
+first = 254
+v2_commit = "provjson:work:runs/v7xs-fresh/provenance.json"
+
+[[g]]
+first = 298
+v2_evals = ["work:experiments/jokerless-test/report.md", "work:experiments/jokerless-test/measure.json", "work:experiments/jokerless-test/result.json"]
+v2_commit = "json:work:experiments/jokerless-test/result.json"
+
+[[g]]
+first = 320
+v2_evals = ["work:experiments/jokerless-search/result.json"]
+v2_commit = "json:work:experiments/jokerless-search/result.json"
+
+[[g]]
+first = 331
+v2_evals = ["work:experiments/jokerless-temp/result.json"]
+
+[[g]]
+first = 347
+v2_evals = ["work:experiments/rehearsal-fair/result.json"]
+v2_commit = "json:work:experiments/rehearsal-fair/result.json"
+
+[[g]]
+first = 128
+v2_evals = ["work:teach_v6/games_w1800.jsonl", "work:teach_v6/games_w1950.jsonl", "work:teach_v6/games_w2100.jsonl", "work:teach_v6/games_w2250.jsonl", "work:teach_v6/games_w2400.jsonl", "work:teach_v6/games_w2550.jsonl", "work:teach_v6/games_w2700.jsonl", "work:teach_v6/games_w2850.jsonl", "work:teach_v6/games_w3000.jsonl", "work:teach_v6/games_w3150.jsonl", "work:teach_v6/games_w3300.jsonl", "work:teach_v6/games_w3450.jsonl"]
+v2_by = "hypotheses-v6.md L501: games_w1800.jsonl to w3450 (v1's glob games_w* also took runs 1, 2 and 4)"
+
+[[g]]
+first = 135
+v2_evals = ["work:teach_v6/games_w3600.jsonl", "work:teach_v6/games_w3750.jsonl", "work:teach_v6/games_w3900.jsonl", "work:teach_v6/games_w4050.jsonl", "work:teach_v6/games_w4200.jsonl", "work:teach_v6/games_w4350.jsonl", "work:teach_v6/games_w4500.jsonl", "work:teach_v6/games_w4650.jsonl", "work:teach_v6/games_w4800.jsonl", "work:teach_v6/games_w4950.jsonl", "work:teach_v6/games_w5100.jsonl", "work:teach_v6/games_w5250.jsonl"]
+v2_by = "hypotheses-v6.md L659: games_w3600.jsonl to w5250"
