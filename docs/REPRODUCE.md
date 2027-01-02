@@ -126,7 +126,10 @@ Put the zip in a work folder, for example `C:\Users\<you>\balatro-work`.
    - clones this repo and makes a venv in `~/balatro/venv`;
    - installs `numpy` and `torch` into it;
    - builds **LuaJIT 2.0.5** (git commit `0bf80b07`) and **lupa 2.8** against it
-     (`harness/build_lupa_luajit.sh`);
+     (`harness/build_lupa_luajit.sh`). Neither is in this repository: the script downloads LuaJIT from its git and lupa from
+     PyPI, and keeps their license files beside the build, `harness/vendor/lupa/COPYRIGHT-LuaJIT.txt` (Mike Pall, MIT; with
+     Lua 5.1 code, Lua.org/PUC-Rio, MIT) and `harness/vendor/lupa/LICENSE-lupa.txt` (Stefan Behnel, MIT). A copy of
+     `vendor/` keeps them;
    - unpacks the bundle into `~/balatro/local` and builds the modded game tree;
    - runs every accuracy check: logged-run replays on the modded game (if you have logs and
      mods), the environment checks and fuzzing on the unmodded game, and the differential
