@@ -4,6 +4,3 @@ work:teach_v6  (row 100): modified 2026-11-22 04:50Z, after the result (2026-11-
 work:teach_v6  (row 106): modified 2026-11-22 04:50Z, after the result (2026-11-20 11:09): may be overwritten
 work:teach_v6  (row 107): modified 2026-11-22 04:50Z, after the result (2026-11-20 11:09): may be overwritten
 work:teach_v6  (row 108): modified 2026-11-22 04:50Z, after the result (2026-11-20 11:09): may be overwritten
-work:gold/v6g_t0_s8_blue.jsonl  (row 166): modified 2026-11-24 19:53Z, after the result (2026-11-23 13:03): may be overwritten
-work:gold/v6g_t0_s8_blue.jsonl  (row 167): modified 2026-11-24 19:53Z, after the result (2026-11-23 13:03): may be overwritten
-work:gold/v6g_t0_s8_blue.jsonl  (row 168): modified 2026-11-24 19:53Z, after the result (2026-11-23 13:03): may be overwritten

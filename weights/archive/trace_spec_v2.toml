@@ -129,3 +129,8 @@ v2_by = "hypotheses-v6.md L501: games_w1800.jsonl to w3450 (v1's glob games_w* a
 first = 135
 v2_evals = ["work:teach_v6/games_w3600.jsonl", "work:teach_v6/games_w3750.jsonl", "work:teach_v6/games_w3900.jsonl", "work:teach_v6/games_w4050.jsonl", "work:teach_v6/games_w4200.jsonl", "work:teach_v6/games_w4350.jsonl", "work:teach_v6/games_w4500.jsonl", "work:teach_v6/games_w4650.jsonl", "work:teach_v6/games_w4800.jsonl", "work:teach_v6/games_w4950.jsonl", "work:teach_v6/games_w5100.jsonl", "work:teach_v6/games_w5250.jsonl"]
 v2_by = "hypotheses-v6.md L659: games_w3600.jsonl to w5250"
+
+[[g]]
+first = 166
+v2_evals = ["work:gold/v6g_t0_s8_blue.jsonl#recompute=v6g_blue_b1", "work:gold/v6g_t1_s8_blue.jsonl#recompute=v6g_blue_b2", "work:gold/blue.txt"]
+v2_by = "gold/v6g_t0_s8_blue.jsonl was extended to 9,000 seeds on 11-24; its first 600 lines are the measured games (recomputed)"

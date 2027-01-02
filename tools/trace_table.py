@@ -445,7 +445,28 @@ def check(work, manifest, releases=()):
 
 # ---------------------------------------------------------------- rule v2 (COVERAGE-v2.md)
 V2COLS = ["v2_checkpoint", "v2_eval_inputs", "v2_code_commit", "v2_evidence", "v2_published", "v2_verdict",
-          "v2_why_not", "v2_mtime_only"]
+          "v2_why_not", "v2_mtime_only", "v2_class"]
+ORDER = ["hash/round/git/teacher", "stored eval", "recomputed", "path+mtime only"]
+
+
+def file_class(e):
+    """A file's strongest evidence."""
+    c = e["cls"]
+    if any(x in c for x in ("hash", "round", "git", "teacher pin")):  # a release with the same tensors proves
+        # the file is public, not that it is the file measured: it doesn't raise the class
+        return "hash/round/git/teacher"
+    if "stored eval" in c:
+        return "stored eval"
+    if "recomputed" in c:
+        return "recomputed"
+    return "path+mtime only"
+
+
+def row_class(ents):
+    """A covered row's class: the weakest of its files' strongest evidence."""
+    if not ents:
+        return "hash/round/git/teacher"
+    return max((file_class(e) for e in ents), key=ORDER.index)
 TEACHER_PINS = {
     "Balatro Lab": "commit 3e09d47ec3fa, pinned in reproduce/balatro_lab/README.md L4-5",
     "AnteZero": "commit 4fe07f771104 and model sha256 ea28506d...ffaef8, pinned in reproduce/antezero/README.md L4-6",
@@ -502,6 +523,110 @@ def ck_round_commit(ck):
         m = re.search(r"'commit': '([0-9a-f]{7,40})'", str(t.get("provenance", "")))
         return t.get("iteration"), (m.group(1) if m else "")
     return ck.get("iteration"), (ck.get("provenance") or {}).get("commit") or ""
+
+
+def eval_lines(run_dir):
+    """{round: eval dict} from a run's train.log ('[eval N] {...}') and metrics.jsonl."""
+    out = {}
+    tl = os.path.join(run_dir, "train.log")
+    if os.path.isfile(tl):
+        for l in open(tl, encoding="utf-8", errors="replace"):
+            m = re.match(r"\[eval (\d+)\] (\{.*\})\s*$", l)
+            if m:
+                try:
+                    out.setdefault(int(m.group(1)), (json.loads(m.group(2)), f"train.log: [eval {m.group(1)}]"))
+                except ValueError:
+                    pass
+    mj = os.path.join(run_dir, "metrics.jsonl")
+    if os.path.isfile(mj):
+        for l in open(mj, encoding="utf-8", errors="replace"):
+            try:
+                j = json.loads(l)
+            except ValueError:
+                continue
+            ev = j.get("eval")
+            if isinstance(ev, dict) and isinstance(j.get("iteration"), int):
+                out.setdefault(j["iteration"], (ev, f"metrics.jsonl: iteration {j['iteration']}"))
+    return out
+
+
+def stored_eval(ck, h, work):
+    """('match'|'none'|'mismatch', evidence): the best_eval a checkpoint stores, against the eval its run logged
+    at the checkpoint's own round."""
+    b = ck.get("best_eval") if isinstance(ck, dict) else None
+    it = ck.get("iteration") if isinstance(ck, dict) else None
+    if b is None or b == -1 or it is None:
+        return "none", "no eval value stored in the checkpoint"
+    evs = eval_lines(os.path.dirname(h))
+    if it not in evs:
+        return "none", f"stores best_eval {b} at round {it}; its run logs no eval at round {it}"
+    ev, where = evs[it]
+    nums = {k: v for k, v in ev.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    hit = [k for k, v in nums.items() if v == b]
+    if hit:
+        return "match", f"stores best_eval {b}; {where} has {hit[0]} {nums[hit[0]]}"
+    return "mismatch", f"stores best_eval {b}; {where} has blinds_mean {nums.get('blinds_mean')}"
+
+
+def recompute_v6g_blue_b1(work):
+    """B1 (hypotheses-v6.md L985-987) from the first 600 games of gold/v6g_t0_s8_blue.jsonl, which later runs
+    extended to 9,000 seeds; paired by seed with gold/v6g_t0_s8.jsonl (Red Gold)."""
+    import math
+    sys.path.insert(0, os.path.join(ROOT, "train"))
+    from common import eval_seeds
+    def load(p):
+        L = open(os.path.join(work, p), encoding="utf-8").read().splitlines()
+        return json.loads(L[0]), [json.loads(x) for x in L[1:]]
+    hb, blue = load("gold/v6g_t0_s8_blue.jsonl")
+    _, red = load("gold/v6g_t0_s8.jsonl")
+    blue = blue[:600]
+    why = []
+    if set(blue[0]) != set(red[0]):
+        why.append("the lines' fields differ from the Red file's")
+    if set(g["seed"] for g in blue) != set(eval_seeds(600)):
+        why.append("the first 600 lines are not the 600 eval seeds")
+    if hb.get("run", {}).get("games") != 600 or hb["run"].get("back") != "b_blue" or hb["run"].get("stake") != 8:
+        why.append("header is not Blue, Gold, 600 games")
+    if why:
+        return False, "; ".join(why)
+    R = {g["seed"]: g for g in red}
+    ma = lambda G: sum(g["ante"] for g in G) / len(G)
+    d = [b["ante"] - R[b["seed"]]["ante"] for b in blue]
+    m = sum(d) / len(d)
+    sd = math.sqrt(sum((x - m) ** 2 for x in d) / (len(d) - 1))
+    losses = {}
+    for g in blue:
+        if not g["won"]:
+            losses[g["ante"]] = losses.get(g["ante"], 0) + 1
+    got = {"mean ante": f"{ma(blue):.2f}", "Red Gold mean ante": f"{ma(red):.2f}", "paired": f"{m:+.2f}",
+           "z": f"{m / (sd / math.sqrt(len(d))):.2f}", "wins": [g["seed"] for g in blue if g["won"]],
+           "near wins": sum(g["near_win"] for g in blue), "losses by ante": [losses.get(a, 0) for a in range(1, 9)]}
+    rec = {"mean ante": "4.38", "Red Gold mean ante": "3.91", "paired": "+0.47", "z": "9.77", "wins": ["XX1IAKXP"],
+           "near wins": 4, "losses by ante": [16, 33, 86, 163, 204, 76, 16, 5]}
+    bad = [f"{k} {got[k]} (record {rec[k]})" for k in rec if got[k] != rec[k]]
+    if bad:
+        return False, "recomputed, differs: " + "; ".join(bad)
+    return True, ("first 600 lines = the 600 eval seeds (in finishing order, as every eval file), fields as the Red "
+                  "file's; recomputed mean ante 4.38 vs 3.91, paired +0.47, z 9.77, 1 win XX1IAKXP, 4 near wins, "
+                  "losses by ante 16/33/86/163/204/76/16/5: all as recorded (L985-987)")
+
+
+def recompute_v6g_blue_b2(work):
+    """B2 (hypotheses-v6.md L988-989) from gold/v6g_t1_s8_blue.jsonl."""
+    L = open(os.path.join(work, "gold/v6g_t1_s8_blue.jsonl"), encoding="utf-8").read().splitlines()
+    g = [json.loads(x) for x in L[1:]]
+    got = {"games": len(g), "wins": [x["seed"] for x in g if x["won"]], "near wins": sum(x["near_win"] for x in g),
+           "blinds/game": f"{sum(x['blinds'] for x in g) / len(g):.2f}"}
+    rec = {"games": 3000, "wins": ["6YVBLGC3", "G4K8XTZL", "257HLXF1", "UT5JR15B", "ILVQPF1D"], "near wins": 11,
+           "blinds/game": "10.95"}
+    bad = [f"{k} {got[k]} (record {rec[k]})" for k in rec if got[k] != rec[k]]
+    if bad:
+        return False, "recomputed, differs: " + "; ".join(bad)
+    return True, ("recomputed 3,000 games, 5 wins 6YVBLGC3 G4K8XTZL 257HLXF1 UT5JR15B ILVQPF1D, 11 near wins, "
+                  "10.95 blinds/game: all as recorded (L988-989)")
+
+
+RECOMPUTE = {"v6g_blue_b1": recompute_v6g_blue_b1, "v6g_blue_b2": recompute_v6g_blue_b2}
 
 
 def pin(s, T, work, rel_idx, cache):
@@ -580,10 +705,27 @@ def pin(s, T, work, rel_idx, cache):
                     cls.append("round"); evs.append(f"line {hit} matches /{rx}/")
                 else:
                     e["ok"] = False; evs.append(f"no line matches /{rx}/")
+        if "recompute" in checks:
+            okr, evr = RECOMPUTE[checks["recompute"]](work)
+            if okr:
+                cls.append("recomputed"); evs.append(evr)
+                if e["ok"] is False:
+                    e["ok"] = True
+            else:
+                evs.append("not recomputed: " + evr)
         if not checks or not cls:
             if mtime_dt(h) <= T:
                 cls.append("path+mtime"); evs.append(f"modified {mtime_dt(h):%Y-%m-%d %H:%M}Z, before the result "
                                                      f"({T:%Y-%m-%d %H:%M})")
+                if h.endswith(".pt"):
+                    st, sev = stored_eval(load_ck(h, cache), h, work)
+                    evs.append(sev)
+                    if st == "match":
+                        cls.append("stored eval")
+                    elif st == "mismatch":
+                        e["ok"] = False; cls.append("stored eval MISMATCH")
+                    else:
+                        e["stored"] = "none"
             elif e["ok"]:
                 e["ok"] = False; cls.append("unpinned")
                 evs.append(f"modified {mtime_dt(h):%Y-%m-%d %H:%M}Z, after the result ({T:%Y-%m-%d %H:%M}): "
@@ -686,6 +828,7 @@ def check_v2(rows, spec, work, rel_idx, refs, online):
         r["v2_mtime_only"] = " ; ".join(mt)
         if r["v2_verdict"] == "covered" and mt:
             mtime_rows += 1
+        r["v2_class"] = row_class([e for _, e in ents]) if r["v2_verdict"] == "covered" else ""
     with open(TABLE, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, COLS + V2COLS)
         w.writeheader()
@@ -705,6 +848,15 @@ def check_v2(rows, spec, work, rel_idx, refs, online):
           f"(v1: {sum(r['verdict'] == 'covered' for r in oc)}); {mtime_rows} covered rows rest on a path+mtime")
     print("v2 pins of the files matched: " + ", ".join(f"{k} {v}" for k, v in sorted(
         __import__("collections").Counter(e["cls"] for e in ok).items())))
+    cov = [r for r in oc if r["v2_verdict"] == "covered"]
+    print(f"HEADLINE covered = {len(cov)} (v2; v1 {sum(r['verdict'] == 'covered' for r in oc)}): " + ", ".join(
+        f"{k} {sum(r['v2_class'] == k for r in cov)}" for k in ORDER))
+    pts = [e for e in files.values() if e["file"].endswith(".pt") and "path+mtime" in e["cls"]]
+    print(f"path+mtime checkpoints: {len(pts)}; stored eval matches {sum('stored eval' in e['cls'] and 'MISMATCH' not in e['cls'] for e in pts)}, "
+          f"no stored value to compare {sum(e.get('stored') == 'none' for e in pts)}, "
+          f"mismatches {sum('MISMATCH' in e['cls'] for e in pts)}")
+    for e in pts:
+        print(f"   {e['file']}: {e['cls']} ({e['ev'].split('; ')[-1]})")
     return fails
 
 
