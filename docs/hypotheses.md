@@ -22,6 +22,7 @@ New sections go at the end of the file they concern, dated, with a row added her
 | [`hypotheses-v6.md`](hypotheses-v6.md) | Model v6: taught by Balatro Lab's bot (v6e, v6dt), then our reward at Gold (v6g) |
 | [`hypotheses-v7.md`](hypotheses-v7.md) | Model v7: a student of AnteZero's bot on the corrected harness; size pilot and deck generalization |
 | [`hypotheses-cplusplus.md`](hypotheses-cplusplus.md) | Completionist++: a Gold win holding every joker, in the fewest games |
+| [`hypotheses-reweight.md`](hypotheses-reweight.md) | Reweight: judged-006's agent with another network (AnteZero's Run95) in its slot, nothing else changed |
 
 ## Every section on main, in the order it was added
 
@@ -294,3 +295,5 @@ Their sections, in the order they were added (rows as the index had them on 2026
 | [Correction 2027-01-01, wins-profiles: the cplus2 setup is its locks with everything discovered, since the runs trained with the discovery leak; written after a 52-replay probe, before the run](hypotheses-cplusplus.md#correction-2027-01-01-wins-profiles-the-cplus2-setup-is-its-locks-with-everything-discovered-since-the-runs-trained-with-the-discovery-leak-written-after-a-52-replay-probe-before-the-run) | cplusplus |
 | [Added 2027-01-01 (weights archive): the S1-S3 section's `best.pt` is lost; what survives](hypotheses-v4b.md#added-2027-01-01-weights-archive-the-s1-s3-sections-bestpt-is-lost-what-survives) | v4b |
 | [Results 2027-01-02: judged-006 reaches C+++ in 4,682 runs; `verify` and the deal sweep pass; T1 missed low, T2 and T3 hit; Gold came back after the stickers](hypotheses-cplusplus.md#results-2027-01-02-judged-006-reaches-c-in-4682-runs-verify-and-the-deal-sweep-pass-t1-missed-low-t2-and-t3-hit-gold-came-back-after-the-stickers) | cplusplus |
+| [Added 2027-01-01, after chud's message (the reweight task): judged-006's agent with Run95 in its network slot, registered before its code](hypotheses-reweight.md#added-2027-01-01-after-chuds-message-the-reweight-task-judged-006s-agent-with-run95-in-its-network-slot-registered-before-its-code) | reweight |
+| [Changed 2027-01-02, the reweight task version 2: moves picked among the game's legal moves, challenge states, AnteZero's sim has no Jokerless, Run95-jokerless trained in our harness; registered before the code](hypotheses-reweight.md#changed-2027-01-02-the-reweight-task-version-2-moves-picked-among-the-games-legal-moves-challenge-states-antezeros-sim-has-no-jokerless-run95-jokerless-trained-in-our-harness-registered-before-the-code) | reweight |
