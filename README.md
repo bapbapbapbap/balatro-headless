@@ -68,6 +68,21 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
 The seed badge counts [`wins/`](wins/README.md): training and eval wins, most on profiles with everything unlocked and 14,197 from a set
 profile (`wins/setups/`: the save profile they were played from), each replayed on the untouched game from where it was played. They aren't fair-play results ([Limits](#limits)).
 
+## Built on
+
+Everything here stands on the pieces below. Versions are pinned in [`docs/REPRODUCE.md`](docs/REPRODUCE.md), in the table of versions.
+
+| What | Why it's needed | Who made it, license |
+|---|---|---|
+| **Balatro 1.0.1o** (Windows Steam build) | The game itself: its own Lua code is what runs, read from your purchased copy. None of it is in this repo | LocalThunk and Playstack; not licensed here |
+| **lupa 2.8** | Lets Python run Lua and read its tables. It is how every script here sees inside the game: legal moves, the player's view, the save | Stefan Behnel; MIT-style |
+| **LuaJIT 2.0.5** (git `0bf80b07`) | The Lua runtime inside Balatro's Windows build. lupa ships a newer LuaJIT that hashes strings differently every run, which changes some of the game's picks, so `harness/build_lupa_luajit.sh` rebuilds lupa against 2.0.5 ([why](docs/REPRODUCE.md#why-luajit-205)) | Mike Pall; MIT |
+| **LÖVE** (not used) | The engine Balatro ships in. It's replaced by `harness/love_stub.lua`, which turns graphics, audio and input into no-ops so the game's logic runs headless and unchanged | our stub; LÖVE itself is not included |
+| **PyTorch 2.15, NumPy 2.5** | Training and running the policies | PyTorch contributors, NumPy developers; BSD-style and others |
+| **Cython 3.3** | Builds lupa | Cython developers; Apache-2.0 |
+
+The bots it learned from or borrowed from are listed in [Related work](#related-work).
+
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your own purchased
 copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs
 to LocalThunk and Playstack and is not included or licensed here.
