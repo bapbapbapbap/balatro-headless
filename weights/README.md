@@ -36,5 +36,28 @@ python3 train/play.py balatro-bot-v6g-r660.pt --src <game source> --seed 1Q6W3IJ
 python3 tools/eval_ladder.py --src <game source> --weights balatro-bot-v6g-r660.pt --back b_green --stake 8 --temp 0 --games 600 --out green.jsonl
 ```
 
+## The weights archive: every checkpoint and eval file a recorded result was measured on
+
+The releases above are the policies to use. The weights archive (a Zenodo record, MIT, built 2027-01-01) is for checking the record:
+every ledger result (`docs/ledger.csv`) is traced to the files it was measured on, and those files are published, so a result can be
+checked without our machine.
+
+- `weights/archive/trace.csv`: one row per ledger line. For each result, the checkpoint and eval inputs the record names (with the line that
+  names them), the code commit, where each file is published, the evidence that it is the file measured, and whether the result is covered.
+- The rules: `weights/archive/COVERAGE.md` (v1), `COVERAGE-v2.md` (v2: a file counts only if something written at measurement time pins
+  it) and `COVERAGE-v2.1.md` (the evidence classes; "named, not evidential"). All three are reported.
+- Covered, of 242 results: **v1 40; v2 87** (by weakest evidence: hash/round/git/teacher 8, stored eval 11, recomputed 0, path+mtime
+  only 68); **v2 with the addendum 87**, the same split. The rest are not covered for a stated reason each (most often: the record names no
+  code commit; a save or teacher game, which is the game's and isn't published).
+- `weights/archive/files.csv`: the archive's file list, taken from the trace table, nothing added by hand. `tools/build_archive.py` builds the
+  zips from it (checkpoints as exports with every tensor checked against the source; local paths removed from every other file) and checks
+  every zip member, and every file inside each `.pt`, for identifiers and local paths.
+- `weights/archive/recompute.csv`: 389 numbers of the record recomputed from the published per-game eval files by `tools/recompute.py`, all
+  matching at the record's precision; unzip the archive's zips into one folder and run `python3 tools/recompute.py --work <folder> --out <file>`.
+- Teachers: AnteZero at `4fe07f7` is mirrored in the archive with its model and LICENSE, less `sim/src/data_gen.rs` (generated from the
+  game's files; its `gen_data.lua` rebuilds it from your own copy). Balatro Lab is linked at `3e09d47`, not mirrored (its repository holds
+  art taken from the game).
+- Not in the archive: anything of the game's (saves, training games, teacher recordings).
+
 You need your own copy of Balatro 1.0.1o ([`docs/REPRODUCE.md`](../docs/REPRODUCE.md)). Earlier weights (0.1-1.0,
 moe2-pins0, White Stake) are at the tag `archive-2026-11-25` ([`ARCHIVE.md`](../ARCHIVE.md#releases)).

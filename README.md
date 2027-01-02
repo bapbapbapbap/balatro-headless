@@ -200,6 +200,7 @@ speed. Where a limit can be removed, it says how.
   [`docs/transparent-changes.md`](docs/transparent-changes.md).
 - [`docs/decisions/`](docs/decisions/README.md): how the repo is organized, and why.
 - [`reproduce/`](reproduce/balatro_lab/README.md): the teachers, Balatro Lab and AnteZero, reproduced on the game's own code.
+- [`weights/README.md`](weights/README.md#the-weights-archive-every-checkpoint-and-eval-file-a-recorded-result-was-measured-on): the released weights, and the weights archive: every recorded result traced to the checkpoint and eval files it was measured on, and those files published.
 - [`ARCHIVE.md`](ARCHIVE.md): everything past (code, configs, weights, run outputs), in one index.
 
 Made by Jacob Hadjiyanis (chud, [bapbapbapbap](https://github.com/bapbapbapbap)) with Claude (Anthropic), which wrote the code.

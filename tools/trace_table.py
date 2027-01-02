@@ -445,7 +445,7 @@ def check(work, manifest, releases=()):
 
 # ---------------------------------------------------------------- rule v2 (COVERAGE-v2.md)
 V2COLS = ["v2_checkpoint", "v2_eval_inputs", "v2_code_commit", "v2_evidence", "v2_published", "v2_verdict",
-          "v2_why_not", "v2_mtime_only", "v2_class"]
+          "v2_why_not", "v2_mtime_only", "v2_class", "v21_not_evidential", "v21_class"]
 ORDER = ["hash/round/git/teacher", "stored eval", "recomputed", "path+mtime only"]
 
 
@@ -568,65 +568,25 @@ def stored_eval(ck, h, work):
     return "mismatch", f"stores best_eval {b}; {where} has blinds_mean {nums.get('blinds_mean')}"
 
 
-def recompute_v6g_blue_b1(work):
-    """B1 (hypotheses-v6.md L985-987) from the first 600 games of gold/v6g_t0_s8_blue.jsonl, which later runs
-    extended to 9,000 seeds; paired by seed with gold/v6g_t0_s8.jsonl (Red Gold)."""
-    import math
-    sys.path.insert(0, os.path.join(ROOT, "train"))
-    from common import eval_seeds
-    def load(p):
-        L = open(os.path.join(work, p), encoding="utf-8").read().splitlines()
-        return json.loads(L[0]), [json.loads(x) for x in L[1:]]
-    hb, blue = load("gold/v6g_t0_s8_blue.jsonl")
-    _, red = load("gold/v6g_t0_s8.jsonl")
-    blue = blue[:600]
-    why = []
-    if set(blue[0]) != set(red[0]):
-        why.append("the lines' fields differ from the Red file's")
-    if set(g["seed"] for g in blue) != set(eval_seeds(600)):
-        why.append("the first 600 lines are not the 600 eval seeds")
-    if hb.get("run", {}).get("games") != 600 or hb["run"].get("back") != "b_blue" or hb["run"].get("stake") != 8:
-        why.append("header is not Blue, Gold, 600 games")
-    if why:
-        return False, "; ".join(why)
-    R = {g["seed"]: g for g in red}
-    ma = lambda G: sum(g["ante"] for g in G) / len(G)
-    d = [b["ante"] - R[b["seed"]]["ante"] for b in blue]
-    m = sum(d) / len(d)
-    sd = math.sqrt(sum((x - m) ** 2 for x in d) / (len(d) - 1))
-    losses = {}
-    for g in blue:
-        if not g["won"]:
-            losses[g["ante"]] = losses.get(g["ante"], 0) + 1
-    got = {"mean ante": f"{ma(blue):.2f}", "Red Gold mean ante": f"{ma(red):.2f}", "paired": f"{m:+.2f}",
-           "z": f"{m / (sd / math.sqrt(len(d))):.2f}", "wins": [g["seed"] for g in blue if g["won"]],
-           "near wins": sum(g["near_win"] for g in blue), "losses by ante": [losses.get(a, 0) for a in range(1, 9)]}
-    rec = {"mean ante": "4.38", "Red Gold mean ante": "3.91", "paired": "+0.47", "z": "9.77", "wins": ["XX1IAKXP"],
-           "near wins": 4, "losses by ante": [16, 33, 86, 163, 204, 76, 16, 5]}
-    bad = [f"{k} {got[k]} (record {rec[k]})" for k in rec if got[k] != rec[k]]
-    if bad:
-        return False, "recomputed, differs: " + "; ".join(bad)
-    return True, ("first 600 lines = the 600 eval seeds (in finishing order, as every eval file), fields as the Red "
-                  "file's; recomputed mean ante 4.38 vs 3.91, paired +0.47, z 9.77, 1 win XX1IAKXP, 4 near wins, "
-                  "losses by ante 16/33/86/163/204/76/16/5: all as recorded (L985-987)")
-
-
-def recompute_v6g_blue_b2(work):
-    """B2 (hypotheses-v6.md L988-989) from gold/v6g_t1_s8_blue.jsonl."""
-    L = open(os.path.join(work, "gold/v6g_t1_s8_blue.jsonl"), encoding="utf-8").read().splitlines()
-    g = [json.loads(x) for x in L[1:]]
-    got = {"games": len(g), "wins": [x["seed"] for x in g if x["won"]], "near wins": sum(x["near_win"] for x in g),
-           "blinds/game": f"{sum(x['blinds'] for x in g) / len(g):.2f}"}
-    rec = {"games": 3000, "wins": ["6YVBLGC3", "G4K8XTZL", "257HLXF1", "UT5JR15B", "ILVQPF1D"], "near wins": 11,
-           "blinds/game": "10.95"}
-    bad = [f"{k} {got[k]} (record {rec[k]})" for k in rec if got[k] != rec[k]]
-    if bad:
-        return False, "recomputed, differs: " + "; ".join(bad)
-    return True, ("recomputed 3,000 games, 5 wins 6YVBLGC3 G4K8XTZL 257HLXF1 UT5JR15B ILVQPF1D, 11 near wins, "
-                  "10.95 blinds/game: all as recorded (L988-989)")
-
-
-RECOMPUTE = {"v6g_blue_b1": recompute_v6g_blue_b1, "v6g_blue_b2": recompute_v6g_blue_b2}
+def recomputed(rel):
+    """(claims, mismatches, evidence) of a file in weights/archive/recompute.csv (tools/recompute.py), by the path the
+    record names; (0, 0, "") if no number of the record is computed from it."""
+    global _RECOMP
+    if "_RECOMP" not in globals():
+        _RECOMP = {}
+        p = os.path.join(ARCH, "recompute.csv")
+        for r in (csv.DictReader(open(p, encoding="utf-8")) if os.path.exists(p) else []):
+            for f in r["files"].split():
+                n, bad, docs = _RECOMP.get(f, (0, 0, set()))
+                _RECOMP[f] = (n + 1, bad + (r["match"] != "yes"), docs | {f"{r['doc']} L{r['line']}"})
+    rel = rel[len("archive/"):] if rel.startswith("archive/") else rel
+    n, bad, docs = _RECOMP.get(rel, (0, 0, set()))
+    if not n:
+        return 0, 0, ""
+    lines = sorted(docs, key=lambda d: (d.split(" L")[0], int(d.split(" L")[1])))
+    return n, bad, (f"{n} number(s) of the record recomputed from its per-game lines, "
+                    + ("all match at the record's precision" if not bad else f"{bad} don't match") + " ("
+                    + ", ".join(lines[:4]) + (", ..." if len(lines) > 4 else "") + "; recompute.csv)")
 
 
 def pin(s, T, work, rel_idx, cache):
@@ -705,15 +665,14 @@ def pin(s, T, work, rel_idx, cache):
                     cls.append("round"); evs.append(f"line {hit} matches /{rx}/")
                 else:
                     e["ok"] = False; evs.append(f"no line matches /{rx}/")
-        if "recompute" in checks:
-            okr, evr = RECOMPUTE[checks["recompute"]](work)
-            if okr:
+        if not h.endswith(".pt") and os.path.isfile(h):
+            nrc, bad, evr = recomputed(rel[len("work:"):])
+            if nrc and not bad:
                 cls.append("recomputed"); evs.append(evr)
-                if e["ok"] is False:
-                    e["ok"] = True
-            else:
-                evs.append("not recomputed: " + evr)
-        if not checks or not cls:
+                e["ok"] = True  # the content is the measured content, whatever the file's time
+            elif nrc:
+                evs.append(evr)
+        if not cls:  # nothing else pins it (a recomputed file needs no time: its content is the measured content)
             if mtime_dt(h) <= T:
                 cls.append("path+mtime"); evs.append(f"modified {mtime_dt(h):%Y-%m-%d %H:%M}Z, before the result "
                                                      f"({T:%Y-%m-%d %H:%M})")
@@ -735,6 +694,65 @@ def pin(s, T, work, rel_idx, cache):
         if not e["ok"]:
             e["publish"] = "missing: " + e["ev"] if "iteration" in e["ev"] or "sha256" in e["ev"] else e["publish"]
         out.append(e)
+    return out
+
+
+def record_numbers(where):
+    """The numbers (2 digits or more, or with a decimal point) on the record's line(s) for a result."""
+    m = re.match(r"(docs/\S+) L(\d+)(?:-(\d+))?", where or "")
+    if not m:
+        return None
+    text = open(os.path.join(ROOT, m[1]), encoding="utf-8").read().split("\n")
+    line = " ".join(text[int(m[2]) - 1:int(m[3] or m[2])])
+    nums = set()
+    for t in re.findall(r"\d[\d,]*(?:\.\d+)?", line):
+        t = t.rstrip(",")
+        if len(t.replace(",", "").replace(".", "")) >= 2 or "." in t:
+            nums |= {t, t.replace(",", "")}
+    return nums
+
+
+def section_numbers(section, files):
+    """The record's numbers that tools/recompute.py computes from these files and that its result section reports."""
+    m = re.match(r"(docs/\S+) L(\d+)-(\d+)", section or "")
+    p = os.path.join(ARCH, "recompute.csv")
+    if not m or not os.path.exists(p):
+        return set()
+    rels = {f[len("work:"):].removeprefix("archive/") for f in files}
+    out = set()
+    for r in csv.DictReader(open(p, encoding="utf-8")):
+        if r["doc"] == m[1] and int(m[2]) <= int(r["line"]) <= int(m[3]) and rels & set(r["files"].split()):
+            t = r["recorded"].replace("−", "-").lstrip("+-")
+            if len(t.replace(",", "").replace(".", "")) >= 2 or "." in t:
+                out |= {t, t.replace(",", "")}
+    return out
+
+
+def not_evidential(ents, where, work, section=""):
+    """Addendum v2.1 (COVERAGE-v2.1.md): named files that hold none of the numbers the result reports, when the
+    result's other files pin everything such a file would: the weights (every checkpoint pinned by more than its
+    time: hash, round, git, release, stored eval) and the seeds and date (a per-game file recomputed to the record)."""
+    nums = record_numbers(where)
+    if nums is None:
+        return []
+    nums |= section_numbers(section, [e["file"] for _, e in ents])
+    cks = [e for _, e in ents if e["file"].endswith(".pt")]
+    if any(file_class(e) == "path+mtime only" for e in cks):
+        return []
+    if not any("recomputed" in e["cls"] for _, e in ents):
+        return []
+    out = []
+    for _, e in ents:
+        if e["file"].endswith(".pt") or "recomputed" in e["cls"] or not e["file"].startswith("work:"):
+            continue
+        p = os.path.join(work, e["file"][len("work:"):])
+        if not os.path.isfile(p):
+            continue
+        text = open(p, encoding="utf-8", errors="replace").read()
+        held = sorted(t for t in nums if re.search(r"(?<![\d.:])" + re.escape(t) + r"(?![\d:])", text))  # not in a clock time
+        if not held:
+            out.append((e["file"], "holds none of the result's numbers; weights pinned by the checkpoint(s), seeds and "
+                                   "date by the recomputed per-game file(s)"))
     return out
 
 
@@ -829,6 +847,10 @@ def check_v2(rows, spec, work, rel_idx, refs, online):
         if r["v2_verdict"] == "covered" and mt:
             mtime_rows += 1
         r["v2_class"] = row_class([e for _, e in ents]) if r["v2_verdict"] == "covered" else ""
+        nne = not_evidential(ents, led[n - 1]["outcome_where"], work, r["section"])
+        r["v21_not_evidential"] = " ; ".join(f"{f}: {why}" for f, why in nne)
+        skip = {f for f, _ in nne}
+        r["v21_class"] = row_class([e for _, e in ents if e["file"] not in skip]) if r["v2_verdict"] == "covered" else ""
     with open(TABLE, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, COLS + V2COLS)
         w.writeheader()
@@ -851,6 +873,11 @@ def check_v2(rows, spec, work, rel_idx, refs, online):
     cov = [r for r in oc if r["v2_verdict"] == "covered"]
     print(f"HEADLINE covered = {len(cov)} (v2; v1 {sum(r['verdict'] == 'covered' for r in oc)}): " + ", ".join(
         f"{k} {sum(r['v2_class'] == k for r in cov)}" for k in ORDER))
+    print(f"HEADLINE v2 + addendum v2.1: covered = {len(cov)}: " + ", ".join(
+        f"{k} {sum(r['v21_class'] == k for r in cov)}" for k in ORDER))
+    v1 = [r for r in oc if r["verdict"] == "covered"]
+    print(f"HEADLINE v1: covered = {len(v1)} (their classes under v2: " + ", ".join(
+        f"{k} {sum(r['v2_class'] == k for r in v1)}" for k in ORDER) + f"; not covered under v2 {sum(not r['v2_class'] for r in v1)})")
     pts = [e for e in files.values() if e["file"].endswith(".pt") and "path+mtime" in e["cls"]]
     print(f"path+mtime checkpoints: {len(pts)}; stored eval matches {sum('stored eval' in e['cls'] and 'MISMATCH' not in e['cls'] for e in pts)}, "
           f"no stored value to compare {sum(e.get('stored') == 'none' for e in pts)}, "

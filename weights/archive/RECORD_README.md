@@ -9,14 +9,18 @@ file is published and where, and whether the result is **covered**: everything n
 Nothing was added by hand. The files in the zips are exactly the `files.csv` lines marked `archive: ...`, and
 `files.csv` comes out of `trace.csv` (`tools/trace_table.py check`). The zips were built by `tools/build_archive.py`.
 
-## Two rules, both reported
+## The rules (v1, v2, v2 with its addendum), all reported
 - `COVERAGE.md` (rule v1): a file counts as named if the record names it.
 - `COVERAGE-v2.md` (rule v2, the stricter one about files, the one this record is built to): a file counts as named
   only if something written at measurement time pins it (its round, its hash, a log line, the commit inside it), or
   its modification time shows it wasn't overwritten after the result. The `v2_evidence` column says which, file by
-  file, with the line or field it rests on. `v2_class` gives each covered result's weakest link: hash/round/git/teacher,
-  stored eval (the checkpoint's own stored eval equals the eval its run logged at its round), recomputed (the recorded
-  numbers recompute exactly from the published games), or path+mtime only.
+  file, with the line or field it rests on.
+- `COVERAGE-v2.1.md` (addendum, 2027-01-01): the evidence classes and "named, not evidential". `v2_class` gives each
+  covered result's weakest link: hash/round/git/teacher; stored eval (the checkpoint's own stored eval equals the eval
+  its run logged at its round; for the imitation runs that log sits beside the checkpoint, so the check doesn't catch
+  both being replaced together); recomputed (every number the record reports from a per-game file recomputes from its
+  lines at the record's precision, `recompute.csv`, by `tools/recompute.py`); or path+mtime only. `v21_class` is the
+  same with named files that hold none of the result's numbers left out, where the addendum allows it.
 
 ## How to check a result
 1. Find its row in `trace.csv` (by ledger row `n`, or by id and section).
@@ -37,11 +41,13 @@ Nothing was added by hand. The files in the zips are exactly the `files.csv` lin
 ## What is not here, and why
 - Nothing of the game's: no game files, saves of the game, training games recorded in the game or teacher
   recordings. They are in `files.csv` as `not published: <reason>`, and the results that need them are not covered.
-- Teachers: Balatro Lab (MIT, Ihor Kvasha) at https://github.com/KvashaIhor/balatro-lab, commit
-  `3e09d47ec3fac9c2b65a7f7003348cebd50949d2`; linked, not mirrored, because that repository also holds art taken from
+- Teachers. Balatro Lab (MIT, Ihor Kvasha) at https://github.com/KvashaIhor/balatro-lab, commit
+  `3e09d47ec3fac9c2b65a7f7003348cebd50949d2`: linked, not mirrored, because that repository also holds art taken from
   the game. AnteZero (MIT, namecallfilter) at https://github.com/namecallfilter/antezero, commit
-  `4fe07f771104a811ca8452efd4831b0dbf097e6e`, model `antezero-v0.2.0.pt` sha256
-  `ea28506dc6a7016b73e0f921c5fe2f1b25caab34b9e13e49d9aced9d89ffaef8`. Both are credited as the teachers they were.
+  `4fe07f771104a811ca8452efd4831b0dbf097e6e`, with its model `antezero-v0.2.0.pt` (sha256
+  `ea28506dc6a7016b73e0f921c5fe2f1b25caab34b9e13e49d9aced9d89ffaef8`): mirrored in `teacher-antezero.zip` with its
+  LICENSE, all but `sim/src/data_gen.rs`, a table generated from the game's own files, which its `gen_data.lua`
+  rebuilds from your own copy of the game (the zip's `CREDIT.md` says how). Both are credited as the teachers they were.
 - Files already public (in the repo at a commit, in a GitHub release with the same tensors) are cited, not copied.
 
 ## The zips

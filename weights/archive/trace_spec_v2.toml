@@ -132,5 +132,5 @@ v2_by = "hypotheses-v6.md L659: games_w3600.jsonl to w5250"
 
 [[g]]
 first = 166
-v2_evals = ["work:gold/v6g_t0_s8_blue.jsonl#recompute=v6g_blue_b1", "work:gold/v6g_t1_s8_blue.jsonl#recompute=v6g_blue_b2", "work:gold/blue.txt"]
-v2_by = "gold/v6g_t0_s8_blue.jsonl was extended to 9,000 seeds on 11-24; its first 600 lines are the measured games (recomputed)"
+v2_evals = ["work:gold/v6g_t0_s8_blue.jsonl", "work:gold/v6g_t1_s8_blue.jsonl", "work:gold/blue.txt"]
+v2_by = "gold/v6g_t0_s8_blue.jsonl was extended to 9,000 seeds on 11-24; its games on the 600 eval seeds are the measured games (tools/recompute.py)"
