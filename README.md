@@ -54,8 +54,8 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
 | Bugs found in Balatro's own code | 2, reproduced on the untouched game: Cerulean Bell with an empty hand crashes; an unlock check can skip a locked item until the game is reopened | [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md) (2026-12-29), [`docs/hypotheses-v7.md`](docs/hypotheses-v7.md) (2026-12-17) |
 | Predictions registered before their data | 372 to 2026-12-24: 173 hit, 64 missed, the rest ungraded | [`docs/ledger.md`](docs/ledger.md) |
 
-The seed badge counts [`wins/`](wins/README.md): training and eval wins on profiles with everything unlocked, each replayed on the
-untouched game. They aren't fair-play results ([Limits](#limits)).
+The seed badge counts [`wins/`](wins/README.md): training and eval wins, most on profiles with everything unlocked and 14,197 from a set
+profile (`wins/setups/`: the save profile they were played from), each replayed on the untouched game from where it was played. They aren't fair-play results ([Limits](#limits)).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your own purchased
 copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs

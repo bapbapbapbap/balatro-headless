@@ -25,7 +25,9 @@ ROOT = os.path.dirname(HERE)
 
 # Which model a route came from, by the run folder its wins.jsonl was in. The A/B arms
 # (low/high, off/on) played from v1's weights.
-MODEL = {"v1": "0.1", "low": "0.1", "high": "0.1", "off": "0.1", "on": "0.1", "v2": "0.2", "v2b": "0.3"}
+MODEL = {"v1": "0.1", "low": "0.1", "high": "0.1", "off": "0.1", "on": "0.1", "v2": "0.2", "v2b": "0.3",
+         # the wins-profiles P3 test replayed v7xs-stickers' practice-lists wins from chunks in p3/ (tools/wins_profiles.py)
+         "p3": "v7xs-stickers"}
 DECK = {"b_red": "Red Deck", "b_blue": "Blue Deck", "b_yellow": "Yellow Deck", "b_green": "Green Deck",
         "b_black": "Black Deck", "b_magic": "Magic Deck", "b_nebula": "Nebula Deck", "b_ghost": "Ghost Deck",
         "b_abandoned": "Abandoned Deck", "b_checkered": "Checkered Deck", "b_zodiac": "Zodiac Deck",

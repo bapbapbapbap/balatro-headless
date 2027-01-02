@@ -3,6 +3,14 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2027-01-01: wins-profiles-publish
+### Added
+- The 14,693 training wins played from a set profile and kept by the wins-profiles replay, published as replayed: 14,197 in
+  `wins/setups/cplus2.routes.jsonl.gz`, and the 496 practice-lists wins as everything-unlocked routes in `wins/routes.jsonl`, since P3 held
+  (485 new; no practice-lists setup file, as the wins-profiles task planned). Seeds proven beatable 4,922 to 19,503. The 298 routes of chunks 049 and 061 come with wins-profiles-finish (TC-157).
+### Fixed
+- `train/tally.py` names P3's chunks (`p3/`) as model v7xs-stickers.
+
 ## 2027-01-01: weights-archive
 ### Added
 - The weights archive (a Zenodo record, built here, uploaded as a draft by `upload.sh` in chud's hands): every recorded result traced to the
