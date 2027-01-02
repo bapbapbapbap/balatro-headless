@@ -156,3 +156,80 @@ chud may add his own predictions in a new section before the tests run.
 
 No Barlo, no training, no refit. The order, the goal programs, the turns, `priced`, `prices.json` and the judge stay as they are. The clone at
 `4fe07f7`, `runs/v7xs-add7/`, the judged folders and the saves AGENTS.md lists aren't touched.
+
+## Changed 2027-01-02, the reweight task version 2: moves picked among the game's legal moves, challenge states, AnteZero's sim has no Jokerless, Run95-jokerless trained in our harness; registered before the code
+
+**Whose.** The task's version 2 (`balatro-work/reweight/PROMPT.md`, chat 2027-01-02 ~13:10, item D redesigned ~13:15 after chud's "I have a sim
+tho") is Claude's in chat, reviewed by chud; it replaces the answers chud gave in the Claude Code session, so nothing depends on a session's
+memory. The findings marked "seen in this session" are Claude Code's, read at AnteZero `31184da`. The section of 2027-01-01 above stands as
+committed (5a56117); where this section and it disagree, this one holds.
+
+### Already seen in this session, so not predictions
+
+- **AnteZero's dump reader refuses challenge runs** (`sim/src/dump/read.rs` 262: any dump with a `challenge` field is "a challenge run"), and any
+  rule beyond the deck's and stake's (`read_setup`, 288-295), and a deck the sim doesn't simulate (`Back::from_key(..).filter(is_simulated)`, 257).
+- **At `31184da` AnteZero's sim has no Jokerless, and no challenge at all.** `rl_env.py` `BalatroEnv` and `BalatroVecEnv` check the challenge id
+  against `CHALLENGES` and then set `deck = "b_red"`, dropping it; `set_challenge` is `return None`; the Rust sim has no Jokerless rule (no
+  `jokerless` anywhere in `sim/src`); `Back::Challenge` is "not simulated … needs a challenge's rules" (`sim/src/data.rs` 794-799); `load_starts`
+  answers "challenge {c} not supported" (`sim/src/balatro/mod.rs` 1410). So `train.py`'s `challenge = "jokerless"` trains plain Red Deck runs,
+  jokers included, and the curriculum's `("jokerless", 1)` is the same. Run95 never played Jokerless either way (`stake_only: 8` drops it,
+  `curriculum.py` 18-19).
+- **Run95 is RLBalatro's `Policy`** (`agent/src/antezero_agent/models/rl_policy.py`, built as `train.py` 190 builds it from the checkpoint's
+  `d_model 384, layers 8, heads 12`, `deck_emb` from `all_stakes`). Its `act` samples the action and each card pick (`torch.multinomial`); the
+  agent's `temp 0` plays it greedy (argmax at each of those draws), `temp` 1 samples with the agent's named seeds.
+- **`sim::balatro`'s observation carries state from earlier steps** outside the `Game` (`BalEnv.last_play_blind`, `joker_ordered_in_phase`,
+  `skips_pending`; `sim/src/balatro/mod.rs` 222-243, 660-678), so the adapter keeps one `BalEnv` per run and puts each decision's `Game` in it.
+
+### Changes
+
+- **B. Every move is chosen among the real game's legal moves.** The copy's mask can allow moves the game forbids (most of all in challenge runs,
+  whose rules the sim doesn't have), and an illegal move ends a C+++ attempt unfinished. The adapter takes Run95's best move among the legal moves
+  the harness offers: the sim's mask AND the game's legal moves, for the action and for each card pick. It logs each decision where the sim's own
+  best wasn't legal, counted per run type and reported with R1. Check: a built state where the sim's best move isn't legal in the game picks the
+  next legal one.
+- **C. Challenge states.** AnteZero's files aren't edited. AnteZero has no challenge API at `31184da` (above), so every challenge state is loaded
+  as AnteZero's own convention loads Jokerless (`rl_env.py`: deck `b_red`): the dump is written with deck `b_red`, the challenge's stake, no
+  `challenge` field and the deck's and stake's modifiers, and it holds what the view shows (no jokers in a Jokerless shop, the challenge's
+  eternal jokers, its hand size and money). B keeps the moves legal. First, a report: every rule each of the 20 challenges sets (the game's
+  `challenges.lua`) beside what the dump shows, and every rule that changes what is legal or shown and that the copy can't carry. Fresh-profile
+  states (locked jokers, vouchers and decks; the climb and locks steps) are checked to load; **if they don't, stop and report it.**
+- **D, as version 2 first wrote it, is withdrawn** (the recipe with AnteZero's trainer and sim, the Jokerless lockstep of their sim, J1 and J2),
+  because their sim has no Jokerless (above). Nothing was run for it.
+- **D, redesigned: Run95-jokerless is trained in this repository's harness** (the game's own code, Jokerless included), with the adapter (A to C)
+  running Run95 on it. chud's reason: porting someone else's network into a C+++ agent includes making its Jokerless specialist, as
+  v7xs-jokerless was made from add7.
+  - Rollouts: Jokerless games in the harness, 12 workers, Run95 deciding through the adapter with the same view, dump, resample and legal-move
+    picking as play, sampling (not argmax). **Each Run95 env step is one PPO timestep, stored exactly as their `RolloutBuffer.store_step` stores
+    it** (`ppo.py` 27: obs, mask, action, log-prob with its card picks, value, picks, spec, pick mask). The mask stored is the one the move was
+    sampled under: the copy's mask AND the game's legal moves (B).
+  - Update: their `PPOTrainer.update` and `Policy.evaluate_actions` (`models/rl_policy.py` 484), imported from the pinned clone, unchanged, with
+    Run95's `config.json` hyperparameters; 65,536 steps per update (their 512 envs x 128 steps), spread over the 12 workers. The start is their
+    `init_from` path (`train.py` 219: weights loaded, a fresh optimizer, update 0, the lr schedule from its start). CPU settings: `bf16 = false`,
+    `compile = false`, `fast_opt = false` (`torch.optim.Muon`, the same algorithm as their batched one).
+  - Reward: Run95's own, `reward_mode = "blinds"` (their env's `reward_blind 1.0`, `reward_win 10.0`, `win_log`, `reward_lose_partial`,
+    `reward_skip_deferred`), ported from their Rust to harness events with the source lines cited, and checked per step against their env on the
+    Z3 lockstep games, where both play the same moves. Not v7xs-jokerless's shaping.
+  - The Jokerless copy's deck is `b_red` in training and in play.
+  - Budget: v7xs-jokerless's 106,464 games (`docs/runs/v7xs-jokerless.md`), in games, not hours. The checkpoint kept is the one with the most
+    blinds beaten per game on a held-out Jokerless eval (v7xs-jokerless kept round 980 that way).
+  - Checks before any long run: on one stored batch, `evaluate_actions` before any update gives the stored log-probs and values; one update on a
+    tiny batch lowers their PPO loss; the ported reward equals their env's on the Z3 games; 20 training games play through the adapter with 0
+    illegal moves.
+  - The laptop's timing (F) decides the plan: the hours for 106,464 games from Run95's time per decision on its CPU. The game's files can't go to
+    Kaggle, so it runs on the laptop; if that is too long to be worth it, the number goes to chud, who decides. The budget isn't shrunk silently.
+  - License and credit: Run95-jokerless is chud's fine-tune of an MIT network; AnteZero / ksprague, commit `31184da` and Run95's sha256 are
+    named wherever it appears.
+- **E. The Jokerless slot test** (section 3) is Run95-jokerless against v7xs-jokerless, 1,000 paired seeds, blinds beaten per game (paired
+  difference, 95% interval); if the interval holds 0, v7xs-jokerless keeps the slot. Untrained Run95 is reported beside it.
+- **F. Timing before any plan.** Run95 is timed per decision through the adapter on the laptop (50 games), and the estimates for Z3, the Gold eval
+  (15,000 games a network), the training, the Jokerless test and judged-007 are given in runs and hours from it.
+- **Don't, changed:** nothing is trained but Run95-jokerless, as D says. No change to AnteZero's files, the judge, the order, the programs, the
+  turns, `priced` or `prices.json`.
+
+### Predictions (Claude's, chat 2027-01-02)
+
+- **J2' (65%).** Run95-jokerless beats more blinds per game than v7xs-jokerless on the 1,000 paired seeds, with the 95% interval of the difference
+  above 0.
+- **J3 (60%).** Untrained Run95 beats more blinds per game than v7xs-jokerless on the same seeds (reported beside J2'; it decides nothing).
+
+J1 and J2 of version 2 are withdrawn with the recipe they belonged to, before any code or run.
