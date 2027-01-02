@@ -3,6 +3,13 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2027-01-01: eval-ladder-commit
+### Added
+- `tools/eval_ladder.py` writes the code it ran: the header line gets `"code": {"commit", "dirty"}` (the repo's HEAD, and whether tracked
+  files differed from it), and a resume under another commit or dirty state appends a `{"code", "resumed_after"}` line. Readers take only the
+  lines with a seed, so earlier eval files and tools read as before. Eval files written before this name no commit, and none is filled in
+  for them. Check: `tests/eval_ladder_code_check.py`.
+
 ## 2027-01-01: record-claims
 ### Changed
 - README, llms.txt: the preregistration line no longer says every design and prediction came first; it points to the exceptions logged in

@@ -14,6 +14,9 @@ randomly initialized network of the checkpoint's architecture (N1; --init-seed).
 settings (encoding, action mode, offer and play values) in every case.
 
 Output: one line per game (resumes), with the moves, so every win is a route that replays (wins/README.md).
+The first line is the header: {"run": the settings, "code": {"commit": the repo's HEAD, "dirty": whether tracked files
+differed from it}}. A resume under another commit or dirty state appends a {"code": ..., "resumed_after": N} line,
+N the games already in the file. Readers skip both (they take the lines with a seed).
 
 --challenge ID plays that challenge instead of --back/--stake (stake 1 and the challenge's own deck, as the game's challenge
 menu starts it); --challenges all (or a comma list) plays every one, each on the same seeds, into one file whose lines say
@@ -52,6 +55,17 @@ import traceback
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "train"))
 G = {}
+
+
+def code_state(root=ROOT):
+    """{"commit": HEAD of the repo at root, "dirty": tracked files differ from it}; None for each where git can't say."""
+    import subprocess
+    def git(*args):
+        r = subprocess.run(["git", "-C", root, *args], capture_output=True, text=True)
+        return r.stdout.strip() if r.returncode == 0 else None
+    commit = git("rev-parse", "HEAD")
+    status = git("status", "--porcelain", "--untracked-files=no")
+    return {"commit": commit, "dirty": None if status is None else bool(status)}
 
 
 def build(a):
@@ -497,15 +511,20 @@ def main():
     if chs:                             # likewise; the challenge sets the deck and stake
         run.update(back="b_challenge", stake=1, challenges=chs)
     key = (lambda r: (r["seed"], r.get("challenge"))) if chs else (lambda r: r["seed"])
+    code = code_state()
     done = set()
     if os.path.exists(a.out):
         lines = [json.loads(l) for l in open(a.out) if l.strip()]
         if lines and "run" in lines[0] and lines[0]["run"] != {**run, "games": lines[0]["run"]["games"]}:
             raise SystemExit(f"{a.out} holds another run: {lines[0]['run']}")
         done = {key(r) for r in lines if "seed" in r and not r.get("error")}
+        last = next((r["code"] for r in reversed(lines) if "code" in r), None)
+        if last != code:
+            with open(a.out, "a") as f:
+                f.write(json.dumps({"code": code, "resumed_after": sum(1 for r in lines if "seed" in r)}) + "\n")
     else:
         with open(a.out, "w") as f:
-            f.write(json.dumps({"run": run}) + "\n")
+            f.write(json.dumps({"run": run, "code": code}) + "\n")
     jobs = [(s, c) for c in chs for s in seeds] if chs else seeds
     todo = [j for j in jobs if j not in done]
     print(f"{a.weights} ({a.policy}), " + (f"{len(chs)} challenges" if chs else f"{a.back} stake {a.stake}")
