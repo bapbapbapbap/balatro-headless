@@ -33,9 +33,10 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
 
 ## Next
 
-- **judged-006** (running): the same bot through the same judge, with the list's turns counted in games instead of wall seconds,
-  so the run count belongs to the bot and not the machine. Registered before it started: 7,179 runs, 80% interval 4,752 to
-  16,840 ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), the turns-in-games task).
+- **judged-006** (done, 2027-01-02): the same bot through the same judge, with the list's turns counted in games instead of wall
+  seconds, so the run count belongs to the bot and not the machine. 525 boxes in 4,682 runs, `verify` valid, deal sweep 0 mismatches.
+  Registered before it started: 7,179 runs, 80% interval 4,752 to 16,840, so it came in under the interval
+  ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), Results 2027-01-02).
 - **judged-007**: the agent is a pipeline, so a better network goes into its slot and nothing else changes. AnteZero's Run95
   network (MIT) goes in, and its predicted runs are registered before the attempt.
 - **Cplus3 v1.1**: rules with a Networks board, where anyone's network plays inside this pinned agent and is certified and ranked

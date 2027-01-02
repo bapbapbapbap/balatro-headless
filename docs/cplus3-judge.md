@@ -205,8 +205,10 @@ stopped and it is never resumed on other code. The exact judge commit of each is
 | judged-003 | after #208 | stopped by chud at run 1,371 | **agent changed**: 995 of its 1,371 runs were Erratic deals given up at the deal, which chud doesn't want the bot to do. Changed in erratic-no-reroll (#210); record in `docs/hypotheses-cplusplus.md`. |
 | judged-004 | `cplus3-judge-v1.1`, `--fast` | stopped by chud in run 3,326 (3,325 runs logged, 378 boxes) | **judge fault**: its release (v1.1, `--fast`) has fault 2, the art box (fixed in v1.2). Its log was not verified. |
 | judged-005 | `cplus3-judge-v1.2` | **C+++: all 525 boxes in 4,935 runs**; `verify` valid | the first attempt on v1.2: the untouched game, no `--fast`. [Its result](#result-2026-12-26-judged-005-reaches-c-in-4935-runs-verify-and-the-deal-sweep-pass). |
+| L2 | `cplus3-judge-v1.2` | C+++: all 525 boxes in 5,053 runs; `verify` valid | the clean-room rerun: the released weights, the judge cloned at its tag, on a fresh Linux, walked from `docs/REPRODUCE.md` (2026-12-30/31). Record in `docs/hypotheses-cplusplus.md`, Results 2027-01-01. |
+| judged-006 | `cplus3-judge-v1.2`, agent `0fb9266` | C+++: all 525 boxes in 4,682 runs; `verify` valid; deal sweep 0 mismatches | the order's turns counted in games (2027-01-01/02). Record in `docs/hypotheses-cplusplus.md`, Results 2027-01-02. |
 
-So the attempts played through the judge are 5, judged-005 included. Cplus3's entry for the bot gives that number and links here.
+So the attempts played through the judge are 7, judged-006 included. Cplus3's entry for the bot gives that number and links here.
 
 ## Checks (`tests/cplus3_judge_check.py`, launch check `cplus3-judge`)
 
