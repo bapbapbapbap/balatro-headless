@@ -75,8 +75,8 @@ Everything here stands on the pieces below. Versions are pinned in [`docs/REPROD
 | What | Why it's needed | Who made it, license |
 |---|---|---|
 | **Balatro 1.0.1o** (Windows Steam build) | The game itself: its own Lua code is what runs, read from your purchased copy. None of it is in this repo | LocalThunk and Playstack; not licensed here |
-| **lupa 2.8** | Lets Python run Lua and read its tables. It is how every script here sees inside the game: legal moves, the player's view, the save | Stefan Behnel; MIT-style |
-| **LuaJIT 2.0.5** (git `0bf80b07`) | The Lua runtime inside Balatro's Windows build. lupa ships a newer LuaJIT that hashes strings differently every run, which changes some of the game's picks, so `harness/build_lupa_luajit.sh` rebuilds lupa against 2.0.5 ([why](docs/REPRODUCE.md#why-luajit-205)) | Mike Pall; MIT |
+| **lupa 2.8** | Lets Python run Lua and read its tables. It is how every script here sees inside the game: legal moves, the player's view, the save | Stefan Behnel; MIT |
+| **LuaJIT 2.0.5** (git `0bf80b07`) | The Lua runtime inside Balatro's Windows build. lupa ships a newer LuaJIT that hashes strings differently every run, which changes some of the game's picks, so `harness/build_lupa_luajit.sh` rebuilds lupa against 2.0.5 ([why](docs/REPRODUCE.md#why-luajit-205)) | Mike Pall; MIT. It includes code from Lua 5.1 (Lua.org, PUC-Rio; MIT) and dlmalloc (Doug Lea; public domain) |
 | **LÖVE** (not used) | The engine Balatro ships in. It's replaced by `harness/love_stub.lua`, which turns graphics, audio and input into no-ops so the game's logic runs headless and unchanged | our stub; LÖVE itself is not included |
 | **PyTorch 2.15, NumPy 2.5** | Training and running the policies | PyTorch contributors, NumPy developers; BSD-style and others |
 | **Cython 3.3** | Builds lupa | Cython developers; Apache-2.0 |

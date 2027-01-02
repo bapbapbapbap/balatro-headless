@@ -261,8 +261,8 @@ python3 tally.py
 |---|---|---|
 | Balatro | 1.0.1o-FULL, Windows Steam | `Balatro.exe` SHA-256 `0D75FE16…DE93F47` |
 | LÖVE (the game's runtime) | 11.5 | |
-| LuaJIT | 2.0.5 | git `0bf80b07`, built by `harness/build_lupa_luajit.sh` |
-| lupa | 2.8, rebuilt against LuaJIT 2.0.5 | |
+| LuaJIT | 2.0.5 | git `0bf80b07`, built by `harness/build_lupa_luajit.sh`. Mike Pall, MIT (includes Lua 5.1 code, Lua.org/PUC-Rio, MIT) |
+| lupa | 2.8, rebuilt against LuaJIT 2.0.5 | Stefan Behnel, MIT. Neither is in git (`harness/vendor/`); the build keeps both license files in `vendor/lupa/` |
 | Python | 3.12.3 (WSL, training) and 3.13.18 (development checks) | |
 | PyTorch | 2.15.0+cu132 (CUDA 13.2, cuDNN 9.26.0) | `requirements.txt` |
 | numpy | 2.5.4 (WSL, training; recorded 2026-11-04) | `requirements.txt` |
