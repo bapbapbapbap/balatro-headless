@@ -1403,3 +1403,15 @@ made (`docs/ledger.md`).
   before the rest ran out. The record: "not decided".
 - **Effect:** One call ungraded.
 - **Ledger rows:** 1
+
+## TC-157 (2027-01-01). wins-profiles: the 14,693 kept routes published before P1 is graded
+
+- **Kind:** a step done out of its registered order; no grade, prediction or rule changes (none of kinds A to H fits)
+- **Registered:** `docs/hypotheses-cplusplus.md`, "Added 2027-01-01, the wins-profiles task": publish the kept routes in the same PR that
+  grades P1 to P3.
+- **What happened:** chud asked (2027-01-01 22:23 CST) for the confirmed seeds on the README. The 14,693 routes the replay kept (run.log
+  20:07: 14,693 of 15,016, each replayed on the untouched game from its setup) were merged as replayed (`publish_wins.py --replayed`), with
+  P3's 496 as everything-unlocked routes (P3 held, 496 of 496), 485 of them new. P1 stays ungraded until the 298 routes of chunks 049 and 061
+  are replayed (`balatro-work/wins-profiles-finish/PROMPT.md`); those are published then.
+- **Effect:** Seeds proven beatable 4,922 to 19,503. P1's grade doesn't depend on when the kept routes are published.
+- **Ledger rows:** 0
