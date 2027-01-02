@@ -3,6 +3,46 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2027-01-01: record-claims
+### Changed
+- README, llms.txt: the preregistration line no longer says every design and prediction came first; it points to the exceptions logged in
+  `docs/transparent-changes.md` (TC-001 to TC-156). "Every move replays" now says it is the attempt's moves, not all 2.5 million games.
+- README, AGENTS: the clean-room walk dated 2026-12-30/31 (when it ran), as llms.txt had it.
+- CHANGELOG: entries for #217 to #228.
+
+## 2027-01-01: llms-from-scratch (#228)
+- `llms.txt` rewritten as an index, not a second README, each fact line cited.
+
+## 2027-01-01: wins-profiles (#227)
+### Added
+- `wins/setups/`: the 15,016 training wins played from a set profile become routes replayed from that setup, keyed, stored and counted with it.
+
+## 2027-01-01: readme-limits-match-paper (#226), readme-front-page-2027 (#225)
+### Changed
+- README front page: the claim beside the 2.5 M games, badges that match it, what 100% means, how to check it, a bests table.
+- README Limits in line with the paper's section 10: two finished attempts, the 6.77% caveat, the game's own crash.
+
+## 2027-01-01: wins-backlog (#223), wins-publish-backlog (#224), add7-wins (#222)
+### Added
+- `tools/wins_backlog.sh`, `tools/add7_wins.sh`: unpublished training wins and add7's 15-deck Gold eval wins to routes, replayed fast and
+  untouched before publishing. Seeds proven beatable 1,504 to 4,922. wins/README's "fair play" claim corrected (leak A1).
+
+## 2027-01-01: repo-fixup-2027-01 (#221), cleanroom (#220)
+### Added
+- The clean-room reproduction, registered before its guide (#220) and graded C1 to C10 (#221): L1 and L2 passed.
+- `CITATION.cff`.
+### Changed
+- README Related work and the add7 system card credit arXiv 2610.39049 for `phase_split`, routed credit and the entropy schedule.
+- LICENSE plain MIT so GitHub detects it; the note on Balatro's ownership moved to the README.
+
+## 2026-12-29: turns-in-games (#218), record-current (#219)
+### Changed
+- `train/savelist.py`: the order's turns counted in games, not wall seconds; resume count; a fallback for `train/priced.py`'s StopIteration.
+- Every page in line with judged-005 and the overnight replays (docs only).
+
+## 2026-12-27: card-fixes (#217)
+- `docs/system_card_add7.md`: three wording fixes from the sanity check.
+
 ## 2026-12-26: release-add7
 ### Added
 - GitHub Release `add7-judged-005` (tag at 8437844, `cplus3-judge-v1.2`): `balatro-bot-add7.pt` and `balatro-bot-v7xs-jokerless.pt`, exported by
