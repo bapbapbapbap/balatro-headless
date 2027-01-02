@@ -30,7 +30,9 @@ NAME_KEYS = {"moe_init", "moe_early", "init_weights"}
 RUN_FILE_KEYS = {"warm_start", "agreement_set"}
 # Any other absolute local path left in a string (a key the lists above don't name, in an older run's settings):
 # kept as its last part, as NAME_KEYS are. Linux home and mounted drives, Windows drives and WSL shares.
-LOCAL_PATH = re.compile(r"(?:(?:/home|/mnt|/root|/Users)/|[A-Za-z]:[\\/]|\\\\wsl)[^\s\"',;]*")
+LOCAL_PATH = re.compile(r"(?:(?<![\w/])(?:/home|/mnt|/root|/Users)/|(?<![A-Za-z])[A-Za-z]:(?:\\\\|\\|/)(?!/)|\\\\\\\\wsl|\\\\wsl)[^\s\"',;]*")
+# The same pattern as tools/build_archive.py's LOCAL_PATH (build_archive asserts they match). The lookarounds keep a
+# URL ("https://...") and a word ending in a letter and colon from reading as a Windows drive.
 # Written in two parts so this file passes the repo's identifier check, whose list holds the same prefixes.
 LEAKS = ("LAPTOP", "/ho" + "me/", "/m" + "nt/", "C:\\", "Users")
 

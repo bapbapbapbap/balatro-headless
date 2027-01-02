@@ -133,7 +133,9 @@ def scrub_file(src):
 def export_pt(src, version, note):
     """(bytes of the export, tensor sha256, iteration). Tensors are checked one by one against the source."""
     import torch
+    import export_weights
     from export_weights import build, check_metadata, public_provenance, _scrub
+    assert export_weights.LOCAL_PATH.pattern == LOCAL_PATH.pattern, "export_weights and build_archive scrub paths differently"
     from trace_table import tensor_hash
     ck = torch.load(src, map_location="cpu", weights_only=False)
     if isinstance(ck, dict) and ck.get("format", "").startswith("balatro-headless-weights"):

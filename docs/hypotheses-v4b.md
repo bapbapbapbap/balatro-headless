@@ -73,22 +73,6 @@ survived and 0.0005 on the blind it died in at round 260 (`analysis/v4_sells.py`
 round 160, none at 260), against v4's mid-blind selling. Change 1 did what it was for; the stop caught a
 different fault. The next section is about that fault.
 
-**Added 2027-01-01 (weights archive): evidence lost, and what survives.** The file this section names, "`best.pt` is
-round 240", no longer exists as it was: v4b continued from round 280 (next sections) and overwrote `runs/v4b/best.pt`,
-which has been round 1840 since 2026-11-13 07:57 CST. What survives:
-- `runs/v4b/ckpt_00240.pt`: iteration 240, written 2026-11-10 15:06 CST, before the stop at 15:58; sha256
-  `616e453f3b7495a5a27b955658abaa81808ceb2a22b375cce88dc54e0a032ad4`. It stores `best_eval` 7.63, eval 220's number, so
-  it was written just before round 240's eval ran: the weights that eval measured, the round `best.pt` held when S2
-  was scored. Also `ckpt_00120.pt` (S3; iteration 120, written 2026-11-10 12:41 CST; sha256 `7d924f8a899e5213…`) and
-  `ckpt_00280.pt` (S1; iteration 280; sha256 `7c66b390b52f0747…`), which was written again at 2026-11-11 09:26 CST when
-  the run resumed from it, so its round is pinned but not its bytes at the stop.
-- `runs/v4b/train.log` lines 155, 281, 324 and 325: `[eval 120]` 6.01 blinds, `[eval 240]` 8.31, `[eval 280]` 7.20 with
-  2.555 sells, and the stop, "ALERT 2026-11-10 15:58:30 stopped: eval 280 sold 2.56 jokers per game". The log grew as
-  the run went on (the resumed run logs eval 280 again at line 344); these lines are the ones written at the time.
-
-Not proven: that `ckpt_00240.pt` is byte for byte the `best.pt` of 2026-11-11. That file is lost, and only its round
-(240) is on record. The weights archive publishes the three checkpoints and the log (`run-v4b.zip`).
-
 ## Added 2026-11-11 ~09:25 CST: why v4b's shop network sold, and what it cost (diagnosis after the stop)
 
 Claude's, reviewed by chud. Scripts: `analysis/v4b_drop.py` (the 600 eval games of rounds 240, 260 and 280
@@ -188,3 +172,22 @@ The run is not stopped at round 400; the stall rule decides that.
 The diagnosis and the predictions T1-T3 in the three sections above are Claude's own (model: Claude Fable 5.2,
 `claude-fable-5-2`), reviewed by chud (09:18: "your hypotheses are your own (note your model) and note reviewed by
 me"). The decision to continue is chud's.
+
+## Added 2027-01-01 (weights archive): the S1-S3 section's `best.pt` is lost; what survives
+
+A note on the section "v4b stopped at round 280 on the sell stop; S1-S3 scored" (2026-11-11), added here and not inside
+it, since committed sections are not edited. The file that section names, "`best.pt` is round 240", no longer exists
+as it was: v4b continued from round 280 (the sections after it) and overwrote `runs/v4b/best.pt`,
+which has been round 1840 since 2026-11-13 07:57 CST. What survives:
+- `runs/v4b/ckpt_00240.pt`: iteration 240, written 2026-11-10 15:06 CST, before the stop at 15:58; sha256
+  `616e453f3b7495a5a27b955658abaa81808ceb2a22b375cce88dc54e0a032ad4`. It stores `best_eval` 7.63, eval 220's number, so
+  it was written just before round 240's eval ran: the weights that eval measured, the round `best.pt` held when S2
+  was scored. Also `ckpt_00120.pt` (S3; iteration 120, written 2026-11-10 12:41 CST; sha256 `7d924f8a899e5213…`) and
+  `ckpt_00280.pt` (S1; iteration 280; sha256 `7c66b390b52f0747…`), which was written again at 2026-11-11 09:26 CST when
+  the run resumed from it, so its round is pinned but not its bytes at the stop.
+- `runs/v4b/train.log` lines 155, 281, 324 and 325: `[eval 120]` 6.01 blinds, `[eval 240]` 8.31, `[eval 280]` 7.20 with
+  2.555 sells, and the stop, "ALERT 2026-11-10 15:58:30 stopped: eval 280 sold 2.56 jokers per game". The log grew as
+  the run went on (the resumed run logs eval 280 again at line 344); these lines are the ones written at the time.
+
+Not proven: that `ckpt_00240.pt` is byte for byte the `best.pt` of 2026-11-11. That file is lost, and only its round
+(240) is on record. The weights archive publishes the three checkpoints and the log (`run-v4b.zip`).
