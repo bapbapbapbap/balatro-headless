@@ -233,3 +233,44 @@ committed (5a56117); where this section and it disagree, this one holds.
 - **J3 (60%).** Untrained Run95 beats more blinds per game than v7xs-jokerless on the same seeds (reported beside J2'; it decides nothing).
 
 J1 and J2 of version 2 are withdrawn with the recipe they belonged to, before any code or run.
+
+## Changed 2027-01-02 (later), chud's ruling on G0: G0 failed as written, the fill is noise and is seeded from the view; the raw-logit fallback; "saw what a player sees" narrowed; registered before the code
+
+**Whose.** The ruling is chud's (chat, revised 2027-01-02 13:45; its full text is in chud's `claude/cplus3_networks_board.md`), given after
+Claude Code's report of the G0 pre-test (PR #235). The wording here is Claude Code's. The sections above stand as committed (5a56117, c2e04e1);
+where this section and they disagree, this one holds.
+
+### Already seen, so not predictions
+
+- **The G0 pre-test** (Claude Code, 2027-01-02, on the `reweight` branch at b53d777; not the registered lockstep states): Run95 through the
+  adapter on the real game in process, no dealer, White stake, one seed per deck, 14 games (11 won), 5,601 decisions, 0 dump errors. Each
+  decision was scored twice, with its resample seed and with another: **3 of 5,452 moves differed.** In all three only the `deck` group of
+  Run95's observation differed (`sel`, mask, specs and hand context were equal). The cause is in AnteZero's observation code at `31184da`
+  (`sim/src/balatro/obs.rs`: `write_deck_and_tail` 517-545, `playing_card_features` 118-160). The draw pile is written sorted by rank, suit and
+  center only, so cards tied on that but with a different edition, seal or bonus keep their deck order, which the fill shuffles (2 cases). And the
+  deck zone is never hidden, so under face-down draws the pile's contents depend on which unseen cards the fill puts face down in the hand (1
+  case). The same pre-test counted 60 decisions where the copy's own best move wasn't a game move, and 2 where no action the copy's mask allowed
+  gave a game move.
+
+### Changes
+
+- **G0 is graded as failed, as written.** Its result stands as the fill's measured effect: 3 of 5,452 moves. **The fill is noise, not a leak:**
+  the dump is built from the player's view only, so the fill never touches the true hidden cards; what differs between two fills is a guess, and
+  the guess reaches Run95 only through its own encoding of the deck.
+- **The fill is seeded from the view.** The `resample_hidden` seed is a hash (sha256) of the dump as built from the view reads, before it is
+  loaded, replacing "the run and the decision count" (design 2 of 2027-01-01). The dump holds only view reads and what the adapter carried from
+  the same run's earlier views (the last hand played, the state before a pack, whether a joker reorder was played in this phase). So the agent is
+  a deterministic function of the player's view: same view, same move, and the `same_moves` replay still holds. **G0 isn't rerun:** seeded this
+  way it passes by construction.
+- **No deck-view rebuild, and no change to tie ordering.** Run95's input stays in its own encoding, as AnteZero's `observe` writes it.
+- **The fallback when no game move is one Run95's mask allows.** When no action the copy's mask allows (with its card picks) plays a move the
+  game offers, the adapter plays the game move with the highest raw logit (Run95's action logit before the mask, for the action that game move
+  is: play, discard, a shop or pack slot, a sell or use slot, a joker move), and logs the decision. It replaces "the game's first move". Before
+  this rule is used, the 2 pre-test states where it would have applied are checked for a dump error; any dump error found is fixed in the
+  dump, not covered by the fallback.
+- **"It only ever saw what a player sees" is narrowed** (Already seen of 2027-01-01, the line on `obs_hide_face_down: true`). In training, Run95
+  saw only player information in its hand. Its deck rows carried the relative draw order of tied cards and, under face-down draws, which cards
+  were face down in the hand. This is a fact about AnteZero's training, not about the adapter: in play, the adapter's deck rows hold only the
+  view's unseen pool and a fill seeded from the view.
+- **The build carries on past G0**: the network kinds, the `--agent` config, the tests, the lockstep and timing scripts, handed over to chud as
+  the earlier sections say. R1 is scored as registered; G0 no longer gates it.
