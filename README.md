@@ -15,7 +15,7 @@ games to get here. Every move of that attempt replays on the game's own, untouch
 
 Balatro's profile screen has a completion bar of **525 boxes**: the whole collection (340), a win at Gold Stake, the hardest
 difficulty, on each of the 15 decks, a Gold sticker on each of the 150 jokers, and all 20 challenges. A joker's sticker needs a
-Gold Stake win while holding that joker, and this bot wins at Gold about 7% of the time. We call the full bar **C+++** and made it
+Gold Stake win while holding that joker, and this bot wins at Gold about 7% of the time. We call the full bar **C&#8288;+&#8288;+&#8288;+** and made it
 a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs from a fresh save to all 525.
 
 ## The result
@@ -30,6 +30,17 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
   released weights took a new save to 525 in 5,053 runs. Not independent: same person, same laptop
   ([results](docs/hypotheses-cplusplus.md)).
 - Nothing was trained during the attempt: the frozen policy plays, and a fixed list decides what each run is for (`train/savelist.py`).
+
+## Next
+
+- **judged-006** (running): the same bot through the same judge, with the list's turns counted in games instead of wall seconds,
+  so the run count belongs to the bot and not the machine. Registered before it started: 7,179 runs, 80% interval 4,752 to
+  16,840 ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), the turns-in-games task).
+- **judged-007**: the agent is a pipeline, so a better network goes into its slot and nothing else changes. AnteZero's Run95
+  network (MIT) goes in, and its predicted runs are registered before the attempt.
+- **Cplus3 v1.1**: rules with a Networks board, where anyone's network plays inside this pinned agent and is certified and ranked
+  by runs to 525. It is released as a new version of the rules' Zenodo DOI, with judged-005, the clean-room rerun, judged-006 and
+  judged-007 on the board, each with its boxes-against-runs curve.
 
 ## Check it yourself
 
@@ -56,6 +67,21 @@ a benchmark, [Cplus3](https://github.com/bapbapbapbap/Cplus3): the fewest runs f
 
 The seed badge counts [`wins/`](wins/README.md): training and eval wins, most on profiles with everything unlocked and 14,197 from a set
 profile (`wins/setups/`: the save profile they were played from), each replayed on the untouched game from where it was played. They aren't fair-play results ([Limits](#limits)).
+
+## Built on
+
+Everything here stands on the pieces below. Versions are pinned in [`docs/REPRODUCE.md`](docs/REPRODUCE.md), in the table of versions.
+
+| What | Why it's needed | Who made it, license |
+|---|---|---|
+| **Balatro 1.0.1o** (Windows Steam build) | The game itself: its own Lua code is what runs, read from your purchased copy. None of it is in this repo | LocalThunk and Playstack; not licensed here |
+| **lupa 2.8** | Lets Python run Lua and read its tables. It is how every script here sees inside the game: legal moves, the player's view, the save | Stefan Behnel; MIT |
+| **LuaJIT 2.0.5** (git `0bf80b07`) | The Lua runtime inside Balatro's Windows build. lupa ships a newer LuaJIT that hashes strings differently every run, which changes some of the game's picks, so `harness/build_lupa_luajit.sh` rebuilds lupa against 2.0.5 ([why](docs/REPRODUCE.md#why-luajit-205)) | Mike Pall; MIT. It includes code from Lua 5.1 (Lua.org, PUC-Rio; MIT) and dlmalloc (Doug Lea; public domain) |
+| **LÖVE** (not used) | The engine Balatro ships in. It's replaced by `harness/love_stub.lua`, which turns graphics, audio and input into no-ops so the game's logic runs headless and unchanged | our stub; LÖVE itself is not included |
+| **PyTorch 2.15, NumPy 2.5** | Training and running the policies | PyTorch contributors, NumPy developers; BSD-style and others |
+| **Cython 3.3** | Builds lupa | Cython developers; Apache-2.0 |
+
+The bots it learned from or borrowed from are listed in [Related work](#related-work).
 
 Not affiliated with LocalThunk or Playstack. This repository contains none of the game; it reads the game from your own purchased
 copy. Our [MIT license](LICENSE) covers our tooling and our released weights. Balatro (its code, art, audio, text and name) belongs
@@ -89,8 +115,11 @@ wall time was 6.809 h. In judged-005 the order ended some turns by those seconds
 `fresh-003`, the earlier unjudged save (7,365 runs, played by the bot's own script before the judge; its steps and graded
 predictions are in [`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-24-fresh-003-reaches-c-from-run-1-7365-runs-288-h-of-play-p3-and-p4-hit-p1-and-p2-missed-p5-not-decided)),
 replayed whole on the untouched game on 2026-12-24/25: 0 mismatches, `SAVE 100% PROVEN`. The spread, unjudged: that night 15
-of 18 new saves played by fresh-003's code reached C+++ in 4,508 to 17,432 runs (median 7,671), and 3 stopped on crashes
+of 18 new saves played by fresh-003's code reached C&#8288;+&#8288;+&#8288;+ in 4,508 to 17,432 runs as played, and 3 stopped on crashes
 ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md#results-2026-12-29-the-overnight-saves-of-2026-122425-18-new-saves-from-run-1-and-three-untouched-replays-15-saves-reached-c-3-stopped-on-crashes)).
+Those counts include 268 to 1,981 runs per save given up at the deal. With the give-ups taken out, judged-005 added, and the crashed
+saves counted as cut short, the median is 7,179 runs and 80% fall between 4,752 and 16,840 (prediction T1 for judged-006, in the
+turns-in-games section of the same file).
 
 </details>
 
@@ -118,10 +147,10 @@ whole save replays the same way, in order from a new profile: `train/verify_game
 | 2026-12-13 | Gold Stake on all 15 decks at 1,016/15,000 = 6.77% | add7, a student of AnteZero v0.2.0 |
 | 2026-12-14 | Completionist+ (Gold on every deck) from a new save, proven: 626 runs, 0 mismatches | add7 |
 | 2026-12-21 | Every challenge won at least once, Jokerless by `v7xs-jokerless` in training (23 wins, replayed) | add7 and v7xs-jokerless |
-| 2026-12-23 | First C+++ on one save: 10,487 runs, 18.6 h; fast replay passed | add7 and v7xs-jokerless |
-| 2026-12-24 | C+++ from run 1 (fresh-003, unjudged, with give-ups at the deal): 7,365 runs, 2.88 h | add7 and v7xs-jokerless |
+| 2026-12-23 | First C&#8288;+&#8288;+&#8288;+ on one save: 10,487 runs, 18.6 h; fast replay passed | add7 and v7xs-jokerless |
+| 2026-12-24 | C&#8288;+&#8288;+&#8288;+ from run 1 (fresh-003, unjudged, with give-ups at the deal): 7,365 runs, 2.88 h | add7 and v7xs-jokerless |
 | 2026-12-25 | fresh-003, c07 and c08 replayed whole on the untouched game: 0 mismatches, bar 100% | add7 and v7xs-jokerless |
-| 2026-12-26 | C+++ proven through the judge (judged-005, self-judged): 4,935 runs, 6.809 wall hours; verify passed on the untouched game | add7 and v7xs-jokerless |
+| 2026-12-26 | C&#8288;+&#8288;+&#8288;+ proven through the judge (judged-005, self-judged): 4,935 runs, 6.809 wall hours; verify passed on the untouched game | add7 and v7xs-jokerless |
 
 Since 2026-11-01, designs and predictions have been committed before their code or data
 ([`docs/hypotheses.md`](docs/hypotheses.md)); every exception found, such as a call first made in chat or a rule changed after
@@ -158,14 +187,14 @@ speed. Where a limit can be removed, it says how.
   the untouched game, so the seeds are beatable; the fair-play results are the judged attempts ([`wins/`](wins/README.md)).
 - **A crash in the game's own code can end an attempt.** Balatro 1.0.1o crashes when the Cerulean Bell meets an empty
   hand. The judge journals each move before playing it, so a restart replays the crashing move and crashes again, though
-  C+++ says an attempt resumes after a crash (read from the judge's code, not tried). 2 of the 1,526 Fragile runs on record
+  C&#8288;+&#8288;+&#8288;+ says an attempt resumes after a crash (read from the judge's code, not tried). 2 of the 1,526 Fragile runs on record
   crashed and an attempt plays about 76, so about 1 attempt in 10 would meet it; neither finished attempt did
   ([`docs/hypotheses-cplusplus.md`](docs/hypotheses-cplusplus.md), "The `settle` crash"). The fix: a rule for crashes in
-  the game itself, in a new version of the C+++ rules.
+  the game itself, in a new version of the C&#8288;+&#8288;+&#8288;+ rules.
 - **The joker rule's prices come from earlier play** of the same bot on 12 copies of an earlier save. No seed carries over,
   but the bot didn't start knowing nothing.
 - **add7 is a student of AnteZero.** Trained from random weights on AnteZero v0.2.0's Gold games (MIT), then on more decks.
-  The C+++ machinery around it (the list, its order, a program for each goal) is this project's.
+  The C&#8288;+&#8288;+&#8288;+ machinery around it (the list, its order, a program for each goal) is this project's.
 - **Simulated profiles.** The game's own code runs headless and every run replays on the untouched game, but the saves are
   simulated profiles, not a Steam profile, so no Steam achievements.
 - **Earlier saves gave up deals.** fresh-003 (Cplus3 entry 001) and the overnight saves ran code that gave up Erratic deals
@@ -194,7 +223,7 @@ speed. Where a limit can be removed, it says how.
 
 - [`docs/REPRODUCE.md`](docs/REPRODUCE.md): the one guide: setup, the evidence, one command per result.
 - [`docs/cplus3-judge.md`](docs/cplus3-judge.md): the judge and every attempt played through it, judged-005 included.
-- [`docs/cplus3-first.md`](docs/cplus3-first.md): the first C+++, its fingerprints and its replays.
+- [`docs/cplus3-first.md`](docs/cplus3-first.md): the first C&#8288;+&#8288;+&#8288;+, its fingerprints and its replays.
 - [`wins/`](wins/README.md): every beaten seed (all models, all stakes) and the route format.
 - [`docs/hypotheses.md`](docs/hypotheses.md): every registration since 2026-11-01, with its results; the exceptions are in
   [`docs/transparent-changes.md`](docs/transparent-changes.md).
