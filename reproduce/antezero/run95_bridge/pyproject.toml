@@ -1,0 +1,14 @@
+[project]
+name = "run95-bridge"
+version = "0.1.0"
+description = "AnteZero's sim::balatro environment (namecallfilter/antezero 31184da, MIT) with a Game loaded from a state dump; ours, for balatro-headless's Run95 adapter"
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.0"]
+
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[tool.maturin]
+module-name = "run95_bridge"
+features = ["pyo3/extension-module"]

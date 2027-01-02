@@ -1,0 +1,27 @@
+# run95_bridge: AnteZero's sim::balatro environment with a Game put in it from a state dump (docs/hypotheses-reweight.md, design 2).
+#
+# AnteZero is not ours: namecallfilter/antezero (https://github.com/namecallfilter/antezero, MIT), branch run95-gcp, pinned at
+# 31184da5315839aef26db86d3e49b90393e4899d. Its `sim` crate is a path dependency on that clone, which sits beside this repository's
+# clone as ~/balatro/antezero-run95 (reproduce/antezero/run95_setup.sh checks its commit). None of its code is copied here.
+# Ours (Claude's, reviewed by chud): this crate.
+[package]
+name = "run95-bridge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+name = "run95_bridge"
+crate-type = ["cdylib"]
+
+[dependencies]
+sim = { path = "../../../../antezero-run95/sim" }
+pyo3 = { version = "0.30", features = ["abi3-py310"] }
+numpy = "0.30"
+
+[profile.release]
+opt-level = 3
+codegen-units = 16
+
+[workspace]
