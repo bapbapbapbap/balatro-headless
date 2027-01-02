@@ -195,8 +195,8 @@ bash train/launch.sh <run> --work ~/balatro-work           # the run
 | The saves: `cplus1`, `cplus2`, `cplus2u` and the 36 `base-*` saves | chud's work folder, `saves/` | **not yet** |
 | The C+++ saves: `fresh/fresh-003` (from run 1), and `cplus3/cpp3-006` with its copies c07 and c08 (fingerprints in `docs/cplus3-first.md` and `docs/hypotheses-cplusplus.md`) | chud's work folder, `saves/` | **not yet** |
 | `v7xs-jokerless` best.pt (plays the Jokerless challenge in every save) | GitHub Release `add7-judged-005` | yes |
-| Gold eval files behind the rate tables | chud's work folder, `gold/` and `runs/v6g/` | **not yet** |
-| Experiment outputs (reports, `result.json`) | chud's work folder, `experiments/<name>/` | **not yet** |
+| Every checkpoint and eval file a recorded result was measured on, where the record names it: the Gold eval files, experiment outputs, run logs, per-seed eval files (`weights/archive/files.csv`) | the weights archive (Zenodo; `weights/README.md`) | yes, from 2027-01-01 |
+| Gold eval files and experiment outputs the record doesn't name for any result | chud's work folder, `gold/`, `experiments/<name>/` | **not yet** |
 | Teacher games (Balatro Lab, AnteZero) | chud's work folder; regenerable by the commands in `reproduce/` | no (regenerable) |
 
 Publishing what is marked **not yet** is owed work, not a decision of this guide. Until then, the commands below
@@ -220,6 +220,8 @@ Run from `~/balatro/balatro-headless` with the venv active. `$SRC` is `~/balatro
 | C+++ from a fresh save (`fresh-003`, 7,365 runs, all 525 boxes): the untouched replay PASSED, 0 mismatches, `SAVE 100% PROVEN` (2026-12-24/25, work folder `overnight/proof-fresh-003.out`) | `python3 train/verify_games.py --src $SRC --save ~/balatro-work/saves/fresh/fresh-003.jsonl --full` | the game, the save |
 | The first C+++ (cpp3-006 then copy c08, 10,487 runs; c07, 11,563): fast and untouched replays PASS, 0 mismatches (`docs/cplus3-first.md`, Result 2026-12-24/25) | `bash analysis/cplus3_first/replay_full.sh full` (`fast` for the stripped replay) | the game, the saves and `replay_full.py` in the work folder's `cplus3-proof/` |
 | Each finished experiment's predictions, scored (save-baseline, cplusplus-baseline, rehearsal-test, unlock-run) | `python3 tools/experiment.py score <name> --work ~/balatro-work` (or `run`, to play it again from the start) | the game, the experiment's outputs |
+| Which results a stranger can check from public files, and on what evidence: covered v1 40, v2 87 of 242 (`weights/archive/trace.csv`, rules `weights/archive/COVERAGE*.md`) | `python3 tools/trace_table.py build`, then `check --work ~/balatro-work --releases <folder of the releases' .pt files>` | this repository; the work folder (chud's machine) for the file checks |
+| The record's numbers recompute from the published per-game eval files: 389 numbers, all match at the record's precision (`weights/archive/recompute.csv`) | unzip the weights archive's `run-*`, `evals-*` and `experiments` zips into one folder, then `python3 tools/recompute.py --work <folder> --out <file>` | the weights archive; no game |
 | Balatro Lab reproduced on the game's own code (70.8% on its own seeds; scoring 4,143/4,143) | [`reproduce/balatro_lab/README.md`](../reproduce/balatro_lab/README.md) | Balatro Lab's code, pinned |
 | AnteZero's sim matches the game (600/600 bot games move for move) | [`reproduce/antezero/README.md`](../reproduce/antezero/README.md), Z3 | AnteZero's code and weights, pinned |
 | The record's calls: 372 made, 173 hit and 64 missed of 237 graded, Brier 0.1897 over the 183 with a probability (`docs/ledger.md`, to 2026-12-24) | `python3 tools/ledger_check.py` (checks every quote against the record, then prints the counts) | this repository; `git fetch origin tag archive-branch-growth-options` for v6 V1-V4 |

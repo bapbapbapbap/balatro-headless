@@ -3,6 +3,20 @@
 Dates are YYYY-MM-DD. Everything before 2026-11-25 (tooling versions 0.1.0 to 0.13.x and the unreleased v4-v6 work)
 is in the CHANGELOG at the tag `archive-2026-11-25` (`git show archive-2026-11-25:CHANGELOG.md`).
 
+## 2027-01-01: weights-archive
+### Added
+- The weights archive (a Zenodo record, built here, uploaded as a draft by `upload.sh` in chud's hands): every recorded result traced to the
+  files it was measured on, and those files published. `tools/trace_table.py` (the trace table, `weights/archive/trace.csv`, one row per
+  ledger line; its check writes `files.csv`), `tools/recompute.py` (389 numbers of the record recomputed from the per-game eval files, all
+  matching; `recompute.csv`), `tools/build_archive.py` (the zips from `files.csv`, with the identifier check inside every exported `.pt`).
+- The coverage rules: `weights/archive/COVERAGE.md` (v1, 40 of 242 covered), `COVERAGE-v2.md` (v2, 87), `COVERAGE-v2.1.md` (the evidence
+  classes and "named, not evidential"; 87, the same split). `RECORD_README.md`, the archive's own README.
+- `docs/hypotheses-v4b.md`: a dated note on the section that scored S1-S3: the `best.pt` it names was overwritten; what survives.
+### Changed
+- `train/export_weights.py`: keeps each tensor's dtype as the checkpoint holds it, removes any local path left in a string, takes a bare
+  state dict's metadata from `--meta-from`, and checks against a local identifier list (`--identifiers`).
+- `weights/README.md`, README, `docs/REPRODUCE.md` sections 4 and 5: the archive, its rules and counts, and the two commands.
+
 ## 2027-01-01: eval-ladder-commit
 ### Added
 - `tools/eval_ladder.py` writes the code it ran: the header line gets `"code": {"commit", "dirty"}` (the repo's HEAD, and whether tracked

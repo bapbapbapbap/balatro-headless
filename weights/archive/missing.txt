@@ -1,0 +1,6 @@
+# Rule v2: named files that are not there, or not pinned (COVERAGE-v2.md).
+work:teach_v6  (row 92): modified 2026-11-22 04:50Z, after the result (2026-11-18 23:17): may be overwritten
+work:teach_v6  (row 100): modified 2026-11-22 04:50Z, after the result (2026-11-18 23:17): may be overwritten
+work:teach_v6  (row 106): modified 2026-11-22 04:50Z, after the result (2026-11-20 11:09): may be overwritten
+work:teach_v6  (row 107): modified 2026-11-22 04:50Z, after the result (2026-11-20 11:09): may be overwritten
+work:teach_v6  (row 108): modified 2026-11-22 04:50Z, after the result (2026-11-20 11:09): may be overwritten

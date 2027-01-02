@@ -1,0 +1,649 @@
+# The files each outcome row of docs/ledger.csv (main 5d0ea41) was measured on, as the record names them.
+# Read by hand from the result sections (and the run pages and experiment forms they point to); one [[g]] per result
+# section, with the ledger rows it scores. tools/trace_table.py build turns it into trace.csv; `check` tests it.
+#
+# A file is written as
+#   work:<path>          chud's work folder (balatro-work/, never in git); * globs; #round=N and #sha256=<prefix> are
+#                        what the record says the file must be, and the check tests them
+#   repo:<path>@<ref>    in git at that tag or commit
+#   release:<tag>/<file> a GitHub release of the repo
+#   teacher:<name>       another project's policy (not ours)
+# ckpt / evals list what the record NAMES. Where it names no file: ckpt_none (no policy of ours was measured: why) or
+# ckpt_unrecorded / evals_unrecorded (what the record says instead of a file). No fallback to best.pt or final.pt:
+# a best.pt is listed only where the record itself says best.pt.
+# *_src: where the name was read: "L<n>" is a line of the row's own record file; otherwise file:line.
+# found: files on the laptop that fit but that the record does NOT name; shown, never counted.
+# commit: the code that measured it, as the record names it (or "provenance": read from the named in-run log's run,
+# allowed only for evals made by the training run itself).
+
+[[g]]
+rows = [31, 33, 35, 37]
+section = "docs/hypotheses-moe2.md L231-299"
+ckpt = ["repo:weights/balatro-bot-moe2-pins0.pt@archive-2026-11-25"]
+ckpt_src = "L237-238 (\"released as weights/balatro-bot-moe2-pins0.pt\"; the round-1042 eval)"
+evals_unrecorded = "the early pin's counters (1,005 chances, 1 Full House) and the routing counts 81/5/0 at rounds 120/900/1042: no data file named (L239 points to moe2_evaluation.md, a write-up)"
+commit = "provenance"
+note = "Rows 35 and 37 are the 11-05 'on course to fail' projections, scored on the same eval."
+
+[[g]]
+rows = [38, 39, 40, 41, 42]
+section = "docs/hypotheses-moe2.md L377-444"
+ckpt = ["repo:weights/balatro-bot-moe2-pins0.pt@archive-2026-11-25"]
+ckpt_src = "L379 (`pins0.pt`)"
+evals = ["work:paired_moe2.jsonl"]
+evals_src = "L379"
+commit_unrecorded = "the paired run's code commit isn't named (scorer analysis/score_paired.py, L381)"
+
+[[g]]
+rows = [46]
+section = "docs/hypotheses-v4.md L166-254"
+ckpt_none = "checks of the code before training (tests/v4_*.py on 8 published wins), no policy"
+evals_unrecorded = "the checks' output isn't saved; L248-252 name the test scripts only"
+commit_unrecorded = "branch v4 (L168), no commit"
+rerunnable = "yes: the tests are in git and the 8 wins are published"
+
+[[g]]
+rows = [55, 56, 57]
+section = "docs/hypotheses-v4b.md L43-75"
+ckpt = ["work:runs/v4b/best.pt#round=240"]
+ckpt_src = "L47 (\"`best.pt` is round 240\"; S2's 8.31 at round 240)"
+ckpt_unrecorded = "S1 (eval 280) and S3 (eval 120) read other rounds' evals: no weights file named"
+evals_unrecorded = "the eval table L49-62 names no file (the stop message is quoted from the run's log, unnamed)"
+commit_unrecorded = "the reorganized trainer (L45), no commit"
+note = "v4b trained on to round 1840 afterwards, so runs/v4b/best.pt is no longer round 240: the check tests the round."
+
+[[g]]
+rows = [74, 75, 76, 77, 78, 79, 82]
+section = "docs/hypotheses-reproduce.md L132-155"
+ckpt = ["teacher:Balatro Lab (hand play, shop, packs, blinds by arm)"]
+ckpt_src = "L137-144 (arms A1-A5 use Balatro Lab's decisions)"
+ckpt_unrecorded = "arm A0, v4b: the section says \"v4b alone\" and no weights file"
+evals = ["repo:reproduce/balatro_lab/results/2026-11-15@5d0ea41"]
+evals_src = "L135 (\"Data: `reproduce/balatro_lab/results/2026-11-15/`\")"
+commit_unrecorded = "not named in the section"
+found = ["work:v4b_best_weights.pt (reproduce/balatro_lab/README.md: made for test R)"]
+
+[[g]]
+rows = [80, 81, 87, 88, 89]
+section = "docs/hypotheses-v5.md L90-116"
+ckpt_unrecorded = "in-run evals at rounds 0-260 (L98-101); no weights file named"
+evals = ["work:runs/v5/train.log"]
+evals_src = "L98 (\"from runs/v5/train.log\")"
+commit = "provenance"
+
+[[g]]
+rows = [83, 84, 85, 86]
+section = "docs/hypotheses-v5.md L55-84"
+ckpt_unrecorded = "\"v4b's exported best.pt rebuilt as a checkpoint\" (L73): no file name"
+evals_unrecorded = "tests/v5_play_check.py's output isn't saved (cloud)"
+commit = "outcome"
+commit_src = "L57 (\"Code on branch `v5` (this commit)\": the commit that wrote the section)"
+found = ["work:v4b_best_weights.pt"]
+
+[[g]]
+rows = [91]
+section = "docs/hypotheses-v6.md L89-111"
+ckpt = ["teacher:Balatro Lab (bridge check)"]
+ckpt_src = "L94-108"
+evals_unrecorded = "the bridge check's output (cloud) isn't saved"
+commit = "ad33019"
+commit_src = "L91"
+
+[[g]]
+rows = [92, 100]
+section = "docs/hypotheses-v6.md L112-166"
+ckpt = ["teacher:Balatro Lab (the teacher data run)"]
+ckpt_src = "L116-118"
+evals = ["work:teach_v6"]
+evals_src = "L117 (`balatro-work/teach_v6/`, read by `teach.py --report`)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [99, 101, 102, 103, 104]
+section = "docs/hypotheses-v6.md L325-376"
+ckpt_unrecorded = "stage 1's kept weights: the section names the folder `balatro-work/runs/v6/` and \"Kept pass 8\" (L329-331), no file"
+evals_unrecorded = "the temperature-1 eval and agreement (L331-333): no file named"
+commit = "8a11d21"
+commit_src = "L329"
+found = ["work:runs/v6/train.log", "work:runs/v6/best.pt"]
+
+[[g]]
+rows = [106, 107, 108]
+section = "docs/hypotheses-v6.md L325-376"
+ckpt = ["teacher:Balatro Lab in its own simulator, and in our game"]
+ckpt_src = "L346"
+evals = ["work:lab_on_teach600.jsonl", "work:teach_v6", "work:bell_f1c"]
+evals_src = "L346 (`lab_on_teach600.jsonl`), L347-348 (our game before and after F1: teach_v6, bell_f1c)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [110, 111]
+section = "docs/hypotheses-v6.md L325-376"
+ckpt = ["teacher:Balatro Lab (F1c reruns)"]
+ckpt_src = "L341"
+evals = ["work:bell_f1c"]
+evals_src = "L341 (`balatro-work/bell_f1c/`)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [112, 113, 114, 115]
+section = "docs/hypotheses-v6.md L325-376"
+ckpt = ["teacher:Balatro Lab (ablations K1-K4)"]
+ckpt_src = "L354"
+evals = ["work:ablate_k.jsonl"]
+evals_src = "L354 (`ablate_k.jsonl`)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [109]
+section = "docs/hypotheses-v6.md L238-255"
+ckpt = ["teacher:Balatro Lab (game DNM59TTX, cloud)"]
+ckpt_src = "L240"
+evals_unrecorded = "a cloud rerun of one game; no file"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [119, 120, 121]
+section = "docs/hypotheses-v6.md L449-495"
+ckpt = ["work:runs/v6/best.pt"]
+ckpt_src = "L456 (\"stage 1 `best.pt`\")"
+evals = ["work:step1.txt", "work:step1/m1_t1.jsonl", "work:step1/m1_t0.jsonl", "work:step1/m1_t0.5.jsonl"]
+evals_src = "L453 (`balatro-work/step1.txt`, `balatro-work/step1/m1_t*.jsonl`)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [122, 123, 124]
+section = "docs/hypotheses-v6.md L449-495"
+ckpt_unrecorded = "M2: \"warm start, kept pass 7\" (L459); step1.txt names the run v6m2 but no weights file"
+evals = ["work:step1.txt"]
+evals_src = "L453; step1.txt lines 17-20 hold v6m2's passes and eval"
+commit = "provenance"
+found = ["work:runs/v6m2/best.pt (line 1 of step1/m2_t0.jsonl, the delivery score, which is not a ledger row)"]
+
+[[g]]
+rows = [125, 126, 127]
+section = "docs/hypotheses-v6.md L449-495"
+ckpt_unrecorded = "the scaling arms 450 and 900 (L461): no run or weights file named; step1.txt calls them v6c450, v6c900"
+evals = ["work:step1.txt"]
+evals_src = "L453; step1.txt lines 21-28 and 39-42"
+commit = "provenance"
+found = ["work:runs/v6c450/best.pt", "work:runs/v6c900/best.pt"]
+
+[[g]]
+rows = [128, 129]
+section = "docs/hypotheses-v6.md L496-525"
+ckpt = ["teacher:Balatro Lab (teacher run 3)"]
+ckpt_src = "L501"
+evals = ["work:teach_v6/games_w*.jsonl"]
+evals_src = "L501 (`teach_v6/games_w1800.jsonl` to `w3450`)"
+commit_unrecorded = "\"same code and bridge as the second run\" (L489), no commit"
+
+[[g]]
+rows = [130, 131, 132, 133, 134]
+section = "docs/hypotheses-v6.md L526-573"
+ckpt = ["work:runs/v6e/best.pt", "work:runs/v6eb/best.pt"]
+ckpt_src = "step2.txt (named at L528) and line 1 of step2/v6e_t0.jsonl, v6eb_t0.jsonl (named at L529): run.weights"
+evals = ["work:step2.txt", "work:runs/v6e/train.log", "work:runs/v6eb/train.log", "work:step2/v6e_t0.jsonl", "work:step2/v6eb_t0.jsonl"]
+evals_src = "L528-529"
+commit = "provenance"
+note = "E1-E3 are the runs' own temperature-1 evals (train.log); E4 and the delivery numbers are the t0 files."
+
+[[g]]
+rows = [135, 136]
+section = "docs/hypotheses-v6.md L657-665"
+ckpt = ["teacher:Balatro Lab (teacher run 4)"]
+ckpt_src = "L659"
+evals = ["work:teach_v6/games_w*.jsonl"]
+evals_src = "L659 (`teach_v6/games_w3600.jsonl` to `w5250`)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [140, 141, 142, 143]
+section = "docs/hypotheses-v6.md L630-656"
+ckpt = ["work:runs/v6e/best.pt"]
+ckpt_src = "L632 (\"from v6e's `best.pt`\")"
+evals_unrecorded = "test G's output (cloud) isn't named"
+commit = "b819d47"
+commit_src = "L635"
+
+[[g]]
+rows = [144]
+section = "docs/hypotheses-v6.md L630-656"
+ckpt = ["work:runs/v6e/best.pt", "teacher:Balatro Lab (on the student's death rounds)"]
+ckpt_src = "L632, L646"
+evals_unrecorded = "analysis/test_t_teacher_on_deaths.py's output isn't named; it reads v6e's first 12 t0 ante-1 losses (file not named here)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [145, 146, 147]
+section = "docs/hypotheses-v6.md L666-700"
+ckpt = ["work:runs/v6d-r1/best.pt", "work:runs/v6dt/best.pt"]
+ckpt_src = "step3.txt (named at L669) and line 1 of dagger/r1_t0.jsonl, dagger/twin_t0.jsonl: run.weights"
+evals = ["work:step3.txt", "work:dagger/r1_t0.jsonl", "work:dagger/twin_t0.jsonl"]
+evals_src = "L669-670"
+commit = "e0ff1f5"
+commit_src = "L668"
+
+[[g]]
+rows = [148, 149, 150]
+section = "docs/hypotheses-v6.md L722-735"
+ckpt = ["work:runs/v6dt/best.pt"]
+ckpt_src = "gold/s.txt (named at L724) and line 1 of gold/v6dt_t0_s8.jsonl: run.weights"
+evals = ["work:gold/v6dt_t0_s8.jsonl", "work:gold/s.txt"]
+evals_src = "L724"
+commit = "7849069"
+commit_src = "L724"
+
+[[g]]
+rows = [151, 152, 153, 154, 155]
+section = "docs/hypotheses-v6.md L794-815"
+ckpt = ["work:runs/v6dt/best.pt"]
+ckpt_src = "gold/x.txt (named at L796) and line 1 of the four eval files: run.weights"
+evals = ["work:gold/x_s7.jsonl", "work:gold/x_s8.jsonl", "work:gold/x.txt", "work:gold/v6dt_t0_s7.jsonl", "work:gold/v6dt_t0_s8.jsonl"]
+evals_src = "L796-797"
+commit = "c352a15"
+commit_src = "L796"
+
+[[g]]
+rows = [159, 160]
+section = "docs/hypotheses-v6.md L902-927"
+ckpt = ["work:runs/v6g/best.pt#round=660#sha256=4462f80e4b41fb9e"]
+ckpt_src = "L904 (\"v6g best.pt (round 660, sha256 4462f80e4b41fb9e...)\")"
+evals = ["work:gold/v6g_t0_s1.jsonl", "work:gold/v6g_t0_s8.jsonl", "work:gold/v6g_white_gold.txt"]
+evals_src = "L905-906"
+commit = "1fcc1c1"
+commit_src = "L904"
+
+[[g]]
+rows = [162, 163]
+section = "docs/hypotheses-v6.md L902-927"
+ckpt = ["work:runs/v6g/best.pt#round=660#sha256=4462f80e4b41fb9e"]
+ckpt_src = "L904"
+ckpt_unrecorded = "v6dt White, the other side of the pairing (L908-916): no weights file named in this section"
+evals = ["work:gold/v6g_t0_s1.jsonl", "work:gold/v6g_white_gold.txt"]
+evals_src = "L905-906"
+evals_unrecorded = "v6dt's White t0 file, paired against (L916): not named here"
+commit = "1fcc1c1"
+commit_src = "L904"
+found = ["work:dagger/twin_t0.jsonl (v6dt's t0 White eval, named at hypotheses-v6.md L670)"]
+
+[[g]]
+rows = [164, 165]
+section = "docs/hypotheses-v6.md L953-966"
+ckpt = ["work:runs/v6dt/best.pt"]
+ckpt_src = "line 1 of gold/v6dt_t0_s1_noskip.jsonl (named at L955): run.weights"
+evals = ["work:gold/v6dt_t0_s1_noskip.jsonl", "work:gold/skip_test.txt"]
+evals_src = "L955"
+commit = "8f8cbe4"
+commit_src = "L955"
+note = "S1 (row 165) also compares with v6dt 273 and v6g 174, files not named in this section."
+
+[[g]]
+rows = [166, 167, 168]
+section = "docs/hypotheses-v6.md L980-992"
+ckpt = ["work:runs/v6g/best.pt#round=660"]
+ckpt_src = "gold/blue.txt (named at L982) and line 1 of the two eval files: run.weights"
+evals = ["work:gold/v6g_t0_s8_blue.jsonl", "work:gold/v6g_t1_s8_blue.jsonl", "work:gold/blue.txt"]
+evals_src = "L982"
+commit = "54f2371"
+commit_src = "L982"
+
+[[g]]
+rows = [169]
+section = "docs/hypotheses-v6.md L1002-1043"
+ckpt = ["work:runs/v6g/best.pt#round=660#sha256=4462f80e4b41fb9e85ec9f69a48dc3bf1ac35099d3c3a6f3213b8535aa909106"]
+ckpt_src = "L1005"
+evals_unrecorded = "the even_9000 t0 eval files of the 63 cells: L1006-1007 name the folder `balatro-work/gold/`, not the files"
+commit_unrecorded = "even_9000.sh's commit isn't named (ec0c051, L1020, is the verification's)"
+found = ["work:gold/even_9000.txt"]
+
+[[g]]
+rows = [170, 171, 172, 173]
+section = "docs/hypotheses-v6.md L1129-1179"
+ckpt = ["work:runs/v6g/ckpt_00660.pt#round=660", "work:runs/v6gd/ckpt_00660.pt#round=660"]
+ckpt_src = "L1133-1135 (\"v6g's `ckpt_00660`\", \"v6gd's `ckpt_00660`\")"
+evals = ["work:gold/score_v6gd.py", "work:gold/v6g_t0_s8_red.jsonl"]
+evals_src = "L1133-1134"
+header_also = ["runs/v6g/best.pt"]
+header_why = "v6g_t0_s8_red.jsonl is the reference ckpt_00660 was replayed against (L1133-1134: 20/20, so best.pt is round 660)"
+evals_unrecorded = "v6gd's 15 deck outputs and the v6g per-deck files of the table (L1137-1154): not named"
+commit_unrecorded = "not named"
+found = ["work:gold/score_v6gd.txt (names runs/v6gd/ckpt_00660.pt 30 times)"]
+
+[[g]]
+rows = [174]
+section = "docs/hypotheses-v6.md L1117-1128"
+ckpt = ["work:runs/v6dt/best.pt"]
+ckpt_src = "L1121 (\"v6dt best.pt\")"
+evals = ["work:gold/seed_band.py", "repo:gold/results/seed_pool_wins.csv@5d0ea41"]
+evals_src = "L1119-1121"
+evals_unrecorded = "the 225 games' output isn't named"
+commit_unrecorded = "not named"
+found = ["work:gold/seed_band.txt"]
+
+[[g]]
+rows = [175]
+section = "docs/hypotheses-v6.md L1214-1238"
+ckpt_none = "a replay of published routes (wins/routes.jsonl) under old and fixed code, no policy"
+evals_unrecorded = "probe scripts and output not in the repo (L1218-1219: the sweep is in the PR description)"
+commit = "e69ea7f"
+commit_src = "L1217 (the old code; the fix is PR #140)"
+
+[[g]]
+rows = [176, 177]
+section = "docs/hypotheses-v6.md L1261-1279"
+ckpt_none = "the joker audit (tests/joker_audit.py), no policy"
+evals_unrecorded = "the audit's output (cloud) isn't saved"
+commit = "507fac1"
+commit_src = "L1263"
+rerunnable = "yes: tests/joker_audit.py"
+
+[[g]]
+rows = [179, 180, 181]
+section = "docs/hypotheses-v6.md L1305-1318"
+ckpt_none = "the joker audit and the pre-flight checks, no policy"
+evals_unrecorded = "outputs (cloud) aren't saved"
+commit_unrecorded = "branch fix-dollar-buffer, no commit (L1307)"
+
+[[g]]
+rows = [182, 183, 184, 186]
+section = "docs/hypotheses-v6.md L1365-1383"
+ckpt_none = "the joker audit, checks and a route replay, no policy"
+evals_unrecorded = "outputs (cloud) aren't saved"
+commit = "e1e689f"
+commit_src = "L1367 (Q1 also on ed50ed0, L1368)"
+
+[[g]]
+rows = [187, 188, 189]
+section = "docs/hypotheses-v6.md L1404-1446"
+ckpt_none = "growth rates measured on recorded games, no policy run"
+evals = ["repo:wins/routes.jsonl@5d0ea41", "work:runs/v6g/games/*00640*", "work:runs/v6g/games/*00647*"]
+evals_src = "L1406-1408 (the 181 Gold routes; v6g's training games r00640-r00647)"
+evals_unrecorded = "the measurement's output (analysis/growth_report.py) isn't named"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [190, 191, 192]
+section = "docs/hypotheses-v6.md L1482-1500"
+ckpt_none = "encoding checks on published routes, no policy"
+evals_unrecorded = "the checks' output (cloud) isn't saved"
+commit = "2ea3d15"
+commit_src = "L1484"
+
+[[g]]
+rows = [194, 195, 197, 198, 199, 200]
+section = "docs/hypotheses-reproduce.md L229-273"
+ckpt = ["teacher:AnteZero v0.2.0 (Z3); Z1, Z2 use a random policy"]
+ckpt_src = "L236-238"
+evals = ["repo:reproduce/antezero/results/2026-11-27@5d0ea41"]
+evals_src = "L232"
+commit_unrecorded = "not named (ecfd909, L253, is one handling change)"
+
+[[g]]
+rows = [201, 202, 203, 204, 205, 206]
+section = "docs/hypotheses-reproduce.md L330-358"
+ckpt = ["teacher:AnteZero v0.2.0 (the teacher's 150 games)"]
+ckpt_src = "L332"
+evals = ["repo:reproduce/antezero/results/2026-11-27/teach@5d0ea41"]
+evals_src = "L333 (the labeled pickles stay out of git)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [207, 208, 209, 210]
+section = "docs/hypotheses-v6.md L1578-1615"
+ckpt_none = "growth options fit on recorded games, no policy run"
+evals_unrecorded = "the teacher sample (1,000 of 18,000 recorded games) and v6g's training games of iterations 640-647, 700-703 (L1580-1583): no files named; the output is `analysis/growth_options.py report` (L1594), not saved"
+commit = "217629b"
+commit_src = "L1580"
+
+[[g]]
+rows = [211, 212, 213, 214]
+section = "tag archive-branch-growth-options, docs/hypotheses-v6.md L1616-1649"
+ckpt_none = "phi_build variants scored on teacher games, no policy of ours"
+evals = ["work:gold/phi_validity.sh", "work:gold/phi_validity.log"]
+evals_src = "tag archive-branch-growth-options docs/hypotheses-v6.md L1618 (`balatro-work/gold/phi_validity.sh`)"
+evals_unrecorded = "the 400 teacher games it reads are named only as the GROWTH sample's test half"
+commit = "55a6887"
+commit_src = "tag archive-branch-growth-options docs/hypotheses-v6.md L1618"
+note = "phi_validity.log is in the folder; only the script is named."
+
+[[g]]
+rows = [215, 216, 221, 222, 223]
+section = "docs/hypotheses-v7.md L94-129"
+ckpt_unrecorded = "\"on v7xs\" (L96): no weights file named"
+evals_unrecorded = "L96 names the script and the report tool (`train/v7_decks.sh`, `analysis/v7_decks_report.py`), not the raw files"
+commit_unrecorded = "not named"
+found = ["work:v7_decks/report.txt", "work:v7_decks/v7xs_b_*.jsonl (line 1: runs/v7xs/best.pt)"]
+
+[[g]]
+rows = [217, 218, 219, 220]
+section = "docs/hypotheses-v7.md L72-93"
+ckpt_unrecorded = "the arms xs, s, m \"kept pass 23\" (L74-75): no weights files named"
+evals = ["work:gold/v7_pilot.log"]
+evals_src = "L74"
+evals_unrecorded = "the 3,000-game eval files read by analysis/v7_size_report.py (L77): not named"
+commit_unrecorded = "not named"
+found = ["work:v7_eval/report.txt", "work:runs/v7xs/best.pt", "work:runs/v7s/best.pt", "work:runs/v7m/best.pt"]
+
+[[g]]
+rows = [224, 225, 226]
+section = "docs/hypotheses-v7.md L161-193"
+ckpt = ["teacher:AnteZero v0.2.0 (teacher recordings, 7 decks)"]
+ckpt_src = "L163"
+evals = ["work:teach_az_gold_7d_e4a/report_6000.txt"]
+evals_src = "L164"
+commit = "972556a"
+commit_src = "L163"
+
+[[g]]
+rows = [228, 229, 230, 231]
+section = "docs/hypotheses-v7.md L229-270"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "L269"
+ckpt_unrecorded = "the arms ctl and base (v7xs) of the same eval: no weights files named"
+evals = ["work:v7_add7/report.txt", "work:gold/v7_add7.log"]
+evals_src = "L231-232"
+commit = "4d56b13"
+commit_src = "L231"
+found = ["work:v7_add7/*_b_*.jsonl (line 1 names each arm's weights)"]
+
+[[g]]
+rows = [232, 236, 237, 238, 239]
+section = "docs/hypotheses-v7.md L340-373"
+ckpt_unrecorded = "the save's policy isn't named in the section (train/v7_save.sh sets it)"
+evals = ["work:saves/cplus1.jsonl", "work:gold/v7_save.log"]
+evals_src = "L343"
+commit = "5bd46cf"
+commit_src = "L342"
+
+[[g]]
+rows = [240, 241, 242]
+section = "docs/hypotheses-v7.md L396-442"
+ckpt_unrecorded = "\"add7 at Gold\" (L410): no weights file named"
+evals = ["work:saves/cplus1_profile.json", "work:v7_profile/report.txt"]
+evals_src = "L399"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [243, 244, 245, 246]
+section = "docs/hypotheses-v7.md L484-517"
+ckpt_unrecorded = "the save's policy isn't named in the section"
+evals = ["work:saves/cplus2.jsonl", "work:gold/v7_save_cplus2.log", "work:saves/cplus2_profile.json"]
+evals_src = "L487-488"
+commit_unrecorded = "#161 merged (L486), no commit"
+
+[[g]]
+rows = [248, 249, 250]
+section = "docs/hypotheses-v7.md L718-755"
+ckpt = ["work:runs/v7xs-unlock/latest.pt", "work:runs/v7xs-add7/best.pt"]
+ckpt_src = "docs/runs/v7xs-unlock.md L18 (\"the run's `latest.pt` and add7\"); v7_unlock/report.txt names runs/v7xs-add7/best.pt"
+evals_unrecorded = "the test's output: not named in the section or the run page"
+commit_unrecorded = "not named"
+found = ["work:v7_unlock/report.txt"]
+
+[[g]]
+rows = [251, 252, 253]
+section = "docs/hypotheses-v7.md L718-755"
+ckpt_none = "a toy (analysis/overlap_toy.py), no game policy"
+evals = ["repo:analysis/results/overlap_toy/rounds.jsonl@5d0ea41"]
+evals_src = "L738"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [254, 255]
+section = "docs/hypotheses-v7.md L792-809"
+ckpt_none = "a training measure (share of planned minibatches, rejected updates), not a policy eval"
+evals = ["work:v7_fresh/report.txt"]
+evals_src = "docs/runs/v7xs-fresh.md L17"
+commit = "provenance"
+
+[[g]]
+rows = [256, 257, 258]
+section = "docs/hypotheses-v7.md L810-844"
+ckpt_none = "replays of published wins' recorded moves, no policy"
+evals = ["repo:analysis/results/late_shops@5d0ea41"]
+evals_src = "L814"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [259, 260, 261, 262]
+section = "docs/hypotheses-v7.md L915-947"
+ckpt = ["work:runs/v7xs-unlock/ckpt_00020.pt#round=20"]
+ckpt_src = "L923 (\"start (v7xs-unlock's `ckpt_00020.pt`)\")"
+ckpt_unrecorded = "v7xs-fresh, v7xs-noent, v7xs-winonly and add7 are named by run only (L920-926): no weights files"
+evals = ["work:v7_entropy/report.txt"]
+evals_src = "L918"
+commit_unrecorded = "not named"
+note = "E1 is a training measure (table entropy), also in the report."
+
+[[g]]
+rows = [263, 264, 265, 266, 267]
+section = "experiments/unlock-run.toml (form) and its result.json"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/unlock-run.toml L33 (--weights)"
+evals = ["work:experiments/unlock-run/result.json", "work:saves/cplus2u.jsonl"]
+evals_src = "ledger outcome_where; form L24-40"
+commit = "bf24637"
+commit_src = "ledger outcome_where (\"form fixed at bf24637\"); result.json commit"
+
+[[g]]
+rows = [268, 269, 270, 271, 272]
+section = "experiments/save-baseline.toml (form) and its result.json"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/save-baseline.toml L29 (--weights)"
+evals = ["work:experiments/save-baseline/result.json", "work:saves/base/*.jsonl"]
+evals_src = "ledger outcome_where; the 36 saves are what it measures (audit/part2/CLAIMS_CHECKED.md)"
+commit = "2f76fc6"
+commit_src = "ledger outcome_where"
+
+[[g]]
+rows = [274, 275, 276]
+section = "docs/hypotheses-cplusplus.md L75-89 and experiments/rehearsal-test.toml"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/rehearsal-test.toml L25, L30 (--weights)"
+evals = ["work:experiments/rehearsal-test/result.json", "work:experiments/rehearsal-test/games.jsonl"]
+evals_src = "ledger outcome_where (\"also result.json on the laptop\"); form L27, L32"
+commit_unrecorded = "not named in the section"
+
+[[g]]
+rows = [278, 279, 280, 281, 282, 283]
+section = "experiments/cplusplus-baseline.toml (form) and its result.json"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/cplusplus-baseline.toml L26, L33 (--weights)"
+evals = ["work:experiments/cplusplus-baseline/result.json"]
+evals_src = "ledger outcome_where"
+commit = "f434f98"
+commit_src = "ledger outcome_where"
+
+[[g]]
+rows = [298, 299, 300, 301, 302, 303, 304, 305, 306, 307]
+section = "docs/hypotheses-v7.md L1621-1655"
+ckpt = ["work:runs/v7xs-jokerless/best.pt", "work:runs/v7xs-jokerless/latest.pt", "work:runs/v7xs-add7/best.pt"]
+ckpt_src = "L1624-1625 (the run folder), L1636-1638 (arms add7, best.pt, latest.pt); experiments/jokerless-test.toml"
+evals = ["work:experiments/jokerless-test/report.md", "work:experiments/jokerless-test/measure.json"]
+evals_src = "L1624-1625"
+commit_unrecorded = "not named (the run launched from 4b8cee9, L1627)"
+found = ["work:experiments/jokerless-test/result.json", "work:experiments/jokerless-test/jk_*.jsonl"]
+
+[[g]]
+rows = [308, 309, 310, 311]
+section = "experiments/challenge-loop.toml (form) and its result.json"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/challenge-loop.toml L27"
+evals = ["work:experiments/challenge-loop/result.json", "work:saves/base/base-012.jsonl"]
+evals_src = "ledger outcome_where; form L27"
+commit = "16adf0f"
+commit_src = "ledger outcome_where"
+
+[[g]]
+rows = [312, 313, 314, 315, 316, 317, 318, 319]
+section = "experiments/challenge-baseline.toml (form) and its result.json"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/challenge-baseline.toml L29"
+evals = ["work:experiments/challenge-baseline/result.json"]
+evals_src = "ledger outcome_where"
+commit = "16adf0f"
+commit_src = "ledger outcome_where"
+
+[[g]]
+rows = [320, 321, 322]
+section = "docs/hypotheses-v7.md L1848-1895 and experiments/jokerless-search.toml"
+ckpt = ["work:runs/v7xs-jokerless/best.pt"]
+ckpt_src = "L1871 (\"v7xs-jokerless with the shop search\"); experiments/jokerless-search.toml L31, L40"
+evals_unrecorded = "the section names no file; the form's result.json is not named as this outcome's source"
+commit_unrecorded = "not named"
+found = ["work:experiments/jokerless-search/result.json"]
+
+[[g]]
+rows = [331, 332, 333, 334, 335]
+section = "docs/hypotheses-v7.md L2011-2038"
+ckpt = ["work:runs/v7xs-jokerless/best.pt"]
+ckpt_src = "experiments/jokerless-temp.toml L26-38 (named at L2013)"
+evals_unrecorded = "the section names the form, not the result file"
+commit = "5e4db21"
+commit_src = "L2013 (\"fixed at 5e4db21\")"
+found = ["work:experiments/jokerless-temp/result.json", "work:experiments/jokerless-temp/t0.jsonl"]
+
+[[g]]
+rows = [347, 348]
+section = "docs/hypotheses-v7.md L1783-1821 (\"Already seen\") and experiments/rehearsal-fair.toml"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/rehearsal-fair.toml L28, L33"
+evals_unrecorded = "L1800 states the ratio; no file named"
+commit_unrecorded = "not named"
+found = ["work:experiments/rehearsal-fair/result.json"]
+
+[[g]]
+rows = [365, 366, 367, 368]
+section = "docs/hypotheses-cplusplus.md L685-708"
+ckpt = ["work:runs/v7xs-add7/best.pt"]
+ckpt_src = "experiments/win-counts.toml L29-39"
+evals = ["work:experiments/win-counts/games.jsonl"]
+evals_src = "L687 (`tools/counts_test.py`'s `results()` on `games.jsonl`)"
+commit_unrecorded = "not named"
+
+[[g]]
+rows = [369, 370, 371, 372]
+section = "docs/hypotheses-cplusplus.md L800-851"
+ckpt_unrecorded = "fresh-001's policies: not named in this section"
+evals_unrecorded = "\"read from its file and log\" (L805): neither named"
+commit_unrecorded = "not named"
+note = "Missed by rule: the save didn't finish."
+
+[[g]]
+rows = [373, 374, 375, 376]
+section = "docs/hypotheses-cplusplus.md L1145-1150"
+ckpt_unrecorded = "the policies aren't named in this section"
+evals = ["work:saves/fresh/fresh-002.jsonl#sha256=ca079db6d68cc710c62e4b65643a0d671e4c82b2676886f8bd292af84e633d35"]
+evals_src = "L1147-1149"
+commit_unrecorded = "not named"
+note = "Missed by rule: the save didn't finish."
+
+[[g]]
+rows = [377, 378, 379, 380]
+section = "docs/hypotheses-cplusplus.md L1100-1144"
+ckpt_unrecorded = "\"add7 at temperature 0, v7xs-jokerless in Jokerless\" (L1102): no weights files named"
+evals = ["work:saves/fresh/fresh-003.jsonl#sha256=5718e452bda0112eb41791308a27fd37051c8ba64b627f9982c78294784db656"]
+evals_src = "L1102-1105"
+commit = "e5bcd9c"
+commit_src = "L1102"
